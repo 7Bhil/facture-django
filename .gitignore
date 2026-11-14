@@ -33,22 +33,22 @@ media/
 .idea/
 
 # Fichiers et configuration locaux agent (non versionnes sur le depot)
-agent/
-.agent/
-AGENTS.md
-GEMINI.md
-CLAUDE.md
-.cursorrules
-BRAIN.md
-DESIGN.md
-DESIGN-SYSTEM.md
-core/
-presets/
-scripts/
-tests/evals/
-.github/
-.gitlab-ci.yml
-.semgrep.yml
+/agent/
+/.agent/
+/AGENTS.md
+/GEMINI.md
+/CLAUDE.md
+/.cursorrules
+/BRAIN.md
+/DESIGN.md
+/DESIGN-SYSTEM.md
+/core/
+/presets/
+/scripts/
+/tests/evals/
+/.github/
+/.gitlab-ci.yml
+/.semgrep.yml
 .env.example.bak
 
 # Données métier sensibles & documents générés
