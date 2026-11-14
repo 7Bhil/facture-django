@@ -1,0 +1,61 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Django local & media
+db.sqlite3
+db.sqlite3-shm
+db.sqlite3-wal
+factures.db
+factures.db-shm
+factures.db-wal
+staticfiles/
+media/
+*.log
+
+# Environnement & secrets
+.env
+.env.local
+.env.*.local
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Fichiers et configuration locaux agent (non versionnes sur le depot)
+agent/
+.agent/
+AGENTS.md
+GEMINI.md
+CLAUDE.md
+.cursorrules
+BRAIN.md
+DESIGN.md
+DESIGN-SYSTEM.md
+core/
+presets/
+scripts/
+tests/evals/
+.github/
+.gitlab-ci.yml
+.semgrep.yml
+.env.example.bak
+
+# Données métier sensibles & documents générés
+*.xlsx
+*.xls
+*.csv
+*.docx
+*.pdf
+_archives/
+_archives*.tar.xz
