@@ -1,0 +1,237 @@
+"""Tests securite, idempotence, avoirs, resilience DGI, PDF et recap Excel."""
+from __future__ import annotations
+
+import os
+from typing import Any
+from unittest.mock import patch
+
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from apps.core.entities import get_entity_config, resolve_entity
+from apps.core.security import reset_unlock_failures
+from apps.excel_parser.recap_generator import generate_recap_excel_buffer
+from apps.invoices.models import Facture
+from apps.mecef.client import DgiHttpResponse
+
+
+class ServerSecurityAndMecefTests(TestCase):
+    """Couvre tous les scenarios critiques de serverSecurity.test.js et des endpoints PDF/Excel."""
+
+    def setUp(self) -> None:
+        os.environ["APP_ENV"] = "dev"
+        os.environ["DGI_UNLOCK_CODE"] = "secret-test-9999"
+        os.environ["AGL_DEV_TOKEN"] = "mock-agl-token"
+        os.environ["COSCO_DEV_TOKEN"] = "mock-cosco-token"
+        reset_unlock_failures()
+        self.client = APIClient()
+        self.dgi_calls: list[dict[str, Any]] = []
+        self.mock_behavior: dict[str, Any] = {}
+
+    def _mock_dgi_request(self, cfg: Any, method: str, path: str, payload: dict[str, Any] | None = None, timeout: float = 30.0) -> DgiHttpResponse:
+        self.dgi_calls.append({"method": method, "path": path, "body": payload})
+        if path == "/api/invoice" and method == "POST":
+            if self.mock_behavior.get("post_fail"):
+                return DgiHttpResponse(ok=False, status_code=500, text="DGI Error", data=None)
+            return DgiHttpResponse(
+                ok=True,
+                status_code=200,
+                text="",
+                data={
+                    "uid": self.mock_behavior.get("uid", "UID-TEST-1234"),
+                    "taa": 10000,
+                    "tab": 59000,
+                    "hab": 50000,
+                    "vab": 9000,
+                    "total": 69000,
+                },
+            )
+        if path.endswith("/confirm") and method == "PUT":
+            if self.mock_behavior.get("confirm_network_error"):
+                raise ConnectionError("ECONNRESET DGI")
+            if self.mock_behavior.get("confirm_reject"):
+                return DgiHttpResponse(
+                    ok=True,
+                    status_code=200,
+                    text="",
+                    data={"errorCode": "99", "errorDesc": "Rejet test confirmation"},
+                )
+            return DgiHttpResponse(
+                ok=True,
+                status_code=200,
+                text="",
+                data={
+                    "nim": "TS01020135",
+                    "codeMECeFDGI": self.mock_behavior.get("code_mecef", "TEST-AAAA-BBBB-CCCC-DDDD-EEEE"),
+                    "counters": "10/10 FV",
+                    "dateTime": "06/11/2026 11:30:00",
+                    "qrCode": "F;TS01020135;TESTAAAABBBBCCCCDDDDEEEE;0202430066359;20261106113000",
+                },
+            )
+        if path.endswith("/cancel") and method == "PUT":
+            if self.mock_behavior.get("cancel_fail"):
+                return DgiHttpResponse(ok=False, status_code=500, text="Cancel error", data=None)
+            return DgiHttpResponse(ok=True, status_code=200, text="", data={"status": True})
+        return DgiHttpResponse(ok=True, status_code=200, text="", data={"status": True})
+
+    def test_unlock_guard_and_bruteforce(self) -> None:
+        res_no_code = self.client.post("/api/normalize", {"dossier_ref": "DOS-001"}, format="json")
+        self.assertEqual(res_no_code.status_code, 401)
+
+        for _ in range(4):
+            r = self.client.post(
+                "/api/normalize",
+                {"dossier_ref": "DOS-001"},
+                format="json",
+                HTTP_X_UNLOCK_CODE="mauvais-code",
+            )
+            self.assertEqual(r.status_code, 401)
+
+        res_locked = self.client.post(
+            "/api/normalize",
+            {"dossier_ref": "DOS-001"},
+            format="json",
+            HTTP_X_UNLOCK_CODE="secret-test-9999",
+        )
+        self.assertEqual(res_locked.status_code, 429)
+
+    def test_strict_entity_resolution(self) -> None:
+        self.assertEqual(resolve_entity("AGL"), "AGL")
+        self.assertEqual(resolve_entity("COSCO"), "COSCO")
+        self.assertEqual(resolve_entity("SOCOPAO"), "SOCOPAO")
+        self.assertIsNone(resolve_entity("ENTITE_INCONNUE"))
+
+        res = self.client.post(
+            "/api/normalize",
+            {
+                "entity": "MAERSK_INCONNU",
+                "dossier_ref": "DOS-ERR",
+                "client": {"name": "CLIENT TEST"},
+                "items": [{"name": "Prestation", "unit_price_ttc": 10000, "tax_group": "B"}],
+            },
+            format="json",
+            HTTP_X_UNLOCK_CODE="secret-test-9999",
+        )
+        self.assertEqual(res.status_code, 400)
+
+    def test_normalize_idempotence_avoir_and_pdf(self) -> None:
+        self.mock_behavior = {"uid": "UID-COSCO-01", "code_mecef": "COSC-1111-2222-3333-4444-5555"}
+        payload = {
+            "entity": "COSCO",
+            "dossier_ref": "COSU123456-COSCO",
+            "invoice_type": "FV",
+            "client": {"name": "SOCIETE IMPORT BENIN", "ifu": "0202430066359"},
+            "items": [
+                {"code": "SRV-01", "name": "Frais Echange BL", "unit_price_ttc": 59000, "tax_group": "B", "quantity": 1, "tax_specific": 500},
+                {"code": "DEB-01", "name": "Redevance ISPS", "unit_price_ttc": 10000, "tax_group": "F", "quantity": 1},
+            ],
+            "aib_type": "A",
+            "force": True,
+        }
+
+        with patch("apps.mecef.client.dgi_request", side_effect=self._mock_dgi_request):
+            res1 = self.client.post("/api/normalize", payload, format="json", HTTP_X_UNLOCK_CODE="secret-test-9999")
+            self.assertEqual(res1.status_code, 200)
+            data1 = res1.json()
+            self.assertTrue(data1["success"])
+            self.assertFalse(data1["already_normalized"])
+            self.assertEqual(data1["data"]["code_mecef"], "COSC-1111-2222-3333-4444-5555")
+            self.assertEqual(len(self.dgi_calls), 2)
+
+            cosco_cfg = get_entity_config("COSCO")
+            self.assertEqual(data1["data"]["emitter_address"], cosco_cfg.address)
+            self.assertEqual(data1["data"]["emitter_contact"], cosco_cfg.contact)
+
+            # 2e appel identique -> aucun appel DGI supplementaire
+            res2 = self.client.post("/api/normalize", payload, format="json", HTTP_X_UNLOCK_CODE="secret-test-9999")
+            data2 = res2.json()
+            self.assertTrue(data2["already_normalized"])
+            self.assertEqual(len(self.dgi_calls), 2)
+
+            # PDF disponible pour facture certifiee
+            inv_id = data1["data"]["id"]
+            pdf_res = self.client.get(f"/api/invoices/{inv_id}/pdf")
+            self.assertEqual(pdf_res.status_code, 200)
+            self.assertEqual(pdf_res["Content-Type"], "application/pdf")
+            self.assertTrue(pdf_res.content.startswith(b"%PDF"))
+
+            # Annulation par avoir
+            self.dgi_calls = []
+            self.mock_behavior = {"uid": "UID-AVOIR-01", "code_mecef": "AVOI-1111-2222-3333-4444-5555"}
+            res_cancel = self.client.post(
+                "/api/invoices/cancel-by-avoir",
+                {"invoiceId": inv_id},
+                format="json",
+                HTTP_X_UNLOCK_CODE="secret-test-9999",
+            )
+            self.assertEqual(res_cancel.status_code, 200)
+            cancel_data = res_cancel.json()
+            self.assertEqual(cancel_data["data"]["invoice_type"], "FA")
+            self.assertEqual(cancel_data["data"]["original_mecef_code"], "COSC11112222333344445555")
+
+            post_call = next(c for c in self.dgi_calls if c["method"] == "POST")
+            self.assertEqual(post_call["body"]["aib"], "A")
+            self.assertEqual(post_call["body"]["reference"], "COSC11112222333344445555")
+            self.assertEqual(post_call["body"]["items"][0]["taxSpecific"], 500)
+
+            # Reemission interdite apres annulation
+            res_reemit = self.client.post(
+                "/api/normalize",
+                {
+                    "entity": "COSCO",
+                    "dossier_ref": "COSU123456-COSCO",
+                    "invoice_type": "FV",
+                    "client": {"name": "SOCIETE IMPORT BENIN"},
+                    "items": [{"name": "Frais Echange BL", "unit_price_ttc": 59000, "tax_group": "B"}],
+                },
+                format="json",
+                HTTP_X_UNLOCK_CODE="secret-test-9999",
+            )
+            self.assertEqual(res_reemit.status_code, 409)
+
+    def test_resilience_coupure_reseau_dgi(self) -> None:
+        self.mock_behavior = {"uid": "UID-PENDING-77", "confirm_network_error": True}
+        payload = {
+            "entity": "AGL",
+            "dossier_ref": "DOS-RESILIENCE-01",
+            "invoice_type": "FV",
+            "client": {"name": "CLIENT RESILIENCE"},
+            "items": [{"name": "Manutention", "unit_price_ttc": 25000, "tax_group": "B"}],
+        }
+        with patch("apps.mecef.client.dgi_request", side_effect=self._mock_dgi_request):
+            res_fail = self.client.post("/api/normalize", payload, format="json", HTTP_X_UNLOCK_CODE="secret-test-9999")
+            self.assertEqual(res_fail.status_code, 502)
+
+            pending_row = Facture.objects.get(dossier_ref="DOS-RESILIENCE-01")
+            self.assertEqual(pending_row.status, "EN_ATTENTE")
+            self.assertEqual(pending_row.dgi_uid, "UID-PENDING-77")
+            self.assertIsNone(pending_row.code_mecef)
+
+            # PDF bloque sur facture EN_ATTENTE
+            pdf_blocked = self.client.get(f"/api/invoices/{pending_row.pk}/pdf")
+            self.assertEqual(pdf_blocked.status_code, 409)
+
+            self.dgi_calls = []
+            self.mock_behavior = {"uid": "UID-FINAL-88", "code_mecef": "FINA-1111-2222-3333-4444-5555"}
+            res_retry = self.client.post("/api/normalize", payload, format="json", HTTP_X_UNLOCK_CODE="secret-test-9999")
+            self.assertEqual(res_retry.status_code, 200)
+            self.assertEqual(self.dgi_calls[0]["path"], "/api/invoice/UID-PENDING-77/cancel")
+
+            final_row = Facture.objects.get(dossier_ref="DOS-RESILIENCE-01")
+            self.assertEqual(final_row.status, "NORMALISE")
+            self.assertEqual(final_row.dgi_uid, "UID-FINAL-88")
+            self.assertEqual(final_row.code_mecef, "FINA-1111-2222-3333-4444-5555")
+
+    def test_recap_download_in_memory(self) -> None:
+        buf = generate_recap_excel_buffer(
+            {
+                "blNumber": "COSU9507565610",
+                "recap": {
+                    "coscoSplit": {"isCosco": True},
+                    "tableau1": {"redevanceIsps": 11084, "echangeConnaissement": 35400, "timbreFiscal": 3000},
+                    "surestaries": {},
+                },
+            }
+        )
+        self.assertTrue(len(buf) > 1000)
+        self.assertTrue(buf.startswith(b"PK"))
