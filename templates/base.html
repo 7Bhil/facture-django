@@ -41,6 +41,21 @@
         ::-webkit-scrollbar-track { background: #0F172A; }
         ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* Animation douce de transition de page */
+        @keyframes pageFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .page-transition {
+            animation: pageFadeIn 0.15s ease-out forwards;
+        }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
@@ -217,7 +232,7 @@
         </div>
 
         <!-- Conteneur défilable de contenu principal -->
-        <main class="flex-1 overflow-y-auto px-6 py-4">
+        <main class="flex-1 overflow-y-auto px-6 py-4 page-transition">
             {% block content %}{% endblock %}
         </main>
 
@@ -229,5 +244,27 @@
     </div>
 
     {% block extra_scripts %}{% endblock %}
+
+    <!-- Préchargement instantané des pages au survol pour fluidité maximale -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const prefetchCache = new Set();
+            const prefetchLink = (url) => {
+                if (!url || prefetchCache.has(url) || url.startsWith('#') || url.includes('logout')) return;
+                prefetchCache.add(url);
+                const link = document.createElement('link');
+                link.rel = 'prefetch';
+                link.href = url;
+                link.as = 'document';
+                document.head.appendChild(link);
+            };
+
+            // Dès qu'on survole un lien de la sidebar, on précharge la page en arrière-plan
+            document.querySelectorAll('aside a[href]').forEach(a => {
+                a.addEventListener('mouseenter', () => prefetchLink(a.getAttribute('href')), { passive: true });
+                a.addEventListener('touchstart', () => prefetchLink(a.getAttribute('href')), { passive: true });
+            });
+        });
+    </script>
 </body>
 </html>
