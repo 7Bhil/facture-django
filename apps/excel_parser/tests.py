@@ -117,3 +117,21 @@ class ExcelTaxRulesTests(TestCase):
         self.assertTrue(bl_dossier["isCosco"])
         for num in ("FI02609700", "FI02609701", "FI02610465", "FI02611008"):
             self.assertIn(num, bl_dossier["alisInvoices"])
+
+    def test_endpoint_parse_batch_upload_http(self) -> None:
+        """Verifie l'appel HTTP reel sur /api/excel/parse-batch avec multipart upload."""
+        from django.test import Client as HttpClient
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        http_client = HttpClient(enforce_csrf_checks=True)
+        excel_content = self.file_chara.read_bytes()
+        upload_file = SimpleUploadedFile(
+            name="FACTURATION_CHARA_08-07-2026.xlsx",
+            content=excel_content,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        response = http_client.post("/api/excel/parse-batch", {"files": upload_file})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data.get("success"))
+        self.assertIn("invoices", data)
+        self.assertGreater(len(data["invoices"]), 0)

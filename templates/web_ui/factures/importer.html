@@ -126,6 +126,21 @@
         parseResultsContainer.classList.add('hidden');
     });
 
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
     parseBatchBtn.addEventListener('click', async () => {
         if (selectedFiles.length === 0) return;
         parsingLoading.classList.remove('hidden');
@@ -134,8 +149,16 @@
         const formData = new FormData();
         selectedFiles.forEach(f => formData.append('files', f));
 
+        const csrftoken = getCookie('csrftoken') || '';
+
         try {
-            const res = await fetch('/api/excel/parse-batch', { method: 'POST', body: formData });
+            const res = await fetch('/api/excel/parse-batch', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrftoken
+                },
+                body: formData
+            });
             const data = await res.json();
             parsingLoading.classList.add('hidden');
 
@@ -146,7 +169,8 @@
             }
         } catch (err) {
             parsingLoading.classList.add('hidden');
-            alert('Erreur réseau lors du téléversement.');
+            console.error('Erreur televersement:', err);
+            alert('Erreur réseau lors du téléversement : ' + (err.message || 'Impossible de joindre le serveur'));
         }
     });
 
