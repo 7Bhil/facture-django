@@ -103,8 +103,13 @@
                     <span>Statistiques & Bilan</span>
                 </a>
 
-                <a href="{% url 'web_ui:historique_requetes' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'historiques' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 {% if active_menu == 'historiques' %}text-white{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <a href="{% url 'web_ui:historique_imports' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'historiques' and active_submenu == 'imports' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
+                    <svg class="w-4 h-4 {% if active_submenu == 'imports' %}text-white{% else %}text-emerald-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>Historique des Imports</span>
+                </a>
+
+                <a href="{% url 'web_ui:historique_requetes' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'historiques' and active_submenu == 'requetes' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
+                    <svg class="w-4 h-4 {% if active_submenu == 'requetes' %}text-white{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Journal des Flux e-MECeF</span>
                 </a>
             </div>
@@ -150,10 +155,14 @@
 
             <!-- Profil Opérateur & Déconnexion -->
             <div class="flex items-center justify-between pt-1 text-xs">
-                <div class="truncate">
-                    <span class="block font-bold text-white text-xs truncate">{{ user.get_full_name|default:user.email }}</span>
-                    <span class="text-[10px] text-agl-cyan font-mono font-bold">{{ user.get_role_display }}</span>
-                </div>
+                <a href="{% url 'web_ui:profil_password' %}" class="truncate group flex-1 mr-2" title="Modifier mon mot de passe (Profil)">
+                    <span class="block font-bold text-white text-xs truncate group-hover:text-agl-cyan transition">{{ user.get_full_name|default:user.email }}</span>
+                    <span class="text-[10px] text-agl-cyan font-mono font-bold flex items-center space-x-1">
+                        <span>{{ user.get_role_display }}</span>
+                        <span class="text-slate-500">•</span>
+                        <span class="text-slate-400 underline decoration-slate-600 group-hover:text-white">Profil</span>
+                    </span>
+                </a>
                 <a href="{% url 'web_ui:logout' %}" class="p-1.5 rounded hover:bg-rose-950 text-slate-400 hover:text-rose-300 transition" title="Déconnexion sécurisée">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                 </a>

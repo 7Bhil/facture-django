@@ -191,6 +191,59 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+def historique_imports_view(request: HttpRequest) -> HttpResponse:
+    """HISTORIQUES > Historique des imports Excel ALIS (Section 2.2.3 & 2.8.1)."""
+    logs_imports = AuditLog.objects.filter(action="IMPORT_EXCEL").order_by("-created_at")[:100]
+    return render(
+        request,
+        "web_ui/historique/imports.html",
+        {
+            "active_menu": "historiques",
+            "active_submenu": "imports",
+            "logs": logs_imports,
+        },
+    )
+
+
+@login_required
+def profil_password_view(request: HttpRequest) -> HttpResponse:
+    """PROFIL > Modifier mot de passe professionnel (Section 2.8.1)."""
+    if request.method == "POST":
+        old_password = request.POST.get("old_password", "")
+        new_password = request.POST.get("new_password", "")
+        confirm_password = request.POST.get("confirm_password", "")
+
+        if not request.user.check_password(old_password):
+            messages.error(request, "Le mot de passe actuel saisi est incorrect.")
+        elif len(new_password) < 8:
+            messages.error(request, "Le nouveau mot de passe doit comporter au moins 8 caractères.")
+        elif new_password != confirm_password:
+            messages.error(request, "La confirmation ne correspond pas au nouveau mot de passe.")
+        else:
+            request.user.set_password(new_password)
+            request.user.save()
+            # Maintien de la session active après changement de mot de passe
+            from django.contrib.auth import update_session_auth_hash
+            update_session_auth_hash(request, request.user)
+            AuditLog.objects.create(
+                utilisateur=request.user,
+                action="CONFIG_UPDATE",
+                ip_address=request.META.get("REMOTE_ADDR"),
+                message=f"Modification réussie du mot de passe pour {request.user.email}",
+            )
+            messages.success(request, "Votre mot de passe a été mis à jour avec succès.")
+            return redirect("web_ui:factures_import")
+
+    return render(
+        request,
+        "web_ui/profil/modifier_mot_de_passe.html",
+        {
+            "active_menu": "profil",
+        },
+    )
+
+
+@login_required
 def utilisateurs_liste_view(request: HttpRequest) -> HttpResponse:
     """UTILISATEURS > Gestion des Facturiers et Administrateurs (Section 2.2.1 & 2.8.1)."""
     if not request.user.is_admin_role:
@@ -204,5 +257,57 @@ def utilisateurs_liste_view(request: HttpRequest) -> HttpResponse:
         {
             "active_menu": "utilisateurs",
             "utilisateurs": utilisateurs,
+        },
+    )
+
+
+@login_required
+def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
+    """UTILISATEURS > Ajouter un nouveau compte Facturier ou Administrateur (Section 2.2.1)."""
+    if not request.user.is_admin_role:
+        messages.error(request, "Accès réservé aux administrateurs de la DSI.")
+        return redirect("web_ui:factures_import")
+
+    if request.method == "POST":
+        email = request.POST.get("email", "").strip().lower()
+        first_name = request.POST.get("first_name", "").strip()
+        last_name = request.POST.get("last_name", "").strip()
+        role = request.POST.get("role", Utilisateur.ROLE_FACTURIER)
+        service = request.POST.get("service", "Facturation Maritime").strip()
+        password = request.POST.get("password", "")
+
+        if not email or "@aglgroup.com" not in email and "@" not in email:
+            messages.error(request, "Veuillez saisir une adresse email professionnelle valide.")
+        elif Utilisateur.objects.filter(email=email).exists():
+            messages.error(request, f"Un compte avec l'adresse {email} existe déjà.")
+        elif len(password) < 6:
+            messages.error(request, "Le mot de passe initial doit contenir au moins 6 caractères.")
+        else:
+            is_staff = role == Utilisateur.ROLE_ADMIN
+            is_superuser = role == Utilisateur.ROLE_ADMIN
+            user = Utilisateur.objects.create_user(
+                email=email,
+                password=password,
+                first_name=first_name,
+                last_name=last_name,
+                role=role,
+                service=service,
+                is_staff=is_staff,
+                is_superuser=is_superuser,
+            )
+            AuditLog.objects.create(
+                utilisateur=request.user,
+                action="CONFIG_UPDATE",
+                ip_address=request.META.get("REMOTE_ADDR"),
+                message=f"Création d'un nouveau compte {user.get_role_display()} pour {user.email}",
+            )
+            messages.success(request, f"Compte {user.email} créé avec succès ({user.get_role_display()}).")
+            return redirect("web_ui:utilisateurs_liste")
+
+    return render(
+        request,
+        "web_ui/utilisateurs/ajouter.html",
+        {
+            "active_menu": "utilisateurs",
         },
     )

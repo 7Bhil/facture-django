@@ -8,11 +8,14 @@ from apps.web_ui.views import (
     factures_en_attente_view,
     factures_import_view,
     factures_normalisees_view,
+    historique_imports_view,
     historique_requetes_view,
     login_view,
     logout_view,
     preferences_view,
+    profil_password_view,
     root_redirect,
+    utilisateur_ajouter_view,
     utilisateurs_liste_view,
 )
 
@@ -24,6 +27,9 @@ urlpatterns = [
     path("logout", logout_view, name="logout"),
     path("", root_redirect, name="root"),
 
+    # PROFIL
+    path("profil/modifier-mot-de-passe", profil_password_view, name="profil_password"),
+
     # FACTURES
     path("factures/importer", factures_import_view, name="factures_import"),
     path("factures/en-attente", factures_en_attente_view, name="factures_en_attente"),
@@ -34,6 +40,7 @@ urlpatterns = [
     path("statistiques", dashboard_stats_view, name="dashboard_stats"),
 
     # HISTORIQUES
+    path("historiques/imports", historique_imports_view, name="historique_imports"),
     path("historiques/requetes-mecef", historique_requetes_view, name="historique_requetes"),
 
     # PRÉFÉRENCES (Admin)
@@ -41,4 +48,5 @@ urlpatterns = [
 
     # UTILISATEURS (Admin)
     path("utilisateurs", utilisateurs_liste_view, name="utilisateurs_liste"),
+    path("utilisateurs/ajouter", utilisateur_ajouter_view, name="utilisateur_ajouter"),
 ]

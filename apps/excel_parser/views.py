@@ -55,6 +55,26 @@ def parse_alis_view(request: Request) -> Response:
             buffers.append(f.read())
 
         result = parse_alis_excel_buffers(buffers)
+
+        # Enregistrement dans l'historique des imports d'audit (Section 2.2.3)
+        try:
+            from apps.core.models import AuditLog
+            file_names = ", ".join([f.name for f in files if f.name])
+            total_invoices = len(result.get("invoices", []))
+            user = request.user if request.user and request.user.is_authenticated else None
+            AuditLog.objects.create(
+                utilisateur=user,
+                action="IMPORT_EXCEL",
+                ip_address=request.META.get("REMOTE_ADDR"),
+                dossier_ref=file_names[:128],
+                statut_http=200,
+                message=f"Import de {len(files)} classeur(s) Excel ({file_names}). {total_invoices} facture(s) extraite(s) avec succès.",
+                payload_envoye={"fichiers": [f.name for f in files], "taille_totale": sum(len(b) for b in buffers)},
+                reponse_recue={"total_invoices": total_invoices, "total_rows": result.get("totalRowsAnalyzed", 0)}
+            )
+        except Exception:
+            pass
+
         return Response(result)
     except Exception as exc:
         return Response({"success": False, "message": str(exc)}, status=500)

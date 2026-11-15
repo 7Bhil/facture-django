@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}Historique des imports Excel{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- En-tête Cockpit -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-slate-500 tracking-wider uppercase">
+                <span class="inline-block w-2 h-2 rounded-full bg-slate-400"></span>
+                <span>HISTORIQUES > Traçabilité des Imports Excel ALIS</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
+                Historique des Classeurs RECAP Importés
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Conforme à la Section <strong>2.2.3 & 2.8.1</strong> de la spécification DSI : Journalisation détaillée de l'ensemble des fichiers téléversés, dossiers extraits et opérateurs responsables.
+            </p>
+        </div>
+        <div>
+            <span class="text-xs font-mono bg-slate-100 text-slate-700 px-3.5 py-1.5 rounded-lg border border-slate-200 font-bold">
+                {{ logs|length }} Fichier(s) Tracé(s)
+            </span>
+        </div>
+    </div>
+
+    <!-- Tableau de l'Historique des Imports -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead class="bg-slate-100/70 font-semibold text-slate-600">
+                    <tr>
+                        <th class="px-4 py-3">Date & Heure</th>
+                        <th class="px-4 py-3">Opérateur Facturier</th>
+                        <th class="px-4 py-3">Nom du Classeur Excel</th>
+                        <th class="px-4 py-3 text-center">Factures Extraites</th>
+                        <th class="px-4 py-3">Adresse IP</th>
+                        <th class="px-4 py-3">Détail de l'Importation</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for l in logs %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">{{ l.created_at|date:"d/m/Y H:i:s" }}</td>
+                        <td class="px-4 py-3 font-medium text-slate-800">{{ l.utilisateur.email|default:"Système / API" }}</td>
+                        <td class="px-4 py-3 font-mono font-bold text-agl-blue">
+                            <div class="flex items-center space-x-1.5">
+                                <svg class="w-4 h-4 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span class="truncate max-w-xs" title="{{ l.dossier_ref }}">{{ l.dossier_ref|default:"Classeur Excel" }}</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-center font-mono font-bold">
+                            {% if l.reponse_recue and l.reponse_recue.total_invoices %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                {{ l.reponse_recue.total_invoices }} facture(s)
+                            </span>
+                            {% else %}
+                            <span class="text-slate-400">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 font-mono text-slate-400">{{ l.ip_address|default:"127.0.0.1" }}</td>
+                        <td class="px-4 py-3 text-slate-600 text-[11px]">{{ l.message }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-12 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center space-y-2">
+                                <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                                <span class="text-xs font-medium">Aucun import de classeur RECAP enregistré dans l'historique.</span>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

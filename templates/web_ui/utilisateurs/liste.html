@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- En-tête Cockpit -->
+    <!-- En-tête Cockpit avec Bouton d'Ajout d'Utilisateur -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-purple-600 tracking-wider uppercase">
@@ -19,9 +19,13 @@
             </p>
         </div>
         <div class="flex items-center space-x-3">
-            <span class="text-xs font-mono bg-blue-50 text-agl-blue border border-blue-200 px-3.5 py-1.5 rounded-lg font-bold shadow-xs">
+            <span class="text-xs font-mono bg-blue-50 text-agl-blue border border-blue-200 px-3 py-1.5 rounded-lg font-bold">
                 {{ utilisateurs|length }} Compte(s) Référencé(s)
             </span>
+            <a href="{% url 'web_ui:utilisateur_ajouter' %}" class="px-4 py-2 bg-agl-blue hover:bg-agl-navy text-white rounded-lg text-xs font-bold shadow-md hover:shadow-lg transition flex items-center space-x-1.5">
+                <svg class="w-4 h-4 text-agl-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                <span>Ajouter un Utilisateur</span>
+            </a>
         </div>
     </div>
 
@@ -35,7 +39,7 @@
                         <th class="px-4 py-3">Email Professionnel</th>
                         <th class="px-4 py-3">Rôle Métier & Permissions</th>
                         <th class="px-4 py-3">Service d'Affectation</th>
-                        <th class="px-4 py-3">Dernière Activité</th>
+                        <th class="px-4 py-3">Dernière Connexion</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
