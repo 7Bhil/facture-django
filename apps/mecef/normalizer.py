@@ -229,8 +229,9 @@ def mark_invoice_normalized(
     post_data: dict[str, Any],
     sec_data: dict[str, Any],
     fallback_total: int,
+    dgi_payload: dict[str, Any] | None = None,
 ) -> None:
-    """Enregistre les compteurs fiscaux et le certificat officiel DGI (Transaction 2)."""
+    """Enregistre les compteurs fiscaux, le certificat officiel DGI et l'audit log complet (Transaction 2)."""
     with transaction.atomic():
         facture = Facture.objects.get(pk=facture_id)
         facture.montant_ht = int(post_data.get("hab") or 0)
@@ -260,6 +261,7 @@ def mark_invoice_normalized(
             dossier_ref=facture.reference_dossier,
             statut_http=200,
             message=f"Facture normalisee avec succes. Code MECeF: {sec_data.get('codeMECeFDGI')}",
+            payload_envoye=dgi_payload,
             reponse_recue=sec_data,
         )
 
@@ -324,12 +326,14 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
 
     dgi_items = []
     for it in validated["items"]:
+        # Conformité Section 2.1.1 & 2.6.1 : Les débours exonérés d'AGL Bénin sont transmis en Groupe A (0%)
+        effective_tax_group = "A" if it["tax_group"] in ("A", "F") else it["tax_group"]
         item_payload: dict[str, Any] = {
             "code": it["code"],
             "name": it["name"],
             "price": it["unit_price_ttc"],
             "quantity": it["quantity"],
-            "taxGroup": it["tax_group"],
+            "taxGroup": effective_tax_group,
         }
         if it["tax_specific"] > 0:
             item_payload["taxSpecific"] = it["tax_specific"]
@@ -414,7 +418,7 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
         return err_status, {"success": False, "message": f"{err_msg} {suffix}"}
 
     # Transaction courte 2 : passer en NORMALISE avec les elements de securite DGI
-    mark_invoice_normalized(saved_id, post_data, sec_data, validated["computed_total_ttc"])
+    mark_invoice_normalized(saved_id, post_data, sec_data, validated["computed_total_ttc"], dgi_payload=dgi_payload)
     normalized_inv = Facture.objects.with_items().get(pk=saved_id)
     return (
         200,

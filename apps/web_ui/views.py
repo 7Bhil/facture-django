@@ -171,14 +171,27 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
         prefs.api_mecef_url = request.POST.get("api_mecef_url", "").strip() or prefs.api_mecef_url
         prefs.bearer_token = request.POST.get("bearer_token", "").strip()
         prefs.ifu_emetteur = request.POST.get("ifu_emetteur", "").strip() or prefs.ifu_emetteur
+
+        # Paramètres SMTP & Notifications (Section 2.2.4 & 2.2.6)
+        prefs.smtp_host = request.POST.get("smtp_host", "").strip()
+        try:
+            prefs.smtp_port = int(request.POST.get("smtp_port", 587))
+        except (ValueError, TypeError):
+            prefs.smtp_port = 587
+        prefs.smtp_user = request.POST.get("smtp_user", "").strip()
+        smtp_pwd = request.POST.get("smtp_password", "")
+        if smtp_pwd:
+            prefs.smtp_password = smtp_pwd
+        prefs.notification_email = request.POST.get("notification_email", "").strip() or prefs.notification_email
+
         prefs.save()
         AuditLog.objects.create(
             utilisateur=request.user,
             action="CONFIG_UPDATE",
             ip_address=request.META.get("REMOTE_ADDR"),
-            message="Mise à jour des paramètres e-MECeF",
+            message="Mise à jour des paramètres e-MECeF et de la configuration SMTP",
         )
-        messages.success(request, "Paramètres système enregistrés avec succès.")
+        messages.success(request, "Paramètres système et serveur SMTP enregistrés avec succès.")
 
     return render(
         request,

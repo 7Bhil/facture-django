@@ -56,6 +56,54 @@ def parse_alis_view(request: Request) -> Response:
 
         result = parse_alis_excel_buffers(buffers)
 
+        # Persistance des dossiers au statut BROUILLON selon Section 2.3.1
+        try:
+            from django.db import transaction
+            from apps.invoices.models import Facture, LigneFacture, Client
+            user = request.user if request.user and request.user.is_authenticated else None
+            file_names = ", ".join([f.name for f in files if f.name])
+
+            with transaction.atomic():
+                for inv_data in result.get("invoices", []):
+                    ref = inv_data.get("dossierRef") or inv_data.get("blNumber")
+                    if not ref:
+                        continue
+                    # Si la facture n'est pas déjà normalisée, persister en BROUILLON
+                    existing = Facture.objects.filter(reference_dossier=ref).first()
+                    if not existing:
+                        facture = Facture.objects.create(
+                            reference_dossier=ref,
+                            entity=inv_data.get("entity") or "AGL",
+                            type_facture=inv_data.get("invoiceType") or "FV",
+                            statut=Facture.STATUT_BROUILLON,
+                            client_nom=inv_data.get("clientName") or "CLIENT MARITIME",
+                            client_ifu=inv_data.get("clientIfu"),
+                            client_adresse=inv_data.get("clientAddress"),
+                            nom_navire=inv_data.get("vesselName"),
+                            numero_voyage=inv_data.get("voyage"),
+                            numero_bl=inv_data.get("blNumber"),
+                            date_arrivee=inv_data.get("invoiceDate"),
+                            montant_ht=inv_data.get("totalTaxable", 0),
+                            montant_debours=inv_data.get("totalDebours", 0),
+                            montant_tva=int(round(inv_data.get("totalTaxable", 0) * 0.18)),
+                            montant_ttc=inv_data.get("totalTtc", 0),
+                            fichier_source=file_names[:255],
+                            cree_par=user
+                        )
+                        for it in inv_data.get("items", []):
+                            LigneFacture.objects.create(
+                                facture=facture,
+                                numero_ligne=it.get("line_number", 1),
+                                code=it.get("code") or "REC",
+                                designation=it.get("name") or "Prestation",
+                                groupe_taxe=it.get("tax_group") or "B",
+                                prix_unitaire_ttc=it.get("unit_price_ttc", 0),
+                                quantite=it.get("quantity", 1),
+                                total_ligne_ttc=it.get("line_total_ttc", 0),
+                            )
+        except Exception:
+            pass
+
         # Enregistrement dans l'historique des imports d'audit (Section 2.2.3)
         try:
             from apps.core.models import AuditLog
