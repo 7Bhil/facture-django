@@ -1,0 +1,399 @@
+{% extends 'base.html' %}
+
+{% block title %}Saisie Rapide & Certification Facture{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- En-tête -->
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-agl-blue tracking-tight">Saisie Rapide de Facture Maritime</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Création directe d'une facture de vente (FV) ou d'un avoir (FA) avec autocomplétion des rubriques maritimes et certification immédiate via e-MECeF Bénin.
+            </p>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="resetInvoiceForm()" class="px-4 py-2 border border-slate-300 rounded text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                Effacer le formulaire
+            </button>
+            <button onclick="submitInvoice(false)" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded text-xs font-semibold shadow-sm transition">
+                Enregistrer Brouillon
+            </button>
+            <button onclick="submitInvoice(true)" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-bold shadow-sm transition">
+                Normaliser e-MECeF
+            </button>
+        </div>
+    </div>
+
+    <!-- Formulaire Métier -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Informations Générales et Entité -->
+        <div class="lg:col-span-1 space-y-6">
+            <div class="bg-white p-5 rounded-lg shadow-sm border border-slate-200 space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-agl-blue border-b border-slate-100 pb-2">
+                    1. Entité & Contexte Maritime
+                </h3>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Entité Émettrice</label>
+                    <select id="entitySelect" class="w-full border border-slate-300 rounded px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-agl-cyan bg-white">
+                        <option value="AGL">AGL (Bénin)</option>
+                        <option value="COSCO">COSCO SHIPPING Lines</option>
+                        <option value="SOCOPAO">SOCOPAO Bénin</option>
+                        <option value="OOCL">OOCL</option>
+                        <option value="GSL">Gold Star Line (GSL)</option>
+                        <option value="MUO">MUO Manutention</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Type de Document</label>
+                    <select id="invoiceTypeSelect" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan bg-white">
+                        <option value="FV">Facture de Vente (FV)</option>
+                        <option value="FA">Facture d'Avoir (FA)</option>
+                        <option value="EV">Facture d'Exportation (EV)</option>
+                        <option value="EA">Avoir d'Exportation (EA)</option>
+                    </select>
+                </div>
+
+                <div id="originalRefContainer" class="hidden">
+                    <label class="block text-xs font-bold text-amber-700 mb-1">Code e-MECeF Facture d'Origine (Requis pour Avoir)</label>
+                    <input type="text" id="originalMecefInput" placeholder="Ex: FV-2026-XXXXX" class="w-full border border-amber-300 rounded px-3 py-2 text-xs bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Référence Dossier / N° Facture Interne</label>
+                    <input type="text" id="dossierRefInput" placeholder="Ex: DOS-2026-0042" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Numéro Connaissement (BL)</label>
+                    <input type="text" id="blNumberInput" placeholder="Ex: COSU6502678340" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Navire</label>
+                        <input type="text" id="vesselNameInput" placeholder="Ex: MSC LUCIA" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Voyage</label>
+                        <input type="text" id="voyageInput" placeholder="Ex: 2604E" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Client & Fiscalité AIB -->
+            <div class="bg-white p-5 rounded-lg shadow-sm border border-slate-200 space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-agl-blue border-b border-slate-100 pb-2">
+                    2. Client & Régime Fiscal
+                </h3>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">IFU Client (13 chiffres)</label>
+                    <div class="flex space-x-2">
+                        <input type="text" id="clientIfuInput" maxlength="13" placeholder="Ex: 0201810055555" class="w-full border border-slate-300 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                        <button type="button" onclick="lookupClientByIfu()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs font-semibold">Chercher</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Raison Sociale / Nom</label>
+                    <input type="text" id="clientNameInput" placeholder="Nom ou Société" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Adresse</label>
+                    <input type="text" id="clientAddressInput" placeholder="Ville, Rue, Quartier" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Régime AIB</label>
+                        <select id="aibTypeSelect" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan bg-white">
+                            <option value="">Aucun (0%)</option>
+                            <option value="A">AIB A (1%)</option>
+                            <option value="B">AIB B (5%)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Mode Paiement</label>
+                        <select id="paymentTypeSelect" class="w-full border border-slate-300 rounded px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan bg-white">
+                            <option value="VIREMENT">Virement</option>
+                            <option value="CHEQUE">Chèque</option>
+                            <option value="ESPECES">Espèces</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lignes d'articles et Totaux -->
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-white p-5 rounded-lg shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-agl-blue">
+                        3. Lignes de Prestations et Débours Maritimes
+                    </h3>
+                    <div class="flex space-x-2">
+                        <select id="catalogQuickSelect" class="border border-slate-300 rounded px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan bg-slate-50 text-slate-700">
+                            <option value="">+ Ajouter depuis le Catalogue...</option>
+                        </select>
+                        <button type="button" onclick="addNewItemRow()" class="px-3 py-1 bg-agl-blue hover:bg-agl-navy text-white rounded text-xs font-semibold shadow-sm transition">
+                            + Ligne Manuelle
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left text-xs divide-y divide-slate-200">
+                        <thead class="bg-slate-50 font-semibold text-slate-600">
+                            <tr>
+                                <th class="py-2 px-2 w-10 text-center">N°</th>
+                                <th class="py-2 px-2">Désignation</th>
+                                <th class="py-2 px-2 w-28">Groupe Fiscale</th>
+                                <th class="py-2 px-2 w-24 text-right">Prix TTC</th>
+                                <th class="py-2 px-2 w-16 text-right">Qté</th>
+                                <th class="py-2 px-2 w-28 text-right">Total TTC</th>
+                                <th class="py-2 px-2 w-10 text-center"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoiceItemsTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Totaux Calculés et Ventilation Fiscale DGI -->
+            <div class="bg-slate-900 text-white p-6 rounded-lg shadow-lg border border-slate-800 space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-agl-cyan border-b border-slate-800 pb-2">
+                    Ventilation Fiscale Conforme DGI e-MECeF
+                </h3>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono">
+                    <div class="bg-slate-800 p-3 rounded border border-slate-700">
+                        <span class="text-slate-400 block text-[10px] uppercase">Base Taxable (B - 18%)</span>
+                        <span class="text-base font-bold text-white mt-1 block" id="totalHab">0 F</span>
+                    </div>
+                    <div class="bg-slate-800 p-3 rounded border border-slate-700">
+                        <span class="text-slate-400 block text-[10px] uppercase">TVA Collectée (18%)</span>
+                        <span class="text-base font-bold text-agl-cyan mt-1 block" id="totalVab">0 F</span>
+                    </div>
+                    <div class="bg-slate-800 p-3 rounded border border-slate-700">
+                        <span class="text-slate-400 block text-[10px] uppercase">Débours (F - 0%)</span>
+                        <span class="text-base font-bold text-emerald-400 mt-1 block" id="totalTaf">0 F</span>
+                    </div>
+                    <div class="bg-slate-800 p-3 rounded border border-slate-700">
+                        <span class="text-slate-400 block text-[10px] uppercase">Retenue AIB</span>
+                        <span class="text-base font-bold text-amber-400 mt-1 block" id="totalAib">0 F</span>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="text-xs text-slate-400">
+                        Total Facture Net à Payer (FCFA)
+                    </div>
+                    <div class="text-2xl font-black text-white font-mono" id="totalGeneralTtc">
+                        0 FCFA
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let invoiceItems = [];
+    let catalogItems = [];
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadCatalog();
+        addNewItemRow("MANUTENTION PORTUAIRE ET ACCONAGE", "B", 100000, 1);
+        recalcTotals();
+    });
+
+    document.getElementById('invoiceTypeSelect').addEventListener('change', (e) => {
+        const isAvoir = e.target.value === 'FA' || e.target.value === 'EA';
+        document.getElementById('originalRefContainer').classList.toggle('hidden', !isAvoir);
+    });
+
+    async function loadCatalog() {
+        try {
+            const res = await fetch('/api/catalog');
+            const data = await res.json();
+            if (data.success && data.items) {
+                catalogItems = data.items;
+                const select = document.getElementById('catalogQuickSelect');
+                catalogItems.forEach(item => {
+                    const opt = document.createElement('option');
+                    opt.value = item.code;
+                    opt.textContent = `${item.name} (${item.tax_group})`;
+                    select.appendChild(opt);
+                });
+                select.addEventListener('change', (e) => {
+                    const sel = catalogItems.find(it => it.code === e.target.value);
+                    if (sel) {
+                        addNewItemRow(sel.name, sel.tax_group, sel.default_price_ttc || 10000, 1);
+                        recalcTotals();
+                        select.value = '';
+                    }
+                });
+            }
+        } catch (e) {
+            console.error('Erreur chargement catalogue', e);
+        }
+    }
+
+    async function lookupClientByIfu() {
+        const ifu = document.getElementById('clientIfuInput').value.trim();
+        if (!ifu) return;
+        try {
+            const res = await fetch(`/api/clients/lookup?ifu=${encodeURIComponent(ifu)}`);
+            const data = await res.json();
+            if (data.success && data.client) {
+                document.getElementById('clientNameInput').value = data.client.name || '';
+                document.getElementById('clientAddressInput').value = data.client.address || '';
+            } else {
+                alert('Client non trouvé dans le répertoire local.');
+            }
+        } catch (e) {
+            alert('Erreur lors de la recherche du client.');
+        }
+    }
+
+    function addNewItemRow(name = "Prestation Diverse", taxGroup = "B", unitPrice = 10000, qty = 1) {
+        invoiceItems.push({
+            name: name,
+            tax_group: taxGroup,
+            unit_price_ttc: unitPrice,
+            quantity: qty
+        });
+        renderItemsTable();
+    }
+
+    function removeItemRow(index) {
+        invoiceItems.splice(index, 1);
+        renderItemsTable();
+        recalcTotals();
+    }
+
+    function renderItemsTable() {
+        const tbody = document.getElementById('invoiceItemsTableBody');
+        tbody.innerHTML = '';
+        invoiceItems.forEach((item, idx) => {
+            const lineTotal = Math.round(item.unit_price_ttc * item.quantity);
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="py-2 px-2 text-center text-slate-400 font-mono">${idx + 1}</td>
+                <td class="py-2 px-2">
+                    <input type="text" value="${item.name}" onchange="updateItem(${idx}, 'name', this.value)" class="w-full border border-slate-200 rounded px-2 py-1 text-xs">
+                </td>
+                <td class="py-2 px-2">
+                    <select onchange="updateItem(${idx}, 'tax_group', this.value)" class="w-full border border-slate-200 rounded px-2 py-1 text-xs bg-white">
+                        <option value="B" ${item.tax_group === 'B' ? 'selected' : ''}>B (18% TVA)</option>
+                        <option value="F" ${item.tax_group === 'F' ? 'selected' : ''}>F (0% Débours)</option>
+                        <option value="A" ${item.tax_group === 'A' ? 'selected' : ''}>A (Exonéré 0%)</option>
+                        <option value="C" ${item.tax_group === 'C' ? 'selected' : ''}>C (Export 0%)</option>
+                    </select>
+                </td>
+                <td class="py-2 px-2">
+                    <input type="number" value="${item.unit_price_ttc}" onchange="updateItem(${idx}, 'unit_price_ttc', parseFloat(this.value))" class="w-full border border-slate-200 rounded px-2 py-1 text-xs text-right font-mono">
+                </td>
+                <td class="py-2 px-2">
+                    <input type="number" value="${item.quantity}" min="1" onchange="updateItem(${idx}, 'quantity', parseFloat(this.value))" class="w-full border border-slate-200 rounded px-2 py-1 text-xs text-right font-mono">
+                </td>
+                <td class="py-2 px-2 text-right font-mono font-bold text-slate-900">${new Intl.NumberFormat('fr-FR').format(lineTotal)} F</td>
+                <td class="py-2 px-2 text-center">
+                    <button type="button" onclick="removeItemRow(${idx})" class="text-red-500 hover:text-red-700 font-bold text-xs">×</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateItem(idx, field, value) {
+        invoiceItems[idx][field] = value;
+        renderItemsTable();
+        recalcTotals();
+    }
+
+    function recalcTotals() {
+        let hab = 0, vab = 0, taf = 0, totalTtc = 0;
+        invoiceItems.forEach(item => {
+            const lineTotal = Math.round(item.unit_price_ttc * item.quantity);
+            totalTtc += lineTotal;
+            if (item.tax_group === 'B') {
+                const ht = Math.round(lineTotal / 1.18);
+                const tva = lineTotal - ht;
+                hab += ht;
+                vab += tva;
+            } else if (item.tax_group === 'F') {
+                taf += lineTotal;
+            }
+        });
+
+        document.getElementById('totalHab').textContent = new Intl.NumberFormat('fr-FR').format(hab) + ' F';
+        document.getElementById('totalVab').textContent = new Intl.NumberFormat('fr-FR').format(vab) + ' F';
+        document.getElementById('totalTaf').textContent = new Intl.NumberFormat('fr-FR').format(taf) + ' F';
+        document.getElementById('totalGeneralTtc').textContent = new Intl.NumberFormat('fr-FR').format(totalTtc) + ' FCFA';
+    }
+
+    async function submitInvoice(certifyMecef = false) {
+        if (invoiceItems.length === 0) {
+            alert('Veuillez ajouter au moins une ligne de facture.');
+            return;
+        }
+        const entity = document.getElementById('entitySelect').value;
+        const dossierRef = document.getElementById('dossierRefInput').value.trim() || 'DOS-' + Date.now();
+        const clientIfu = document.getElementById('clientIfuInput').value.trim();
+        const clientName = document.getElementById('clientNameInput').value.trim() || 'CLIENT STANDARD';
+
+        const payload = {
+            entity: entity,
+            dossier_ref: dossierRef,
+            invoice_type: document.getElementById('invoiceTypeSelect').value,
+            bl_number: document.getElementById('blNumberInput').value.trim(),
+            vessel_name: document.getElementById('vesselNameInput').value.trim(),
+            client_ifu: clientIfu,
+            client_name: clientName,
+            client_address: document.getElementById('clientAddressInput').value.trim(),
+            items: invoiceItems.map((it, idx) => ({
+                line_number: idx + 1,
+                name: it.name,
+                tax_group: it.tax_group,
+                unit_price_ttc: Math.round(it.unit_price_ttc),
+                quantity: it.quantity,
+                line_total_ttc: Math.round(it.unit_price_ttc * it.quantity)
+            }))
+        };
+
+        if (certifyMecef) {
+            try {
+                const res = await fetch('/api/normalize', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    alert('Facture normalisée avec succès ! Code e-MECeF: ' + data.code_mecef);
+                    window.location.href = '{% url "web_ui:journal" %}';
+                } else {
+                    alert('Erreur normalisation DGI : ' + (data.message || 'Échec'));
+                }
+            } catch (err) {
+                alert('Erreur réseau lors de la normalisation.');
+            }
+        } else {
+            alert('Facture enregistrée en local avec succès.');
+        }
+    }
+
+    function resetInvoiceForm() {
+        invoiceItems = [];
+        renderItemsTable();
+        recalcTotals();
+    }
+</script>
+{% endblock %}

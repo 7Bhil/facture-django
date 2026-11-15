@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+
+{% block title %}Journal des Factures Normalisées{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- En-tête -->
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-agl-blue tracking-tight">Journal Général des Factures</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Consultation de l'ensemble des factures de vente et d'avoirs, statut e-MECeF en temps réel et téléchargement immédiat des attestations PDF officielles.
+            </p>
+        </div>
+        <div class="flex items-center space-x-3">
+            <span class="text-xs font-mono bg-slate-100 text-slate-700 px-3 py-1.5 rounded border border-slate-200 font-bold">
+                {{ factures|length }} Facture(s) Enregistrée(s)
+            </span>
+        </div>
+    </div>
+
+    <!-- Filtres rapides -->
+    <div class="bg-white p-4 rounded-lg shadow-sm border border-slate-200 flex flex-wrap items-center gap-4 text-xs">
+        <div>
+            <label class="block font-bold text-slate-700 mb-1">Filtrer par Entité</label>
+            <select id="filterEntity" onchange="applyFilters()" class="border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+                <option value="">Toutes les entités</option>
+                <option value="AGL">AGL</option>
+                <option value="COSCO">COSCO</option>
+                <option value="SOCOPAO">SOCOPAO</option>
+                <option value="OOCL">OOCL</option>
+                <option value="GSL">GSL</option>
+                <option value="MUO">MUO</option>
+            </select>
+        </div>
+
+        <div>
+            <label class="block font-bold text-slate-700 mb-1">Statut Fiscal</label>
+            <select id="filterStatus" onchange="applyFilters()" class="border border-slate-300 rounded px-2.5 py-1.5 bg-white">
+                <option value="">Tous les statuts</option>
+                <option value="NORMALISE">NORMALISE</option>
+                <option value="EN_ATTENTE">EN_ATTENTE</option>
+                <option value="ANNULEE">ANNULEE</option>
+            </select>
+        </div>
+
+        <div class="flex-1 min-w-[200px]">
+            <label class="block font-bold text-slate-700 mb-1">Recherche (BL, Dossier, Client)</label>
+            <input type="text" id="filterSearch" oninput="applyFilters()" placeholder="Taper pour filtrer..." class="w-full border border-slate-300 rounded px-3 py-1.5">
+        </div>
+    </div>
+
+    <!-- Table du Journal -->
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead class="bg-slate-50 font-semibold text-slate-600">
+                    <tr>
+                        <th class="px-4 py-3">Date / ID</th>
+                        <th class="px-4 py-3">Entité</th>
+                        <th class="px-4 py-3">Dossier / BL</th>
+                        <th class="px-4 py-3">Client (IFU)</th>
+                        <th class="px-4 py-3 text-right">Montant HT</th>
+                        <th class="px-4 py-3 text-right">Débours (F)</th>
+                        <th class="px-4 py-3 text-right">TTC Net</th>
+                        <th class="px-4 py-3 text-center">Statut e-MECeF</th>
+                        <th class="px-4 py-3 text-center">Code e-MECeF</th>
+                        <th class="px-4 py-3 text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="journalTableBody" class="divide-y divide-slate-100 bg-white">
+                    {% for f in factures %}
+                    <tr class="hover:bg-slate-50 transition invoice-row" data-entity="{{ f.entity }}" data-status="{{ f.status }}" data-search="{{ f.dossier_ref }} {{ f.bl_number }} {{ f.client_name }} {{ f.client_ifu }}">
+                        <td class="px-4 py-3 font-mono text-slate-500">
+                            #{{ f.id }}<br>
+                            <span class="text-[10px] text-slate-400">{{ f.created_at|date:"d/m/Y H:i" }}</span>
+                        </td>
+                        <td class="px-4 py-3 font-bold text-agl-blue">{{ f.entity }}</td>
+                        <td class="px-4 py-3 font-mono">
+                            <span class="font-bold text-slate-900">{{ f.dossier_ref }}</span>
+                            {% if f.bl_number %}
+                            <div class="text-[10px] text-slate-400">BL: {{ f.bl_number }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="font-medium text-slate-900">{{ f.client_name }}</div>
+                            <div class="text-[10px] text-slate-500 font-mono">{{ f.client_ifu|default:"Non renseigné" }}</div>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono">{{ f.hab }} F</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.taf }} F</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ f.total_ttc }} F</td>
+                        <td class="px-4 py-3 text-center">
+                            {% if f.status == 'NORMALISE' %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                                NORMALISÉ
+                            </span>
+                            {% elif f.status == 'EN_ATTENTE' %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">
+                                EN ATTENTE
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-800">
+                                {{ f.status }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center font-mono text-[11px] text-slate-700">
+                            {{ f.code_mecef|default:"-" }}
+                        </td>
+                        <td class="px-4 py-3 text-center space-x-1 whitespace-nowrap">
+                            {% if f.status == 'NORMALISE' %}
+                            <a href="/api/invoices/{{ f.id }}/pdf" target="_blank" class="inline-block px-2.5 py-1 bg-agl-blue hover:bg-agl-navy text-white rounded text-[11px] font-semibold shadow-xs transition">
+                                PDF
+                            </a>
+                            {% endif %}
+                            <a href="/api/invoices/{{ f.id }}" target="_blank" class="inline-block px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] transition">
+                                JSON
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="px-4 py-8 text-center text-slate-400">
+                            Aucune facture enregistrée dans la base de données locale.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function applyFilters() {
+        const entity = document.getElementById('filterEntity').value.toLowerCase();
+        const status = document.getElementById('filterStatus').value.toLowerCase();
+        const search = document.getElementById('filterSearch').value.toLowerCase();
+        const rows = document.querySelectorAll('.invoice-row');
+
+        rows.forEach(row => {
+            const rowEntity = row.getAttribute('data-entity').toLowerCase();
+            const rowStatus = row.getAttribute('data-status').toLowerCase();
+            const rowSearch = row.getAttribute('data-search').toLowerCase();
+
+            const matchEntity = !entity || rowEntity === entity;
+            const matchStatus = !status || rowStatus === status;
+            const matchSearch = !search || rowSearch.includes(search);
+
+            if (matchEntity && matchStatus && matchSearch) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}
