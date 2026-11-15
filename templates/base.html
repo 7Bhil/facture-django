@@ -249,6 +249,25 @@
     <div id="loadingIndicator" class="fixed top-0 left-0 right-0 h-0.5 bg-agl-cyan z-50 transform -translate-x-full transition-transform duration-200"></div>
 
     <script>
+        function updateActiveSidebarLink(currentPath) {
+            const links = document.querySelectorAll('#mainSidebar a[href]');
+            links.forEach(a => {
+                const href = a.getAttribute('href');
+                if (!href || href === '#' || href.includes('logout')) return;
+                
+                // Correspondance exacte ou préfixe (pour les sous-routes)
+                const isActive = (href === currentPath) || (currentPath.startsWith(href) && href !== '/');
+                
+                if (isActive) {
+                    a.classList.add('bg-slate-800', 'text-white', 'font-semibold');
+                    a.classList.remove('text-slate-400');
+                } else {
+                    a.classList.remove('bg-slate-800', 'text-white', 'font-semibold');
+                    a.classList.add('text-slate-400');
+                }
+            });
+        }
+
         document.addEventListener('htmx:beforeRequest', () => {
             const bar = document.getElementById('loadingIndicator');
             if (bar) {
@@ -257,15 +276,26 @@
             }
         });
 
-        document.addEventListener('htmx:afterOnLoad', () => {
+        document.addEventListener('htmx:afterOnLoad', (evt) => {
             const bar = document.getElementById('loadingIndicator');
             if (bar) {
                 bar.classList.remove('translate-x-0');
                 bar.classList.add('-translate-x-full');
             }
+            // Mettre à jour l'élément actif selon l'URL atteinte
+            if (window.location.pathname) {
+                updateActiveSidebarLink(window.location.pathname);
+            }
+        });
+
+        // Gestion du bouton précédent / suivant du navigateur
+        window.addEventListener('popstate', () => {
+            updateActiveSidebarLink(window.location.pathname);
         });
 
         document.addEventListener('DOMContentLoaded', () => {
+            updateActiveSidebarLink(window.location.pathname);
+
             const prefetchCache = new Set();
             const prefetchLink = (url) => {
                 if (!url || prefetchCache.has(url) || url.startsWith('#') || url.includes('logout')) return;
