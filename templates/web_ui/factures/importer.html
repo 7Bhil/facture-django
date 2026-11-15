@@ -346,7 +346,7 @@
             parsingLoading.classList.add('hidden');
 
             if (res.ok && data.success) {
-                currentParsedDossiers = data.dossiers || [];
+                currentParsedDossiers = data.invoices || data.dossiers || [];
                 renderBatchResults(currentParsedDossiers);
             } else {
                 alert('Erreur: ' + (data.message || 'Échec du traitement du classeur'));
