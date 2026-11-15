@@ -168,6 +168,18 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
 
     prefs = SystemPreference.get_solo()
     if request.method == "POST":
+        action = request.POST.get("action_type")
+        if action == "backup_db":
+            from django.core.management import call_command
+            import io
+            out = io.StringIO()
+            try:
+                call_command("backup_db", stdout=out)
+                messages.success(request, "Sauvegarde de la base de données effectuée avec succès.")
+            except Exception as e:
+                messages.error(request, f"Échec de la sauvegarde : {e}")
+            return redirect("web_ui:preferences")
+
         prefs.api_mecef_url = request.POST.get("api_mecef_url", "").strip() or prefs.api_mecef_url
         prefs.bearer_token = request.POST.get("bearer_token", "").strip()
         prefs.ifu_emetteur = request.POST.get("ifu_emetteur", "").strip() or prefs.ifu_emetteur
