@@ -31,6 +31,7 @@ urlpatterns = [
     path("profil/modifier-mot-de-passe", profil_password_view, name="profil_password"),
 
     # FACTURES
+    path("importer", factures_import_view, name="importer_alias"),
     path("factures/importer", factures_import_view, name="factures_import"),
     path("factures/en-attente", factures_en_attente_view, name="factures_en_attente"),
     path("factures/normalisees", factures_normalisees_view, name="factures_normalisees"),

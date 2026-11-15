@@ -6,211 +6,305 @@
 {% block content %}
 <div class="space-y-6">
 
-    <!-- En-tête de page sobre -->
+    <!-- En-tête sobre et cockpit -->
     <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-lg font-bold text-slate-900 tracking-tight">
-                Importation des Classeurs RECAP
+                Importation des Classeurs ALIS
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Ventilation automatisée des prestations maritimes (18%) et débours (0%).
+                Consolidation automatique par connaissement (BL) et ventilation fiscale e-MECeF.
             </p>
         </div>
 
         <div class="flex items-center space-x-3">
             <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-mono font-medium bg-slate-50 text-slate-600 border border-slate-200">
-                Formats : .xlsx, .xls
+                Formats acceptés : .xlsx, .xls
             </span>
         </div>
     </div>
 
-    <!-- Zone de Dépose Interactive Maritime (Dropzone) -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-6">
-        <div id="dropZone" class="group relative border-2 border-dashed border-slate-300 hover:border-agl-cyan bg-slate-50/60 hover:bg-agl-light/40 rounded-xl p-8 text-center cursor-pointer transition-all duration-200">
+    <!-- Zone de dépôt / Sélection de fichier (Se réduit intelligemment après analyse) -->
+    <div id="uploadSection" class="bg-white rounded-xl shadow-xs border border-slate-200 p-6 transition-all duration-300">
+        <!-- Zone Dropzone normale -->
+        <div id="dropZone" class="border-2 border-dashed border-slate-300 hover:border-slate-800 bg-slate-50/70 hover:bg-slate-100/60 rounded-xl p-8 text-center cursor-pointer transition">
             <input type="file" id="excelFilesInput" multiple accept=".xlsx, .xls" class="hidden">
             <div class="flex flex-col items-center justify-center space-y-3">
-                <div class="h-14 w-14 rounded-full bg-white shadow-sm border border-slate-200 flex items-center justify-center group-hover:scale-110 group-hover:border-agl-cyan transition-all">
-                    <svg class="h-7 w-7 text-agl-blue group-hover:text-agl-cyan transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div class="h-12 w-12 rounded-full bg-white shadow-xs border border-slate-200 flex items-center justify-center text-slate-700">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                     </svg>
                 </div>
                 <div>
-                    <p class="text-sm font-bold text-slate-800">
-                        Glissez-déposez vos classeurs RECAP ici, ou <span class="text-agl-cyan underline decoration-2 underline-offset-2">parcourez vos fichiers</span>
+                    <p class="text-sm font-semibold text-slate-800">
+                        Glissez-déposez vos classeurs ALIS ici, ou <span class="text-slate-900 underline underline-offset-2">parcourez vos fichiers</span>
                     </p>
-                    <p class="text-xs text-slate-400 mt-1 font-medium">
-                        Traitement unitaire ou multi-fichiers simultanés (Extraction BL, Navire, Voyage, Client, Lignes HT et Débours)
+                    <p class="text-xs text-slate-400 mt-1">
+                        Consolidation multi-fichiers, dédoublonnage automatique et extraction par connaissement (BL)
                     </p>
                 </div>
             </div>
         </div>
 
-        <!-- Liste des fichiers sélectionnés -->
+        <!-- Liste des fichiers sélectionnés avant analyse -->
         <div id="selectedFilesContainer" class="mt-4 hidden space-y-3">
-            <div class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+            <div class="text-xs font-semibold text-slate-700 flex items-center justify-between">
                 <span>Fichiers prêts pour l'analyse :</span>
-                <span id="selectedFilesCount" class="font-mono text-agl-blue">0 fichier(s)</span>
+                <span id="selectedFilesCount" class="font-mono text-slate-900">0 fichier</span>
             </div>
-            <ul id="filesList" class="divide-y divide-slate-100 border border-slate-200 rounded-lg bg-slate-50/40 text-xs font-mono max-h-48 overflow-y-auto"></ul>
+            <ul id="filesList" class="divide-y divide-slate-100 border border-slate-200 rounded-lg bg-slate-50/40 text-xs font-mono max-h-40 overflow-y-auto"></ul>
             <div class="flex items-center justify-end space-x-3 pt-2">
-                <button type="button" id="clearFilesBtn" class="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-bold transition">
+                <button type="button" id="clearFilesBtn" class="px-3.5 py-1.5 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition">
                     Réinitialiser
                 </button>
-                <button type="button" id="parseBatchBtn" class="px-5 py-2.5 bg-agl-blue hover:bg-agl-navy text-white rounded-lg text-xs font-bold shadow-md hover:shadow-lg transition flex items-center space-x-2">
-                    <svg class="w-4 h-4 text-agl-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                    <span>Analyser & Ventiler Fiscalement</span>
+                <button type="button" id="parseBatchBtn" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                    </svg>
+                    <span>Lancer l'analyse du classeur</span>
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- Écran de chargement avec animation maritime -->
-    <div id="parsingLoading" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-10 text-center space-y-4">
-        <div class="inline-flex items-center justify-center p-3 bg-agl-light rounded-full text-agl-cyan">
-            <svg class="animate-spin h-8 w-8" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+    <!-- Bannière compacte rétractée après analyse réussie -->
+    <div id="compactUploadBar" class="hidden bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center space-x-3">
+            <div class="h-9 w-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="text-xs font-bold text-slate-900 flex items-center gap-2">
+                    <span id="compactFileName">Classeur analysé</span>
+                    <span id="compactFileCount" class="text-[11px] font-mono font-normal text-slate-500"></span>
+                </div>
+                <div class="text-[11px] text-slate-500" id="compactFileStats">
+                    Consolidation achevée
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-2">
+            <button type="button" id="changeFilesBtn" class="px-3 py-1.5 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-medium transition flex items-center space-x-1.5">
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                <span>Changer de fichier</span>
+            </button>
+            <button type="button" id="resetImportBtn" class="px-3 py-1.5 text-rose-600 hover:bg-rose-50 border border-transparent rounded-lg text-xs font-medium transition">
+                Effacer
+            </button>
+        </div>
+    </div>
+
+    <!-- Écran de chargement épuré -->
+    <div id="parsingLoading" class="hidden bg-white rounded-xl shadow-xs border border-slate-200 p-8 text-center space-y-3">
+        <div class="inline-flex items-center justify-center p-3 bg-slate-100 rounded-full text-slate-700">
+            <svg class="animate-spin h-7 w-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
         </div>
         <div>
-            <h3 class="text-sm font-bold text-slate-800">Contrôle arithmétique ALIS en cours...</h3>
-            <p class="text-xs text-slate-400 mt-0.5">Calcul des bases taxables (TVA 18%), extraction du fret et des débours non imposables.</p>
+            <h3 class="text-sm font-semibold text-slate-900">Analyse du classeur ALIS en cours...</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Extraction des connaissements (BL), calcul des débours et des prestations soumises à TVA.</p>
         </div>
     </div>
 
-    <!-- Résultats de l'Analyse avec Tableau Pro & Badges de Certification -->
-    <div id="parseResultsContainer" class="hidden space-y-5">
+    <!-- Résultats de l'Analyse avec Tableau Récapitulatif -->
+    <div id="parseResultsContainer" class="hidden space-y-4">
         
-        <!-- Synthèse sobre des résultats -->
-        <div class="bg-slate-900 text-white rounded-xl shadow-xs p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-                <h3 class="text-sm font-semibold tracking-tight text-white">Résultats de l'analyse arithmétique</h3>
-                <p class="text-xs text-slate-400 mt-0.5" id="batchSummarySubtitle"></p>
+        <!-- Synthèse sobre des métriques extraites -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+                <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Lignes analysées</span>
+                <span id="metricRows" class="text-base font-bold font-mono text-slate-900">-</span>
             </div>
-            <div>
-                <button id="downloadRecapBtn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-lg text-xs font-medium transition flex items-center space-x-1.5">
-                    <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <span>Télécharger RECAP (.xlsx)</span>
-                </button>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+                <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Connaissements (BL)</span>
+                <span id="metricBl" class="text-base font-bold font-mono text-slate-900">-</span>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+                <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Prestations (Groupe B)</span>
+                <span id="metricTaxable" class="text-base font-bold font-mono text-slate-900">-</span>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-3.5">
+                <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">Total Général TTC</span>
+                <span id="metricTotalTtc" class="text-base font-bold font-mono text-slate-900">-</span>
             </div>
         </div>
 
-        <!-- Tableau des Factures Extraites -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="px-6 py-3.5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div class="flex items-center space-x-2">
-                    <svg class="w-4 h-4 text-agl-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Factures Maritimes Eligibles e-MECeF</h3>
+        <!-- Tableau des Connaissements et Factures Extraites -->
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+            <!-- Barre d'outils et de filtres -->
+            <div class="p-3.5 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+                <!-- Filtres rapides par type de ligne -->
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="filterAllBtn" onclick="setLineFilter('ALL')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">
+                        Tous (<span id="countAll">0</span>)
+                    </button>
+                    <button type="button" id="filterNonCoscoBtn" onclick="setLineFilter('NON_COSCO')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
+                        Hors COSCO (<span id="countNonCosco">0</span>)
+                    </button>
+                    <button type="button" id="filterCoscoBtn" onclick="setLineFilter('COSCO')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition">
+                        COSCO (<span id="countCosco">0</span>)
+                    </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-3">
+
+                <!-- Recherche et actions globales -->
+                <div class="flex items-center gap-3">
                     <div class="relative">
-                        <input type="text" id="filterParsedInput" placeholder="Filtrer par BL, Client, Dossier..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                        <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input type="text" id="filterParsedInput" placeholder="Rechercher par BL, facture, client, navire..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-72 focus:outline-none focus:ring-1 focus:ring-slate-900 bg-white">
+                        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
                     </div>
-                    <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-200/70 text-slate-700" id="invoiceCountBadge">0 facture(s)</span>
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <!-- Table des Connaissements / Factures -->
+            <div class="overflow-x-auto min-h-[300px]">
                 <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                    <thead class="bg-slate-100/70 font-semibold text-slate-600">
+                    <thead class="bg-slate-50 font-semibold text-slate-600">
                         <tr>
-                            <th class="px-4 py-3">Entite</th>
-                            <th class="px-4 py-3">Ref Dossier / BL</th>
-                            <th class="px-4 py-3">Client Donneur d'Ordre</th>
-                            <th class="px-4 py-3 text-right">Prestations HT (B 18%)</th>
-                            <th class="px-4 py-3 text-right">Debours (A 0%)</th>
-                            <th class="px-4 py-3 text-right">TVA (18%)</th>
-                            <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
-                            <th class="px-4 py-3 text-center">Action de Normalisation</th>
+                            <th class="px-3.5 py-2.5 w-10 text-center">#</th>
+                            <th class="px-3.5 py-2.5">Connaissement (BL)</th>
+                            <th class="px-3.5 py-2.5">Factures ALIS</th>
+                            <th class="px-3.5 py-2.5">Armateur / Ligne</th>
+                            <th class="px-3.5 py-2.5">Client</th>
+                            <th class="px-3.5 py-2.5 text-right">Groupe B (18%)</th>
+                            <th class="px-3.5 py-2.5 text-right">Débours (0%)</th>
+                            <th class="px-3.5 py-2.5 text-right font-bold text-slate-900">Total TTC</th>
+                            <th class="px-3.5 py-2.5 text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100 bg-white font-sans" id="invoicesBatchTableBody">
+                    <tbody class="divide-y divide-slate-100 bg-white" id="invoicesBatchTableBody">
                     </tbody>
                 </table>
+            </div>
+
+            <!-- Pagination du tableau -->
+            <div id="tablePagination" class="bg-slate-50 border-t border-slate-200 px-4 py-2.5 flex items-center justify-between text-xs text-slate-600">
+                <span id="paginationInfo">Affichage 0 sur 0</span>
+                <div class="flex items-center space-x-1" id="paginationControls">
+                    <!-- Boutons de pagination injectés en JS -->
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal Inspection & Détail Feuille RECAP -->
+<!-- Modal Feuille RECAP Interactive -->
 <div id="recapModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-300">
-        <div class="bg-agl-dark text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-700">
-            <div class="flex items-center space-x-2">
-                <span class="h-2.5 w-2.5 rounded-full bg-agl-cyan"></span>
-                <span class="font-bold text-xs uppercase tracking-wider text-white" id="modalDossierTitle">Feuille RECAP ALIS</span>
+    <div class="bg-white rounded-xl shadow-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-300">
+        <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800 flex-shrink-0">
+            <div class="flex items-center space-x-3">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-800 text-slate-200 border border-slate-700">
+                    Feuille RECAP
+                </span>
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wide text-white">
+                        Connaissement : <span class="font-mono text-slate-300" id="modalBlNumber">-</span>
+                    </h2>
+                    <p class="text-[10px] text-slate-400" id="modalVesselInfo">-</p>
+                </div>
             </div>
-            <button type="button" onclick="closeRecapModal()" class="text-slate-400 hover:text-white p-1 rounded">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
+            <div class="flex items-center space-x-2">
+                <button type="button" id="modalDownloadExcelBtn" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded text-xs font-medium transition flex items-center space-x-1.5">
+                    <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Télécharger Excel</span>
+                </button>
+                <button type="button" onclick="closeRecapModal()" class="text-slate-400 hover:text-white p-1 rounded">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
         </div>
+
         <div class="p-6 overflow-y-auto space-y-4 text-xs">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+            <!-- Informations dossier & Client -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200">
                 <div>
-                    <span class="block text-slate-400 font-medium">Navire / Voyage</span>
-                    <span class="block font-bold text-slate-800" id="modalNavire">-</span>
+                    <span class="block text-slate-400 font-medium text-[11px]">Navire / Voyage</span>
+                    <span class="block font-semibold text-slate-800" id="modalNavire">-</span>
                 </div>
                 <div>
-                    <span class="block text-slate-400 font-medium">Numéro Connaissement (BL)</span>
-                    <span class="block font-mono font-bold text-agl-blue" id="modalBl">-</span>
+                    <span class="block text-slate-400 font-medium text-[11px]">Factures ALIS regroupées</span>
+                    <span class="block font-mono font-semibold text-slate-800" id="modalAlisFacs">-</span>
                 </div>
                 <div>
-                    <span class="block text-slate-400 font-medium">Client & IFU</span>
-                    <span class="block font-bold text-slate-800" id="modalClient">-</span>
+                    <span class="block text-slate-400 font-medium text-[11px]">Client & IFU</span>
+                    <span class="block font-semibold text-slate-800" id="modalClient">-</span>
                 </div>
             </div>
 
+            <!-- Détail des rubriques tarifaires de la feuille RECAP -->
             <div class="border border-slate-200 rounded-lg overflow-hidden">
+                <div class="bg-slate-100/80 px-3.5 py-2 font-semibold text-slate-700 text-xs border-b border-slate-200">
+                    Rubriques tarifaires de la facture
+                </div>
                 <table class="min-w-full divide-y divide-slate-200 text-xs">
-                    <thead class="bg-slate-100 font-semibold text-slate-600">
+                    <thead class="bg-slate-50 font-semibold text-slate-600">
                         <tr>
-                            <th class="px-4 py-2">Désignation de la Rubrique</th>
-                            <th class="px-4 py-2 text-center">Groupe Fiscal</th>
-                            <th class="px-4 py-2 text-right">Montant Exprimé (FCFA)</th>
+                            <th class="px-3.5 py-2 text-left">Désignation</th>
+                            <th class="px-3.5 py-2 text-center w-28">Groupe Fiscal</th>
+                            <th class="px-3.5 py-2 text-right w-36">Montant (FCFA)</th>
                         </tr>
                     </thead>
                     <tbody id="modalItemsTbody" class="divide-y divide-slate-100 bg-white"></tbody>
+                    <tfoot class="bg-slate-50 border-t border-slate-200 font-bold">
+                        <tr>
+                            <td colspan="2" class="px-3.5 py-2 text-right text-slate-700">Total TTC :</td>
+                            <td class="px-3.5 py-2 text-right font-mono text-slate-900" id="modalTotalTtcFooter">-</td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
         </div>
-        <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end space-x-3">
-            <button type="button" onclick="closeRecapModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100">
+
+        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end space-x-2 flex-shrink-0">
+            <button type="button" onclick="closeRecapModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100">
                 Fermer
             </button>
         </div>
     </div>
 </div>
 
-<!-- Modal Saisie Code de Déblocage Sécurisé DSI -->
+<!-- Modal Autorisation Fiscale DGI e-MECeF -->
 <div id="unlockModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
     <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
         <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
             <div class="flex items-center space-x-2">
-                <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                <span class="font-bold text-xs uppercase tracking-wide">Validation Fiscale e-MECeF</span>
+                <span class="font-bold text-xs uppercase tracking-wide">Certification Fiscale e-MECeF</span>
             </div>
             <button type="button" onclick="closeUnlockModal()" class="text-slate-400 hover:text-white">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
             </button>
         </div>
         <div class="p-6 space-y-4">
             <p class="text-xs text-slate-600 leading-relaxed">
-                Vous êtes sur le point de transmettre cette facture à la passerelle fiscale e-MECeF de la Direction Générale des Impôts (DGI).
+                Transmission de la facture vers l'API fiscale e-MECeF pour obtention du code de certification et du QR code.
             </p>
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Code d'autorisation DSI / Facturier</label>
-                <input type="password" id="unlockCodeInput" placeholder="Saisir le code d'autorisation" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                <p class="text-[10px] text-slate-400 mt-1">Code requis pour certifier la facture et obtenir le Code MECeF officiel.</p>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Code d'autorisation DSI / Facturier</label>
+                <input type="password" id="unlockCodeInput" placeholder="Saisir votre code d'autorisation" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-slate-900">
+                <p class="text-[10px] text-slate-400 mt-1">Code de contrôle d'accès aux opérations fiscales certifiées.</p>
             </div>
             <div id="unlockErrorMsg" class="hidden text-xs text-rose-600 font-semibold"></div>
         </div>
         <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end space-x-2">
-            <button type="button" onclick="closeUnlockModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+            <button type="button" onclick="closeUnlockModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
                 Annuler
             </button>
-            <button type="button" id="confirmUnlockBtn" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow transition">
-                Confirmer & Certifier DGI
+            <button type="button" id="confirmUnlockBtn" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition">
+                Confirmer la certification
             </button>
         </div>
     </div>
@@ -221,6 +315,8 @@
 <script>
     const dropZone = document.getElementById('dropZone');
     const excelFilesInput = document.getElementById('excelFilesInput');
+    const uploadSection = document.getElementById('uploadSection');
+    const compactUploadBar = document.getElementById('compactUploadBar');
     const selectedFilesContainer = document.getElementById('selectedFilesContainer');
     const filesList = document.getElementById('filesList');
     const clearFilesBtn = document.getElementById('clearFilesBtn');
@@ -228,24 +324,32 @@
     const parsingLoading = document.getElementById('parsingLoading');
     const parseResultsContainer = document.getElementById('parseResultsContainer');
 
+    const changeFilesBtn = document.getElementById('changeFilesBtn');
+    const resetImportBtn = document.getElementById('resetImportBtn');
+
     let selectedFiles = [];
-    let currentParsedDossiers = [];
+    let parsedInvoicesList = [];
+    let currentLineFilter = 'ALL';
+    let currentPage = 1;
+    const itemsPerPage = 20;
+
     let pendingNormalizeTarget = null;
+    let currentModalInvoice = null;
 
     dropZone.addEventListener('click', () => excelFilesInput.click());
 
     dropZone.addEventListener('dragover', (e) => {
         e.preventDefault();
-        dropZone.classList.add('border-agl-cyan', 'bg-agl-light/60');
+        dropZone.classList.add('border-slate-800', 'bg-slate-100/60');
     });
 
     dropZone.addEventListener('dragleave', () => {
-        dropZone.classList.remove('border-agl-cyan', 'bg-agl-light/60');
+        dropZone.classList.remove('border-slate-800', 'bg-slate-100/60');
     });
 
     dropZone.addEventListener('drop', (e) => {
         e.preventDefault();
-        dropZone.classList.remove('border-agl-cyan', 'bg-agl-light/60');
+        dropZone.classList.remove('border-slate-800', 'bg-slate-100/60');
         if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             handleFiles(e.dataTransfer.files);
         }
@@ -281,11 +385,13 @@
             li.className = 'px-3 py-2 flex items-center justify-between text-xs';
             li.innerHTML = `
                 <div class="flex items-center space-x-2">
-                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <span class="font-bold text-slate-800">${file.name}</span>
+                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span class="font-semibold text-slate-800">${file.name}</span>
                     <span class="text-slate-400 font-mono">(${(file.size / 1024).toFixed(1)} Ko)</span>
                 </div>
-                <button type="button" onclick="removeFile(${index})" class="text-rose-500 hover:text-rose-700 font-bold p-1">
+                <button type="button" onclick="removeFile(${index})" class="text-rose-500 hover:text-rose-700 font-semibold p-1">
                     Supprimer
                 </button>
             `;
@@ -300,12 +406,24 @@
         updateFilesDisplay();
     };
 
-    clearFilesBtn.addEventListener('click', () => {
+    clearFilesBtn.addEventListener('click', resetAll);
+    resetImportBtn.addEventListener('click', resetAll);
+
+    changeFilesBtn.addEventListener('click', () => {
+        uploadSection.classList.remove('hidden');
+        compactUploadBar.classList.add('hidden');
+        excelFilesInput.click();
+    });
+
+    function resetAll() {
         selectedFiles = [];
+        parsedInvoicesList = [];
         excelFilesInput.value = '';
         updateFilesDisplay();
+        uploadSection.classList.remove('hidden');
+        compactUploadBar.classList.add('hidden');
         parseResultsContainer.classList.add('hidden');
-    });
+    }
 
     function getCookie(name) {
         let cookieValue = null;
@@ -343,14 +461,46 @@
             parsingLoading.classList.add('hidden');
 
             if (res.ok && data.success) {
-                currentParsedDossiers = data.invoices || data.dossiers || [];
-                renderBatchResults(currentParsedDossiers);
+                parsedInvoicesList = data.invoices || data.dossiers || [];
+                
+                // Rétractation de la dropzone pour donner toute la place au tableau
+                uploadSection.classList.add('hidden');
+                compactUploadBar.classList.remove('hidden');
+                const fileNames = selectedFiles.map(f => f.name).join(', ');
+                document.getElementById('compactFileName').textContent = selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} fichiers chargés`;
+                document.getElementById('compactFileCount').textContent = `(${fileNames})`;
+                document.getElementById('compactFileStats').textContent = `${data.totalRowsAnalyzed || 0} lignes ALIS analysées • ${parsedInvoicesList.length} connaissements extraits`;
+
+                // Mise à jour des métriques
+                document.getElementById('metricRows').textContent = (data.totalRowsAnalyzed || 0).toLocaleString('fr-FR');
+                document.getElementById('metricBl').textContent = parsedInvoicesList.length.toLocaleString('fr-FR');
+
+                let totalTaxable = 0;
+                let grandTotalTtc = 0;
+                let coscoCount = 0;
+                let nonCoscoCount = 0;
+
+                parsedInvoicesList.forEach(inv => {
+                    totalTaxable += Number(inv.totalTaxable || inv.montant_ht || 0);
+                    grandTotalTtc += Number(inv.totalTtc || inv.montant_ttc || 0);
+                    if (inv.isCosco) coscoCount++;
+                    else nonCoscoCount++;
+                });
+
+                document.getElementById('metricTaxable').textContent = formatCFA(totalTaxable);
+                document.getElementById('metricTotalTtc').textContent = formatCFA(grandTotalTtc);
+                document.getElementById('countAll').textContent = parsedInvoicesList.length;
+                document.getElementById('countCosco').textContent = coscoCount;
+                document.getElementById('countNonCosco').textContent = nonCoscoCount;
+
+                currentPage = 1;
+                renderBatchTable();
             } else {
                 alert('Erreur: ' + (data.message || 'Échec du traitement du classeur'));
             }
         } catch (err) {
             parsingLoading.classList.add('hidden');
-            alert('Erreur réseau lors du téléversement : ' + (err.message || 'Impossible de joindre le serveur'));
+            alert('Erreur réseau lors de l\'analyse : ' + (err.message || 'Impossible de joindre le serveur'));
         }
     });
 
@@ -358,124 +508,156 @@
         return new Intl.NumberFormat('fr-FR').format(Math.round(amount || 0)) + ' F';
     }
 
-    function renderBatchResults(dossiers, filterText = '') {
+    window.setLineFilter = function(filter) {
+        currentLineFilter = filter;
+        currentPage = 1;
+        document.getElementById('filterAllBtn').className = filter === 'ALL' ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition' : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition';
+        document.getElementById('filterNonCoscoBtn').className = filter === 'NON_COSCO' ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition' : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition';
+        document.getElementById('filterCoscoBtn').className = filter === 'COSCO' ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition' : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition';
+        renderBatchTable();
+    };
+
+    function getFilteredInvoices() {
+        const query = (document.getElementById('filterParsedInput')?.value || '').toLowerCase().trim();
+        return parsedInvoicesList.filter(inv => {
+            if (currentLineFilter === 'COSCO' && !inv.isCosco) return false;
+            if (currentLineFilter === 'NON_COSCO' && inv.isCosco) return false;
+
+            if (!query) return true;
+            const alisStr = (inv.alisInvoices || []).join(' ').toLowerCase();
+            const corpus = `${inv.blNumber || ''} ${inv.numFac || ''} ${inv.dossierRef || ''} ${inv.clientName || ''} ${inv.lineName || ''} ${inv.vesselName || ''} ${alisStr}`.toLowerCase();
+            return corpus.includes(query);
+        });
+    }
+
+    function renderBatchTable() {
+        const filtered = getFilteredInvoices();
+        const totalItems = filtered.length;
+        const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+        if (currentPage > totalPages) currentPage = totalPages;
+
+        const startIdx = (currentPage - 1) * itemsPerPage;
+        const pageItems = filtered.slice(startIdx, startIdx + itemsPerPage);
+
         const tbody = document.getElementById('invoicesBatchTableBody');
         tbody.innerHTML = '';
-        let count = 0;
-        const query = (filterText || '').toLowerCase().trim();
 
-        dossiers.forEach((dos, dIdx) => {
-            const invoices = dos.invoices || [dos];
-            invoices.forEach((inv, iIdx) => {
-                const searchCorpus = `${inv.entity || ''} ${inv.dossier_ref || ''} ${inv.bl_number || ''} ${inv.client_name || ''} ${inv.client_ifu || ''}`.toLowerCase();
-                if (query && !searchCorpus.includes(query)) {
-                    return;
-                }
-
-                count++;
+        if (pageItems.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400 text-xs">Aucun connaissement ne correspond aux filtres appliqués.</td></tr>`;
+        } else {
+            pageItems.forEach((inv, idx) => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/80 transition';
+                
+                // Formater la liste des factures ALIS
+                const alisList = inv.alisInvoicesDetails || (inv.alisInvoices || []).map(num => ({ numFac: num, ttc: 0 }));
+                const alisBadges = alisList.map(f => `<span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-mono text-[10px] text-slate-700">${f.numFac}</span>`).join(' ');
+
+                // Extraction des montants fiables
+                const totalB = inv.totalTaxable !== undefined ? inv.totalTaxable : (inv.montant_ht || 0);
+                const totalDeb = inv.totalDebours !== undefined ? inv.totalDebours : (inv.montant_debours || 0);
+                const totalTtc = inv.totalTtc !== undefined ? inv.totalTtc : (inv.montant_ttc || 0);
+
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-bold text-agl-blue font-mono">${inv.entity || 'AGL'}</td>
-                    <td class="px-4 py-3">
-                        <div class="font-mono font-bold text-agl-blue">${inv.dossier_ref || inv.bl_number || '-'}</div>
-                        <div class="text-[10px] text-slate-400 font-mono">BL: ${inv.bl_number || '-'}</div>
+                    <td class="px-3.5 py-2.5 text-center text-slate-400 font-mono">${startIdx + idx + 1}</td>
+                    <td class="px-3.5 py-2.5">
+                        <div class="font-mono font-bold text-slate-900">${inv.blNumber || inv.numFac || '-'}</div>
+                        <div class="text-[10px] text-slate-400">${inv.vesselName || '-'} ${inv.voyage ? `(${inv.voyage})` : ''}</div>
                     </td>
-                    <td class="px-4 py-3">
-                        <div class="font-medium text-slate-800">${inv.client_name || '-'}</div>
-                        <div class="text-[10px] font-mono text-slate-400">${inv.client_ifu || 'IFU non renseigne'}</div>
+                    <td class="px-3.5 py-2.5">
+                        <div class="flex flex-wrap gap-1 max-w-[170px]">${alisBadges || '-'}</div>
                     </td>
-                    <td class="px-4 py-3 text-right font-mono font-semibold">${formatCFA(inv.hab || inv.montant_ht || 0)}</td>
-                    <td class="px-4 py-3 text-right font-mono text-slate-500">${formatCFA(inv.taf || 0)}</td>
-                    <td class="px-4 py-3 text-right font-mono text-slate-700">${formatCFA(inv.vab || inv.montant_tva || 0)}</td>
-                    <td class="px-4 py-3 text-right font-mono font-black text-slate-900">${formatCFA(inv.total_ttc || 0)}</td>
-                    <td class="px-4 py-3 text-center space-x-1.5 whitespace-nowrap">
-                        <button onclick="inspectRecap(${dIdx}, ${iIdx})" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded text-xs font-bold transition">
-                            Inspecter
+                    <td class="px-3.5 py-2.5">
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${inv.isCosco ? 'bg-slate-100 text-slate-800' : 'bg-slate-50 text-slate-600 border border-slate-200'}">
+                            ${inv.lineName || (inv.isCosco ? 'COSCO' : 'AUTRE')}
+                        </span>
+                        ${inv.isCosco && inv.factureCosco ? `
+                            <div class="text-[10px] text-slate-400 mt-0.5">
+                                AGL: ${formatCFA(inv.factureAgl?.totalTtc || 0)} • COSCO: ${formatCFA(inv.factureCosco?.totalTtc || 0)}
+                            </div>
+                        ` : ''}
+                    </td>
+                    <td class="px-3.5 py-2.5 max-w-[180px] truncate">
+                        <div class="font-medium text-slate-800 truncate" title="${inv.clientName || ''}">${inv.clientName || '-'}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${inv.clientAddress || ''}</div>
+                    </td>
+                    <td class="px-3.5 py-2.5 text-right font-mono font-medium text-slate-900">${formatCFA(totalB)}</td>
+                    <td class="px-3.5 py-2.5 text-right font-mono text-slate-500">${formatCFA(totalDeb)}</td>
+                    <td class="px-3.5 py-2.5 text-right font-mono font-bold text-slate-900">${formatCFA(totalTtc)}</td>
+                    <td class="px-3.5 py-2.5 text-right space-x-1.5 whitespace-nowrap">
+                        <button type="button" onclick="openRecapModal(${startIdx + idx})" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded text-xs font-semibold transition" title="Inspecter la feuille RECAP">
+                            RECAP
                         </button>
-                        <button onclick="openUnlockModal('${inv.entity || 'AGL'}', '${inv.dossier_ref}')" class="px-3 py-1 bg-agl-cyan hover:bg-blue-600 text-white rounded text-xs font-bold shadow-xs transition">
-                            Normaliser DGI
+                        <button type="button" onclick="downloadSingleExcel(${startIdx + idx})" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded text-xs font-semibold transition" title="Télécharger le classeur Excel">
+                            Excel
                         </button>
+                        ${inv.isCosco && inv.factureCosco ? `
+                            <button type="button" onclick="openUnlockModal('AGL', '${inv.blNumber}', 'AGL')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
+                                Norm. AGL
+                            </button>
+                            <button type="button" onclick="openUnlockModal('COSCO', '${inv.blNumber}', 'COSCO')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
+                                Norm. COSCO
+                            </button>
+                        ` : `
+                            <button type="button" onclick="openUnlockModal('${inv.entity || 'AGL'}', '${inv.blNumber || inv.numFac}')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
+                                Normaliser
+                            </button>
+                        `}
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
-        });
-
-        if (count === 0 && query) {
-            tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-xs">Aucune facture ne correspond au filtre "${query}".</td></tr>`;
         }
 
-        document.getElementById('invoiceCountBadge').textContent = `${count} facture(s) affichee(s)`;
-        document.getElementById('batchSummarySubtitle').textContent = `${dossiers.length} classeur(s) analyse(s) avec succes. Ventilation stricte Debours (Groupe A) et Prestations (Groupe B).`;
+        // Mise à jour de la pagination
+        document.getElementById('paginationInfo').textContent = `Affichage de ${totalItems === 0 ? 0 : startIdx + 1} à ${Math.min(startIdx + itemsPerPage, totalItems)} sur ${totalItems} connaissement(s)`;
+        
+        const controls = document.getElementById('paginationControls');
+        controls.innerHTML = '';
+        if (totalPages > 1) {
+            const prevBtn = document.createElement('button');
+            prevBtn.className = `px-2.5 py-1 rounded border border-slate-200 text-xs font-medium ${currentPage === 1 ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400' : 'bg-white hover:bg-slate-100 text-slate-700'}`;
+            prevBtn.textContent = 'Précédent';
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => { if (currentPage > 1) { currentPage--; renderBatchTable(); } };
+            controls.appendChild(prevBtn);
+
+            const pageIndicator = document.createElement('span');
+            pageIndicator.className = 'px-2 py-1 text-xs font-mono font-semibold text-slate-700';
+            pageIndicator.textContent = `${currentPage} / ${totalPages}`;
+            controls.appendChild(pageIndicator);
+
+            const nextBtn = document.createElement('button');
+            nextBtn.className = `px-2.5 py-1 rounded border border-slate-200 text-xs font-medium ${currentPage === totalPages ? 'opacity-50 cursor-not-allowed bg-slate-50 text-slate-400' : 'bg-white hover:bg-slate-100 text-slate-700'}`;
+            nextBtn.textContent = 'Suivant';
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => { if (currentPage < totalPages) { currentPage++; renderBatchTable(); } };
+            controls.appendChild(nextBtn);
+        }
+
         parseResultsContainer.classList.remove('hidden');
     }
 
     const filterInput = document.getElementById('filterParsedInput');
     if (filterInput) {
-        filterInput.addEventListener('input', (e) => {
-            renderBatchResults(currentParsedDossiers, e.target.value);
+        filterInput.addEventListener('input', () => {
+            currentPage = 1;
+            renderBatchTable();
         });
     }
 
-    document.getElementById('downloadRecapBtn').addEventListener('click', async () => {
-        const csrftoken = getCookie('csrftoken') || '';
+    // Modal RECAP
+    window.openRecapModal = function(index) {
+        const filtered = getFilteredInvoices();
+        const inv = filtered[index];
+        if (!inv) return;
 
-        try {
-            let res;
-            if (currentParsedDossiers.length > 0) {
-                // Utilisation directe des données déjà parsées et contrôlées (Payload JSON)
-                const firstDos = currentParsedDossiers[0];
-                const firstInv = (firstDos.invoices && firstDos.invoices[0]) ? firstDos.invoices[0] : firstDos;
-                res = await fetch('/api/excel/generate-recap', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': csrftoken
-                    },
-                    body: JSON.stringify(firstInv)
-                });
-            } else if (selectedFiles.length > 0) {
-                // Fallback avec les fichiers Excel bruts
-                const formData = new FormData();
-                selectedFiles.forEach(f => formData.append('files', f));
-                res = await fetch('/api/excel/generate-recap', {
-                    method: 'POST',
-                    headers: { 'X-CSRFToken': csrftoken },
-                    body: formData
-                });
-            } else {
-                alert('Veuillez d\'abord téléverser et analyser un classeur RECAP.');
-                return;
-            }
-
-            if (res.ok) {
-                const blob = await res.blob();
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'recap_maritime_agl.xlsx';
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-            } else {
-                const errJson = await res.json().catch(() => ({}));
-                alert('Erreur lors du téléchargement du récapitulatif : ' + (errJson.message || 'Données invalides'));
-            }
-        } catch (e) {
-            alert('Erreur réseau lors de la génération du récapitulatif : ' + e.message);
-        }
-    });
-
-    window.inspectRecap = function(dIdx, iIdx) {
-        const dos = currentParsedDossiers[dIdx];
-        if (!dos) return;
-        const inv = (dos.invoices && dos.invoices[iIdx]) ? dos.invoices[iIdx] : dos;
-
-        document.getElementById('modalDossierTitle').textContent = `Dossier ${inv.dossier_ref || inv.bl_number}`;
-        document.getElementById('modalNavire').textContent = `${inv.vessel_name || '-'} (Voyage: ${inv.voyage || '-'})`;
-        document.getElementById('modalBl').textContent = inv.bl_number || '-';
-        document.getElementById('modalClient').textContent = `${inv.client_name || '-'} [IFU: ${inv.client_ifu || 'Non renseigné'}]`;
+        currentModalInvoice = inv;
+        document.getElementById('modalBlNumber').textContent = inv.blNumber || inv.numFac || '-';
+        document.getElementById('modalVesselInfo').textContent = `${inv.vesselName || '-'} ${inv.voyage ? `• Voyage ${inv.voyage}` : ''} • Date : ${inv.invoiceDate || '-'}`;
+        document.getElementById('modalNavire').textContent = `${inv.vesselName || '-'} (Voyage: ${inv.voyage || '-'})`;
+        document.getElementById('modalAlisFacs').textContent = (inv.alisInvoices || []).join(', ') || '-';
+        document.getElementById('modalClient').textContent = `${inv.clientName || '-'} [IFU: ${inv.clientIfu || 'Non renseigné'}]`;
 
         const tbody = document.getElementById('modalItemsTbody');
         tbody.innerHTML = '';
@@ -483,22 +665,70 @@
         items.forEach(it => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td class="px-4 py-2 font-medium text-slate-800">${it.name || it.designation}</td>
-                <td class="px-4 py-2 text-center font-mono font-bold ${it.tax_group === 'B' ? 'text-blue-700' : 'text-slate-500'}">${it.tax_group || 'B'}</td>
-                <td class="px-4 py-2 text-right font-mono font-bold">${formatCFA(it.line_total_ttc || it.total_ligne_ttc || 0)}</td>
+                <td class="px-3.5 py-2 font-medium text-slate-800">${it.name || it.designation}</td>
+                <td class="px-3.5 py-2 text-center font-mono font-semibold ${it.tax_group === 'B' ? 'text-slate-900' : 'text-slate-500'}">${it.tax_group || 'B'}</td>
+                <td class="px-3.5 py-2 text-right font-mono font-semibold">${formatCFA(it.line_total_ttc || it.total_ligne_ttc || 0)}</td>
             `;
             tbody.appendChild(tr);
         });
 
+        document.getElementById('modalTotalTtcFooter').textContent = formatCFA(inv.totalTtc || inv.montant_ttc || 0);
         document.getElementById('recapModal').classList.remove('hidden');
     };
 
     window.closeRecapModal = function() {
         document.getElementById('recapModal').classList.add('hidden');
+        currentModalInvoice = null;
     };
 
-    window.openUnlockModal = function(entity, dossierRef) {
-        pendingNormalizeTarget = { entity, dossierRef };
+    document.getElementById('modalDownloadExcelBtn').addEventListener('click', () => {
+        if (currentModalInvoice) {
+            triggerRecapExcelDownload(currentModalInvoice);
+        }
+    });
+
+    window.downloadSingleExcel = function(index) {
+        const filtered = getFilteredInvoices();
+        const inv = filtered[index];
+        if (inv) {
+            triggerRecapExcelDownload(inv);
+        }
+    };
+
+    async function triggerRecapExcelDownload(invoiceData) {
+        const csrftoken = getCookie('csrftoken') || '';
+        try {
+            const res = await fetch('/api/excel/generate-recap', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify(invoiceData)
+            });
+
+            if (res.ok) {
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                const safeName = (invoiceData.blNumber || invoiceData.numFac || 'RECAP').replace(/[/\\?%*:|"<>]/g, '_');
+                a.download = `${safeName}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            } else {
+                const errJson = await res.json().catch(() => ({}));
+                alert('Erreur lors du téléchargement : ' + (errJson.message || 'Données non conformes'));
+            }
+        } catch (e) {
+            alert('Erreur réseau lors de la génération Excel : ' + e.message);
+        }
+    }
+
+    // Modal Déblocage & Normalisation
+    window.openUnlockModal = function(entity, blNumber, subRole = null) {
+        pendingNormalizeTarget = { entity, blNumber, subRole };
         document.getElementById('unlockCodeInput').value = '';
         document.getElementById('unlockErrorMsg').classList.add('hidden');
         document.getElementById('unlockModal').classList.remove('hidden');
@@ -520,37 +750,36 @@
 
         if (!pendingNormalizeTarget) return;
 
-        // Trouver les données de la facture
-        let targetInvoice = null;
-        for (const dos of currentParsedDossiers) {
-            const invoices = dos.invoices || [dos];
-            for (const inv of invoices) {
-                if (inv.dossier_ref === pendingNormalizeTarget.dossierRef) {
-                    targetInvoice = inv;
-                    break;
-                }
-            }
-            if (targetInvoice) break;
+        // Trouver la facture correspondante
+        const inv = parsedInvoicesList.find(i => (i.blNumber === pendingNormalizeTarget.blNumber || i.numFac === pendingNormalizeTarget.blNumber));
+        if (!inv) {
+            alert("Données du connaissement introuvables.");
+            return;
+        }
+
+        // Construire la cible si sous-facture COSCO ou AGL
+        let target = inv;
+        if (pendingNormalizeTarget.subRole === 'AGL' && inv.factureAgl) {
+            target = { ...inv, ...inv.factureAgl, blNumber: inv.blNumber, entity: 'AGL' };
+        } else if (pendingNormalizeTarget.subRole === 'COSCO' && inv.factureCosco) {
+            target = { ...inv, ...inv.factureCosco, blNumber: inv.blNumber, entity: 'COSCO' };
         }
 
         const csrftoken = getCookie('csrftoken') || '';
         try {
-            const payload = targetInvoice ? {
-                entity: targetInvoice.entity || pendingNormalizeTarget.entity,
-                dossier_ref: targetInvoice.dossier_ref,
-                bl_number: targetInvoice.bl_number,
-                voyage: targetInvoice.voyage,
-                invoice_type: targetInvoice.invoice_type || 'FV',
-                client_name: targetInvoice.client_name,
-                client_ifu: targetInvoice.client_ifu,
-                client_address: targetInvoice.client_address,
-                vessel_name: targetInvoice.vessel_name,
-                arrival_date: targetInvoice.arrival_date,
-                payment_type: targetInvoice.payment_type || 'ESPECES',
-                items: targetInvoice.items || []
-            } : {
-                entity: pendingNormalizeTarget.entity,
-                dossier_ref: pendingNormalizeTarget.dossierRef
+            const payload = {
+                entity: target.entity || pendingNormalizeTarget.entity || 'AGL',
+                dossier_ref: target.dossierRef || target.blNumber,
+                bl_number: target.blNumber,
+                voyage: target.voyage || '',
+                invoice_type: target.invoiceType || 'FV',
+                client_name: target.clientName,
+                client_ifu: target.clientIfu,
+                client_address: target.clientAddress,
+                vessel_name: target.vesselName,
+                arrival_date: target.invoiceDate,
+                payment_type: target.paymentType || 'ESPECES',
+                items: target.items || []
             };
 
             const res = await fetch('/api/normalize', {
@@ -566,7 +795,7 @@
             const data = await res.json();
             if (res.ok && data.success) {
                 closeUnlockModal();
-                alert('Succès : Facture normalisée avec succès par e-MECeF !\nCode MECeF: ' + (data.data?.code_mecef || data.code_mecef));
+                alert('Facture normalisée avec succès par e-MECeF !\nCode MECeF: ' + (data.data?.code_mecef || data.code_mecef));
                 window.location.href = "{% url 'web_ui:factures_normalisees' %}";
             } else {
                 const err = document.getElementById('unlockErrorMsg');
