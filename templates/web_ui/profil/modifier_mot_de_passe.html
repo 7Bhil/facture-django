@@ -4,17 +4,13 @@
 
 {% block content %}
 <div class="space-y-6 max-w-xl">
-    <!-- En-tête Cockpit -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5">
-        <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-agl-cyan tracking-wider uppercase">
-            <span class="inline-block w-2 h-2 rounded-full bg-agl-cyan"></span>
-            <span>PROFIL > Sécurité du Compte</span>
-        </div>
-        <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
-            Modifier Mon Mot de Passe
+    <!-- En-tête sobre -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5">
+        <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+            Modifier mon mot de passe
         </h1>
-        <p class="text-xs text-slate-500 mt-1">
-            Conforme à la Section <strong>2.8.1</strong> de la spécification DSI : Renouvellement périodique du mot de passe professionnel pour votre compte <strong>{{ user.email }}</strong>.
+        <p class="text-xs text-slate-500 mt-0.5">
+            Sécurité du compte professionnel <strong>{{ user.email }}</strong>.
         </p>
     </div>
 

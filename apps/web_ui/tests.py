@@ -72,11 +72,11 @@ class WebUiAuthAndRbacTests(TestCase):
         self.client.login(username="admin@aglgroup.com", password="adminpwd")
         resp_pref = self.client.get("/preferences")
         self.assertEqual(resp_pref.status_code, 200)
-        self.assertContains(resp_pref, "Paramètres Système e-MECeF")
+        self.assertContains(resp_pref, "Configuration du système")
 
         resp_users = self.client.get("/utilisateurs")
         self.assertEqual(resp_users.status_code, 200)
-        self.assertContains(resp_users, "Gestion des Accès & Rôles")
+        self.assertContains(resp_users, "Gestion des comptes utilisateurs")
         self.assertContains(resp_users, "facturier@aglgroup.com")
 
     def test_navigation_and_stats_dashboard(self):
@@ -84,7 +84,7 @@ class WebUiAuthAndRbacTests(TestCase):
         self.client.login(username="facturier@aglgroup.com", password="pwd123")
         resp_stats = self.client.get("/statistiques")
         self.assertEqual(resp_stats.status_code, 200)
-        self.assertContains(resp_stats, "STATISTIQUES ET TABLEAU DE BORD")
+        self.assertContains(resp_stats, "Tableau de bord financier")
         self.assertContains(resp_stats, "100000 F")  # HT
 
         resp_reg = self.client.get("/factures/normalisees")

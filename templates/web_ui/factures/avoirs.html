@@ -4,23 +4,19 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- En-tête Cockpit -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- En-tête sobre -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-purple-600 tracking-wider uppercase">
-                <span class="inline-block w-2 h-2 rounded-full bg-purple-500"></span>
-                <span>Régularisations Fiscales > Notes d'Avoir e-MECeF</span>
-            </div>
-            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
-                Factures d'Avoir & Annulations
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+                Notes d'avoir et annulations
             </h1>
-            <p class="text-xs text-slate-500 mt-1">
-                Conforme à la User Story <strong>US-04</strong> : Traçabilité légale des régularisations et notes d'avoir certifiées en référence obligatoire au Code MECeF d'origine.
+            <p class="text-xs text-slate-500 mt-0.5">
+                Régularisations fiscales certifiées en référence aux factures d'origine.
             </p>
         </div>
-        <div class="flex items-center space-x-3">
-            <span class="text-xs font-mono bg-purple-50 text-purple-800 border border-purple-200 px-3.5 py-1.5 rounded-lg font-bold shadow-xs">
-                {{ avoirs|length }} Note(s) d'avoir
+        <div>
+            <span class="text-xs font-mono bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold">
+                {{ avoirs|length }} avoir(s)
             </span>
         </div>
     </div>

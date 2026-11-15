@@ -4,27 +4,23 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- En-tête Cockpit avec Bouton d'Ajout d'Utilisateur -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- En-tête sobre -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-purple-600 tracking-wider uppercase">
-                <span class="inline-block w-2 h-2 rounded-full bg-purple-500"></span>
-                <span>Contrôle d'Accès > Ségrégation des Fonctions</span>
-            </div>
-            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
-                Gestion des Accès & Rôles
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+                Gestion des comptes utilisateurs
             </h1>
-            <p class="text-xs text-slate-500 mt-1">
-                Conforme aux Sections <strong>2.2.1 & 2.3.3</strong> : Cloisonnement strict entre les Facturiers (opérations maritimes et certification) et les Administrateurs (DSI).
+            <p class="text-xs text-slate-500 mt-0.5">
+                Attribution des rôles et contrôle des accès à la plateforme.
             </p>
         </div>
         <div class="flex items-center space-x-3">
-            <span class="text-xs font-mono bg-blue-50 text-agl-blue border border-blue-200 px-3 py-1.5 rounded-lg font-bold">
-                {{ utilisateurs|length }} Compte(s) Référencé(s)
+            <span class="text-xs font-mono bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold">
+                {{ utilisateurs|length }} utilisateur(s)
             </span>
-            <a href="{% url 'web_ui:utilisateur_ajouter' %}" class="px-4 py-2 bg-agl-blue hover:bg-agl-navy text-white rounded-lg text-xs font-bold shadow-md hover:shadow-lg transition flex items-center space-x-1.5">
-                <svg class="w-4 h-4 text-agl-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-                <span>Ajouter un Utilisateur</span>
+            <a href="{% url 'web_ui:utilisateur_ajouter' %}" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-1.5">
+                <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Ajouter un utilisateur</span>
             </a>
         </div>
     </div>

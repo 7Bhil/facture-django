@@ -33,15 +33,14 @@
 </head>
 <body class="h-full flex items-center justify-center p-4 bg-gradient-to-br from-agl-dark via-agl-blue to-slate-900 text-slate-800">
 
-    <div class="max-w-md w-full bg-white rounded-2xl shadow-2xl border border-slate-200/50 overflow-hidden">
-        <!-- Bannière d'en-tête maritime -->
-        <div class="bg-agl-dark p-8 text-center border-b-2 border-agl-cyan relative overflow-hidden">
-            <div class="absolute -right-10 -bottom-10 w-32 h-32 bg-agl-cyan/10 rounded-full blur-2xl"></div>
-            <div class="inline-flex p-2.5 bg-white rounded-xl shadow-md border border-white/20 mb-3">
-                <img src="{% static 'img/agl-logo.png' %}" alt="Logo AGL Bénin" class="h-12 w-auto object-contain">
+    <div class="max-w-md w-full bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
+        <!-- Bannière sobre corporate -->
+        <div class="bg-agl-dark p-7 text-center border-b border-slate-800">
+            <div class="inline-flex p-2 bg-white rounded-lg shadow-sm mb-3">
+                <img src="{% static 'img/agl-logo.png' %}" alt="Logo AGL Bénin" class="h-10 w-auto object-contain">
             </div>
-            <h1 class="text-lg font-black text-white tracking-tight">AGL BÉNIN — FACTURATION</h1>
-            <p class="text-xs text-agl-cyan font-mono mt-0.5">Portail de Normalisation e-MECeF (DSI v2.0)</p>
+            <h1 class="text-base font-bold text-white tracking-tight">AGL BÉNIN</h1>
+            <p class="text-xs text-slate-400 mt-0.5">Plateforme de Facturation & Normalisation</p>
         </div>
 
         <!-- Corps du Formulaire -->
@@ -58,7 +57,7 @@
                 {% csrf_token %}
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                        Adresse Email Professionnelle
+                        Adresse Email
                     </label>
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -66,7 +65,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
                             </svg>
                         </div>
-                        <input type="email" name="email" required placeholder="facturier@aglgroup.com" class="pl-10 w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                        <input type="email" name="email" required placeholder="nom@aglgroup.com" class="pl-10 w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-800">
                     </div>
                 </div>
 
@@ -80,7 +79,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                             </svg>
                         </div>
-                        <input type="password" id="loginPassword" name="password" required placeholder="••••••••" class="pl-10 pr-10 w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                        <input type="password" id="loginPassword" name="password" required placeholder="••••••••" class="pl-10 pr-10 w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-800">
                         <button type="button" onclick="togglePasswordVisibility('loginPassword', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -91,22 +90,18 @@
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit" class="w-full py-3 px-4 bg-agl-blue hover:bg-agl-navy text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-md hover:shadow-lg transition">
-                        Se connecter au Cockpit
+                    <button type="submit" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+                        Se connecter
                     </button>
                 </div>
             </form>
 
-            <div class="pt-4 border-t border-slate-100 text-center space-y-2">
-                <div class="flex items-center justify-center space-x-2 text-[10px] text-emerald-600 font-bold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Passerelle e-MECeF Opérationnelle (DGI Bénin)</span>
-                </div>
+            <div class="pt-4 border-t border-slate-100 text-center space-y-1">
                 <p class="text-[11px] text-slate-400">
-                    Système réservé aux opérateurs habilités AGL Bénin. Toutes les connexions sont tracées dans le registre d'audit fiscal.
+                    Accès réservé aux personnels habilités AGL Bénin.
                 </p>
                 <p class="text-[10px] text-slate-400 font-mono">
-                    Assistance DSI : support-facturation@aglgroup.com
+                    Support technique : support-facturation@aglgroup.com
                 </p>
             </div>
         </div>
