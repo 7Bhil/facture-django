@@ -44,9 +44,16 @@
                     <tr class="hover:bg-slate-50/80 transition">
                         <td class="px-4 py-3 font-mono font-bold text-agl-blue">{{ a.reference_dossier }}</td>
                         <td class="px-4 py-3">
+                            {% if a.facture_origine %}
+                            <a href="/api/invoices/{{ a.facture_origine.id }}/pdf" target="_blank" title="Voir la facture d'origine" class="inline-flex items-center space-x-1 font-mono text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded text-[11px] font-semibold transition">
+                                <span>{{ a.code_mecef_origine|default:"-" }}</span>
+                                <svg class="w-3 h-3 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                            </a>
+                            {% else %}
                             <span class="font-mono text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px] font-semibold">
                                 {{ a.code_mecef_origine|default:"-" }}
                             </span>
+                            {% endif %}
                         </td>
                         <td class="px-4 py-3 font-medium text-slate-800">{{ a.client_nom }}</td>
                         <td class="px-4 py-3 text-right font-mono font-black text-rose-700">-{{ a.montant_ttc }} F</td>

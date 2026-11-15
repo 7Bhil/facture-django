@@ -106,23 +106,29 @@
 
         <!-- Tableau des Factures Extraites -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="px-6 py-3.5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
+            <div class="px-6 py-3.5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div class="flex items-center space-x-2">
                     <svg class="w-4 h-4 text-agl-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Factures Maritimes Éligibles e-MECeF</h3>
+                    <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Factures Maritimes Eligibles e-MECeF</h3>
                 </div>
-                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-200/70 text-slate-700" id="invoiceCountBadge">0 facture(s)</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="relative">
+                        <input type="text" id="filterParsedInput" placeholder="Filtrer par BL, Client, Dossier..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                    <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-200/70 text-slate-700" id="invoiceCountBadge">0 facture(s)</span>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                     <thead class="bg-slate-100/70 font-semibold text-slate-600">
                         <tr>
-                            <th class="px-4 py-3">Entité</th>
-                            <th class="px-4 py-3">Réf Dossier / BL</th>
+                            <th class="px-4 py-3">Entite</th>
+                            <th class="px-4 py-3">Ref Dossier / BL</th>
                             <th class="px-4 py-3">Client Donneur d'Ordre</th>
                             <th class="px-4 py-3 text-right">Prestations HT (B 18%)</th>
-                            <th class="px-4 py-3 text-right">Débours (F 0%)</th>
+                            <th class="px-4 py-3 text-right">Debours (A 0%)</th>
                             <th class="px-4 py-3 text-right">TVA (18%)</th>
                             <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
                             <th class="px-4 py-3 text-center">Action de Normalisation</th>
@@ -361,14 +367,20 @@
         return new Intl.NumberFormat('fr-FR').format(Math.round(amount || 0)) + ' F';
     }
 
-    function renderBatchResults(dossiers) {
+    function renderBatchResults(dossiers, filterText = '') {
         const tbody = document.getElementById('invoicesBatchTableBody');
         tbody.innerHTML = '';
         let count = 0;
+        const query = (filterText || '').toLowerCase().trim();
 
         dossiers.forEach((dos, dIdx) => {
             const invoices = dos.invoices || [dos];
             invoices.forEach((inv, iIdx) => {
+                const searchCorpus = `${inv.entity || ''} ${inv.dossier_ref || ''} ${inv.bl_number || ''} ${inv.client_name || ''} ${inv.client_ifu || ''}`.toLowerCase();
+                if (query && !searchCorpus.includes(query)) {
+                    return;
+                }
+
                 count++;
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/80 transition';
@@ -380,7 +392,7 @@
                     </td>
                     <td class="px-4 py-3">
                         <div class="font-medium text-slate-800">${inv.client_name || '-'}</div>
-                        <div class="text-[10px] font-mono text-slate-400">${inv.client_ifu || 'IFU non renseigné'}</div>
+                        <div class="text-[10px] font-mono text-slate-400">${inv.client_ifu || 'IFU non renseigne'}</div>
                     </td>
                     <td class="px-4 py-3 text-right font-mono font-semibold">${formatCFA(inv.hab || inv.montant_ht || 0)}</td>
                     <td class="px-4 py-3 text-right font-mono text-slate-500">${formatCFA(inv.taf || 0)}</td>
@@ -399,9 +411,20 @@
             });
         });
 
-        document.getElementById('invoiceCountBadge').textContent = `${count} facture(s) extraite(s)`;
-        document.getElementById('batchSummarySubtitle').textContent = `${dossiers.length} classeur(s) analysé(s) avec succès. Ventilation stricte Débours (Groupe F) et Prestations (Groupe B).`;
+        if (count === 0 && query) {
+            tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400 text-xs">Aucune facture ne correspond au filtre "${query}".</td></tr>`;
+        }
+
+        document.getElementById('invoiceCountBadge').textContent = `${count} facture(s) affichee(s)`;
+        document.getElementById('batchSummarySubtitle').textContent = `${dossiers.length} classeur(s) analyse(s) avec succes. Ventilation stricte Debours (Groupe A) et Prestations (Groupe B).`;
         parseResultsContainer.classList.remove('hidden');
+    }
+
+    const filterInput = document.getElementById('filterParsedInput');
+    if (filterInput) {
+        filterInput.addEventListener('input', (e) => {
+            renderBatchResults(currentParsedDossiers, e.target.value);
+        });
     }
 
     document.getElementById('downloadRecapBtn').addEventListener('click', async () => {

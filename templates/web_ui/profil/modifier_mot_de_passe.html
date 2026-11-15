@@ -33,7 +33,22 @@
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Nouveau mot de passe
                 </label>
-                <input type="password" name="new_password" required placeholder="Minimum 8 caractères" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan font-mono">
+                <div class="relative">
+                    <input type="password" id="newPasswordInput" name="new_password" required placeholder="Minimum 8 caractères" class="w-full border border-slate-300 rounded-lg pl-3.5 pr-10 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan font-mono">
+                    <button type="button" onclick="togglePasswordVisibility('newPasswordInput', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                    </button>
+                </div>
+                <!-- Jauge dynamique de complexité -->
+                <div class="mt-2 space-y-1">
+                    <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                        <div id="passwordStrengthBar" class="h-1.5 rounded-full transition-all duration-300 bg-rose-500" style="width: 10%"></div>
+                    </div>
+                    <span id="passwordStrengthText" class="text-[10px] font-bold text-rose-500">Trop court (minimum 8 caractères)</span>
+                </div>
                 <p class="text-[11px] text-slate-400 mt-1">Doit comporter au moins 8 caractères pour respecter les règles de sécurité DSI.</p>
             </div>
 
@@ -41,7 +56,15 @@
                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                     Confirmer le nouveau mot de passe
                 </label>
-                <input type="password" name="confirm_password" required placeholder="Retapez le nouveau mot de passe" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan font-mono">
+                <div class="relative">
+                    <input type="password" id="confirmPasswordInput" name="confirm_password" required placeholder="Retapez le nouveau mot de passe" class="w-full border border-slate-300 rounded-lg pl-3.5 pr-10 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan font-mono">
+                    <button type="button" onclick="togglePasswordVisibility('confirmPasswordInput', this)" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -55,4 +78,45 @@
         </div>
     </form>
 </div>
+
+<script>
+    function togglePasswordVisibility(id, btn) {
+        const input = document.getElementById(id);
+        if (input.type === 'password') {
+            input.type = 'text';
+            btn.classList.add('text-agl-cyan');
+        } else {
+            input.type = 'password';
+            btn.classList.remove('text-agl-cyan');
+        }
+    }
+
+    const newPwd = document.getElementById('newPasswordInput');
+    const bar = document.getElementById('passwordStrengthBar');
+    const txt = document.getElementById('passwordStrengthText');
+
+    newPwd.addEventListener('input', () => {
+        const val = newPwd.value;
+        let score = 0;
+        if (val.length >= 8) score += 25;
+        if (/[A-Z]/.test(val)) score += 25;
+        if (/[0-9]/.test(val)) score += 25;
+        if (/[^A-Za-z0-9]/.test(val)) score += 25;
+
+        bar.style.width = Math.max(score, 10) + '%';
+        if (score < 50) {
+            bar.className = 'h-1.5 rounded-full transition-all duration-300 bg-rose-500';
+            txt.className = 'text-[10px] font-bold text-rose-500';
+            txt.textContent = 'Faible (Minimum 8 car., majuscules et chiffres)';
+        } else if (score < 75) {
+            bar.className = 'h-1.5 rounded-full transition-all duration-300 bg-amber-500';
+            txt.className = 'text-[10px] font-bold text-amber-500';
+            txt.textContent = 'Moyen (Ajouter des chiffres ou symboles)';
+        } else {
+            bar.className = 'h-1.5 rounded-full transition-all duration-300 bg-emerald-500';
+            txt.className = 'text-[10px] font-bold text-emerald-600';
+            txt.textContent = 'Robuste et conforme aux règles DSI';
+        }
+    });
+</script>
 {% endblock %}

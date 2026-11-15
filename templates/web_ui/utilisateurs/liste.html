@@ -31,6 +31,16 @@
 
     <!-- Tableau des Utilisateurs -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
+        <div class="px-6 py-3.5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-agl-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Répertoire des Comptes Utilisateurs</h3>
+            </div>
+            <div class="relative">
+                <input type="text" id="filterUsersInput" placeholder="Filtrer par nom, email, rôle..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+        </div>
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead class="bg-slate-100/70 font-semibold text-slate-600">
@@ -39,12 +49,13 @@
                         <th class="px-4 py-3">Email Professionnel</th>
                         <th class="px-4 py-3">Rôle Métier & Permissions</th>
                         <th class="px-4 py-3">Service d'Affectation</th>
+                        <th class="px-4 py-3 text-center">Statut du Compte</th>
                         <th class="px-4 py-3">Dernière Connexion</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for u in utilisateurs %}
-                    <tr class="hover:bg-slate-50/80 transition">
+                    <tr class="hover:bg-slate-50/80 transition user-row">
                         <td class="px-4 py-3 font-bold text-slate-900">{{ u.get_full_name|default:u.email }}</td>
                         <td class="px-4 py-3 font-mono text-slate-700">{{ u.email }}</td>
                         <td class="px-4 py-3">
@@ -53,11 +64,22 @@
                             </span>
                         </td>
                         <td class="px-4 py-3 text-slate-500 font-medium">{{ u.service }}</td>
+                        <td class="px-4 py-3 text-center">
+                            {% if u.is_active %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                Actif
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                Inactif
+                            </span>
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3 font-mono text-slate-400">{{ u.last_login|date:"d/m/Y H:i"|default:"Jamais" }}</td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="px-4 py-12 text-center text-slate-400">
+                        <td colspan="6" class="px-4 py-12 text-center text-slate-400">
                             <span class="text-xs font-medium">Aucun compte utilisateur configuré.</span>
                         </td>
                     </tr>
@@ -67,4 +89,18 @@
         </div>
     </div>
 </div>
+
+<script>
+    const filterInput = document.getElementById('filterUsersInput');
+    if (filterInput) {
+        filterInput.addEventListener('input', (e) => {
+            const q = e.target.value.toLowerCase().trim();
+            const rows = document.querySelectorAll('.user-row');
+            rows.forEach(r => {
+                const text = r.textContent.toLowerCase();
+                r.style.display = text.includes(q) ? '' : 'none';
+            });
+        });
+    }
+</script>
 {% endblock %}
