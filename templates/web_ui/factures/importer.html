@@ -405,17 +405,36 @@
     }
 
     document.getElementById('downloadRecapBtn').addEventListener('click', async () => {
-        if (selectedFiles.length === 0) return;
-        const formData = new FormData();
-        selectedFiles.forEach(f => formData.append('files', f));
         const csrftoken = getCookie('csrftoken') || '';
 
         try {
-            const res = await fetch('/api/excel/generate-recap', {
-                method: 'POST',
-                headers: { 'X-CSRFToken': csrftoken },
-                body: formData
-            });
+            let res;
+            if (currentParsedDossiers.length > 0) {
+                // Utilisation directe des données déjà parsées et contrôlées (Payload JSON)
+                const firstDos = currentParsedDossiers[0];
+                const firstInv = (firstDos.invoices && firstDos.invoices[0]) ? firstDos.invoices[0] : firstDos;
+                res = await fetch('/api/excel/generate-recap', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrftoken
+                    },
+                    body: JSON.stringify(firstInv)
+                });
+            } else if (selectedFiles.length > 0) {
+                // Fallback avec les fichiers Excel bruts
+                const formData = new FormData();
+                selectedFiles.forEach(f => formData.append('files', f));
+                res = await fetch('/api/excel/generate-recap', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrftoken },
+                    body: formData
+                });
+            } else {
+                alert('Veuillez d\'abord téléverser et analyser un classeur RECAP.');
+                return;
+            }
+
             if (res.ok) {
                 const blob = await res.blob();
                 const url = window.URL.createObjectURL(blob);
@@ -426,10 +445,11 @@
                 a.click();
                 a.remove();
             } else {
-                alert('Erreur lors du téléchargement du récapitulatif.');
+                const errJson = await res.json().catch(() => ({}));
+                alert('Erreur lors du téléchargement du récapitulatif : ' + (errJson.message || 'Données invalides'));
             }
         } catch (e) {
-            alert('Erreur réseau lors de la génération du récapitulatif.');
+            alert('Erreur réseau lors de la génération du récapitulatif : ' + e.message);
         }
     });
 

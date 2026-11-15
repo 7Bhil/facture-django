@@ -157,5 +157,5 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 RECAP_TEMPLATE_PATH = os.environ.get(
     "RECAP_TEMPLATE_PATH",
-    str(BASE_DIR.parent / "repo_facture" / "recap.xlsx"),
+    str(BASE_DIR / "recap.xlsx") if (BASE_DIR / "recap.xlsx").exists() else str(BASE_DIR.parent / "repo_facture" / "recap.xlsx"),
 )

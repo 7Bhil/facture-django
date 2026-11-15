@@ -61,11 +61,25 @@ def parse_alis_view(request: Request) -> Response:
 
 
 @api_view(["POST"])
-@parser_classes([JSONParser])
+@parser_classes([JSONParser, MultiPartParser])
 def recap_download_view(request: Request) -> HttpResponse:
-    """Genere et telecharge le classeur Excel RECAP prerempli."""
+    """Genere et telecharge le classeur Excel RECAP prerempli (supporte JSON ou MultiPart avec fichiers bruts)."""
     try:
         invoice = request.data
+        if not isinstance(invoice, dict) or not invoice.get("recap"):
+            # Si des fichiers bruts ont été envoyés en multipart (FormData)
+            files = []
+            for field_name in request.FILES:
+                files.extend(request.FILES.getlist(field_name))
+            if files:
+                buffers = [f.read() for f in files]
+                parsed = parse_alis_excel_buffers(buffers)
+                dossiers = parsed.get("dossiers") or []
+                if dossiers:
+                    first_dos = dossiers[0]
+                    first_inv = (first_dos.get("invoices") or [first_dos])[0]
+                    invoice = first_inv
+
         if not isinstance(invoice, dict) or not invoice.get("recap"):
             return Response({"success": False, "message": "Donnees de facture ou recap manquantes."}, status=400)
 
