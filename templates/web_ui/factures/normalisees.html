@@ -27,38 +27,55 @@
 
     <!-- Tableau du Registre Certifié -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead class="bg-slate-100/70 font-semibold text-slate-600">
-                    <tr>
-                        <th class="px-4 py-3">Réf Dossier</th>
-                        <th class="px-4 py-3">Client Donneur d'Ordre</th>
-                        <th class="px-4 py-3">Code e-MECeF</th>
-                        <th class="px-4 py-3">NIM / Compteurs</th>
-                        <th class="px-4 py-3 text-right">Montant HT</th>
-                        <th class="px-4 py-3 text-right">TVA (18%)</th>
-                        <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
-                        <th class="px-4 py-3 text-center">Édition & Annulation</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 bg-white">
-                    {% for f in factures %}
-                    <tr class="hover:bg-slate-50/80 transition">
-                        <td class="px-4 py-3">
-                            <div class="font-mono font-bold text-agl-blue">{{ f.reference_dossier }}</div>
-                            {% if f.numero_bl %}
-                            <div class="text-[10px] text-slate-400 font-mono">BL: {{ f.numero_bl }}</div>
-                            {% endif %}
-                        </td>
-                        <td class="px-4 py-3">
-                            <div class="font-medium text-slate-900">{{ f.client_nom }}</div>
-                            <div class="text-[10px] text-slate-400 font-mono">{{ f.client_ifu|default:"Non renseigné" }}</div>
-                        </td>
-                        <td class="px-4 py-3">
-                            <span class="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px] block w-fit">
-                                {{ f.code_mecef|default:"-" }}
-                            </span>
-                        </td>
+            <div class="px-6 py-3.5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Factures Officielles Enregistrees</h3>
+                </div>
+                <div class="relative">
+                    <input type="text" id="searchNormaliseesInput" placeholder="Rechercher par BL, Client, MECeF..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-left text-xs" id="normaliseesTable">
+                    <thead class="bg-slate-100/70 font-semibold text-slate-600">
+                        <tr>
+                            <th class="px-4 py-3">Ref Dossier</th>
+                            <th class="px-4 py-3">Client Donneur d'Ordre</th>
+                            <th class="px-4 py-3">Code e-MECeF</th>
+                            <th class="px-4 py-3">NIM / Compteurs</th>
+                            <th class="px-4 py-3 text-right">Montant HT</th>
+                            <th class="px-4 py-3 text-right">TVA (18%)</th>
+                            <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
+                            <th class="px-4 py-3 text-center">Edition & Annulation</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                        {% for f in factures %}
+                        <tr class="hover:bg-slate-50/80 transition facture-row">
+                            <td class="px-4 py-3">
+                                <div class="font-mono font-bold text-agl-blue">{{ f.reference_dossier }}</div>
+                                {% if f.numero_bl %}
+                                <div class="text-[10px] text-slate-400 font-mono">BL: {{ f.numero_bl }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="font-medium text-slate-900">{{ f.client_nom }}</div>
+                                <div class="text-[10px] text-slate-400 font-mono">{{ f.client_ifu|default:"Non renseigne" }}</div>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex items-center space-x-1.5">
+                                    <span class="font-mono font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px] block w-fit">
+                                        {{ f.code_mecef|default:"-" }}
+                                    </span>
+                                    {% if f.code_mecef %}
+                                    <button type="button" onclick="copyMecef('{{ f.code_mecef }}', this)" title="Copier le code MECeF" class="p-1 text-slate-400 hover:text-agl-blue rounded hover:bg-slate-100 transition">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
                         <td class="px-4 py-3 font-mono text-slate-500">
                             <div>{{ f.nim|default:"-" }}</div>
                             <span class="text-[10px] text-slate-400 font-bold">{{ f.counters|default:"" }}</span>
@@ -110,6 +127,13 @@
                 Régularisation / Annulation fiscale de la facture <span id="avoirDossierRef" class="font-bold font-mono text-agl-blue"></span> (Code MECeF d'origine : <span id="avoirCodeMecef" class="font-bold font-mono text-slate-800"></span>).
             </p>
             <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Motif réglementaire de l'avoir</label>
+                <select id="avoirMotifSelect" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500 mb-3 bg-white">
+                    <option value="ERREUR_FACTURATION">Erreur matérielle de facturation / saisie</option>
+                    <option value="RABAIS_COMMERCIAL">Rabais commercial ou remise accordée</option>
+                    <option value="ANNULATION_COMMANDE">Annulation de commande / prestation non réalisée</option>
+                    <option value="LITIGE_DOUANIER">Rectification suite à litige douanier maritime</option>
+                </select>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Code d'autorisation DSI</label>
                 <input type="password" id="avoirCodeInput" placeholder="Code secret de déblocage" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
                 <p class="text-[10px] text-slate-400 mt-1">L'émission de l'avoir transmettra une annulation officielle à la DGI avec référence au Code MECeF initial.</p>
@@ -160,6 +184,27 @@
         document.getElementById('avoirModal').classList.add('hidden');
         activeAvoirId = null;
     };
+
+    window.copyMecef = function(code, btn) {
+        if (!code || code === '-') return;
+        navigator.clipboard.writeText(code).then(() => {
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<span class="text-[10px] font-bold text-emerald-600 font-sans">Copie</span>';
+            setTimeout(() => { btn.innerHTML = originalHtml; }, 1500);
+        });
+    };
+
+    const searchInput = document.getElementById('searchNormaliseesInput');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            const q = e.target.value.toLowerCase().trim();
+            const rows = document.querySelectorAll('.facture-row');
+            rows.forEach(r => {
+                const text = r.textContent.toLowerCase();
+                r.style.display = text.includes(q) ? '' : 'none';
+            });
+        });
+    }
 
     document.getElementById('confirmAvoirBtn').addEventListener('click', async () => {
         const code = document.getElementById('avoirCodeInput').value.trim();

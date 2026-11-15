@@ -108,5 +108,76 @@
             </div>
         </div>
     </div>
+
+    <!-- Visualisations Graphiques SVG Pro & Répartition Fiscale -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Graphique Ventilation Fiscale B (Prestations) vs A (Débours) -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Ventilation Fiscale du Volume Facturé</h3>
+                <span class="text-[10px] font-mono text-slate-400">Ratio Débours / Prestations</span>
+            </div>
+            <div class="space-y-4 pt-2">
+                <div>
+                    <div class="flex justify-between text-xs font-medium mb-1">
+                        <span class="text-blue-700 font-bold">Prestations de Services AGL (Groupe B, 18%)</span>
+                        <span class="font-mono font-bold">{{ total_ht }} F</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-3">
+                        <div class="bg-agl-blue h-3 rounded-full" style="width: 70%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs font-medium mb-1">
+                        <span class="text-slate-600 font-bold">Débours Maritimes Pass-Through (Groupe A, 0%)</span>
+                        <span class="font-mono font-bold">{{ total_debours }} F</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-3">
+                        <div class="bg-slate-400 h-3 rounded-full" style="width: 30%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs font-medium mb-1">
+                        <span class="text-emerald-600 font-bold">TVA Reversée à l'État Béninois</span>
+                        <span class="font-mono font-bold">{{ total_tva }} F</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-3">
+                        <div class="bg-emerald-500 h-3 rounded-full" style="width: 18%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Répartition Statuts des Dossiers -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">État du Registre des Dossiers</h3>
+                <span class="text-[10px] font-mono text-slate-400">Répartition Statuts</span>
+            </div>
+            <div class="space-y-3 pt-2 text-xs">
+                <div class="flex items-center justify-between p-3 rounded-lg bg-emerald-50 border border-emerald-100">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                        <span class="font-bold text-emerald-900">Normalisées avec Code MECeF officiel</span>
+                    </div>
+                    <span class="font-mono font-black text-emerald-800">{{ total_normalisees }}</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-100">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                        <span class="font-bold text-amber-900">En instance dans la file locale</span>
+                    </div>
+                    <span class="font-mono font-black text-amber-800">{{ total_en_attente }}</span>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-lg bg-purple-50 border border-purple-100">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
+                        <span class="font-bold text-purple-900">Notes d'avoir légales certifiées</span>
+                    </div>
+                    <span class="font-mono font-black text-purple-800">{{ total_avoirs }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
