@@ -419,6 +419,7 @@
         selectedFiles = [];
         parsedInvoicesList = [];
         excelFilesInput.value = '';
+        sessionStorage.removeItem('agl_parsed_import_data');
         updateFilesDisplay();
         uploadSection.classList.remove('hidden');
         compactUploadBar.classList.add('hidden');
@@ -462,39 +463,21 @@
 
             if (res.ok && data.success) {
                 parsedInvoicesList = data.invoices || data.dossiers || [];
+                const fileNames = selectedFiles.map(f => f.name).join(', ');
+                const sessionPayload = {
+                    data: data,
+                    fileNames: fileNames,
+                    filesCount: selectedFiles.length,
+                    firstName: selectedFiles[0]?.name || ''
+                };
+                try {
+                    sessionStorage.setItem('agl_parsed_import_data', JSON.stringify(sessionPayload));
+                } catch (e) {
+                    console.warn('SessionStorage quota dépassé ou indisponible:', e);
+                }
                 
                 // Rétractation de la dropzone pour donner toute la place au tableau
-                uploadSection.classList.add('hidden');
-                compactUploadBar.classList.remove('hidden');
-                const fileNames = selectedFiles.map(f => f.name).join(', ');
-                document.getElementById('compactFileName').textContent = selectedFiles.length === 1 ? selectedFiles[0].name : `${selectedFiles.length} fichiers chargés`;
-                document.getElementById('compactFileCount').textContent = `(${fileNames})`;
-                document.getElementById('compactFileStats').textContent = `${data.totalRowsAnalyzed || 0} lignes ALIS analysées • ${parsedInvoicesList.length} connaissements extraits`;
-
-                // Mise à jour des métriques
-                document.getElementById('metricRows').textContent = (data.totalRowsAnalyzed || 0).toLocaleString('fr-FR');
-                document.getElementById('metricBl').textContent = parsedInvoicesList.length.toLocaleString('fr-FR');
-
-                let totalTaxable = 0;
-                let grandTotalTtc = 0;
-                let coscoCount = 0;
-                let nonCoscoCount = 0;
-
-                parsedInvoicesList.forEach(inv => {
-                    totalTaxable += Number(inv.totalTaxable || inv.montant_ht || 0);
-                    grandTotalTtc += Number(inv.totalTtc || inv.montant_ttc || 0);
-                    if (inv.isCosco) coscoCount++;
-                    else nonCoscoCount++;
-                });
-
-                document.getElementById('metricTaxable').textContent = formatCFA(totalTaxable);
-                document.getElementById('metricTotalTtc').textContent = formatCFA(grandTotalTtc);
-                document.getElementById('countAll').textContent = parsedInvoicesList.length;
-                document.getElementById('countCosco').textContent = coscoCount;
-                document.getElementById('countNonCosco').textContent = nonCoscoCount;
-
-                currentPage = 1;
-                renderBatchTable();
+                applyParsedDataToUI(data, fileNames, selectedFiles.length, selectedFiles[0]?.name);
             } else {
                 alert('Erreur: ' + (data.message || 'Échec du traitement du classeur'));
             }
@@ -504,9 +487,56 @@
         }
     });
 
-    function formatCFA(amount) {
-        return new Intl.NumberFormat('fr-FR').format(Math.round(amount || 0)) + ' F';
+    function applyParsedDataToUI(data, fileNames, count, firstName) {
+        parsedInvoicesList = data.invoices || data.dossiers || [];
+        uploadSection.classList.add('hidden');
+        compactUploadBar.classList.remove('hidden');
+
+        const displayName = count === 1 ? firstName : `${count} fichier(s) chargé(s)`;
+        document.getElementById('compactFileName').textContent = displayName;
+        document.getElementById('compactFileCount').textContent = fileNames ? `(${fileNames})` : '';
+        document.getElementById('compactFileStats').textContent = `${data.totalRowsAnalyzed || 0} lignes ALIS analysées • ${parsedInvoicesList.length} connaissements extraits`;
+
+        // Métriques
+        document.getElementById('metricRows').textContent = (data.totalRowsAnalyzed || 0).toLocaleString('fr-FR');
+        document.getElementById('metricBl').textContent = parsedInvoicesList.length.toLocaleString('fr-FR');
+
+        let totalTaxable = 0;
+        let grandTotalTtc = 0;
+        let coscoCount = 0;
+        let nonCoscoCount = 0;
+
+        parsedInvoicesList.forEach(inv => {
+            totalTaxable += Number(inv.totalTaxable || inv.montant_ht || 0);
+            grandTotalTtc += Number(inv.totalTtc || inv.montant_ttc || 0);
+            if (inv.isCosco) coscoCount++;
+            else nonCoscoCount++;
+        });
+
+        document.getElementById('metricTaxable').textContent = formatCFA(totalTaxable);
+        document.getElementById('metricTotalTtc').textContent = formatCFA(grandTotalTtc);
+        document.getElementById('countAll').textContent = parsedInvoicesList.length;
+        document.getElementById('countCosco').textContent = coscoCount;
+        document.getElementById('countNonCosco').textContent = nonCoscoCount;
+
+        currentPage = 1;
+        renderBatchTable();
     }
+
+    // Restauration automatique au chargement si un import a déjà eu lieu dans cette session
+    window.addEventListener('DOMContentLoaded', () => {
+        try {
+            const saved = sessionStorage.getItem('agl_parsed_import_data');
+            if (saved) {
+                const sessionObj = JSON.parse(saved);
+                if (sessionObj && sessionObj.data && sessionObj.data.invoices) {
+                    applyParsedDataToUI(sessionObj.data, sessionObj.fileNames, sessionObj.filesCount, sessionObj.firstName);
+                }
+            }
+        } catch (e) {
+            console.warn('Erreur lecture sessionStorage:', e);
+        }
+    });
 
     window.setLineFilter = function(filter) {
         currentLineFilter = filter;
