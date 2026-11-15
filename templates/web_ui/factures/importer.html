@@ -336,6 +336,10 @@
     let pendingNormalizeTarget = null;
     let currentModalInvoice = null;
 
+    function formatCFA(amount) {
+        return new Intl.NumberFormat('fr-FR').format(Math.round(amount || 0)) + ' F';
+    }
+
     dropZone.addEventListener('click', () => excelFilesInput.click());
 
     dropZone.addEventListener('dragover', (e) => {
