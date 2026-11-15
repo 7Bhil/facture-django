@@ -12,3 +12,6 @@ urlpatterns = [
     path("api/", include("apps.invoices.urls_catalog")),
     path("api/excel/", include("apps.excel_parser.urls")),
 ]
+
+# Gestionnaire d'erreur HTTP 404 personnalisé
+handler404 = "apps.web_ui.views_errors.custom_page_not_found_view"

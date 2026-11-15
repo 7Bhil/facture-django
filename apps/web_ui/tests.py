@@ -91,3 +91,12 @@ class WebUiAuthAndRbacTests(TestCase):
         self.assertEqual(resp_reg.status_code, 200)
         self.assertContains(resp_reg, "DOS-TEST-RBAC-01")
         self.assertContains(resp_reg, "FV-RBAC-TEST-0001")
+
+    def test_custom_404_view_rendering(self):
+        """Vérifie le rendu du template d'erreur 404 personnalisé avec animation."""
+        response = self.client.get("/cette-page-n-existe-absolument-pas-sur-le-serveur")
+        self.assertEqual(response.status_code, 404)
+        self.assertContains(response, "ERREUR HTTP 404", status_code=404)
+        self.assertContains(response, "Dossier Maritime Hors de Portée", status_code=404)
+        self.assertContains(response, "ship-float", status_code=404)
+        self.assertTemplateUsed(response, "404.html")
