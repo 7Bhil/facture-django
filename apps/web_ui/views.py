@@ -205,12 +205,37 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
         )
         messages.success(request, "Paramètres système et serveur SMTP enregistrés avec succès.")
 
+    # Récupération de l'état de la base et dernière sauvegarde
+    import os
+    from django.conf import settings
+    db_path = getattr(settings, "DB_PATH", str(settings.BASE_DIR / "db.sqlite3"))
+    db_size = f"{os.path.getsize(db_path) / 1024:.1f} Ko" if os.path.exists(db_path) else "0 Ko"
+
+    backups_dir = settings.BASE_DIR / "backups"
+    last_backup_info = None
+    if os.path.exists(backups_dir):
+        files = sorted(
+            [os.path.join(backups_dir, f) for f in os.listdir(backups_dir) if f.endswith(".gz")],
+            key=os.path.getmtime,
+            reverse=True,
+        )
+        if files:
+            last_file = files[0]
+            from datetime import datetime
+            last_backup_info = {
+                "name": os.path.basename(last_file),
+                "size": f"{os.path.getsize(last_file) / 1024:.1f} Ko",
+                "date": datetime.fromtimestamp(os.path.getmtime(last_file)).strftime("%d/%m/%Y à %H:%M"),
+            }
+
     return render(
         request,
         "web_ui/preferences/parametres.html",
         {
             "active_menu": "preferences",
             "prefs": prefs,
+            "db_size": db_size,
+            "last_backup": last_backup_info,
         },
     )
 
