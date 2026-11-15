@@ -72,7 +72,9 @@ def factures_import_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Liste des factures en attente de certification (Section 2.8.1)."""
-    factures = Facture.objects.filter(statut=Facture.STATUT_EN_ATTENTE).order_by("-updated_at")
+    factures = Facture.objects.filter(
+        statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
+    ).prefetch_related("lignes").order_by("-updated_at")
     return render(
         request,
         "web_ui/factures/en_attente.html",
@@ -118,7 +120,9 @@ def factures_avoirs_view(request: HttpRequest) -> HttpResponse:
 def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
     """STATISTIQUES ET TABLEAU DE BORD (Section 2.2.5 & 2.8.1)."""
     total_normalisees = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).count()
-    total_en_attente = Facture.objects.filter(statut=Facture.STATUT_EN_ATTENTE).count()
+    total_en_attente = Facture.objects.filter(
+        statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
+    ).count()
     total_avoirs = Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).count()
 
     # Cumul des montants

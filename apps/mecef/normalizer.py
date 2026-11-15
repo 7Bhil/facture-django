@@ -67,10 +67,43 @@ def validate_normalization_input(body: dict[str, Any] | None) -> tuple[dict[str,
     invoice_type = (_str(payload.get("invoice_type")) or "FV").upper()
     if not dossier_ref:
         return bad("Le numero de dossier / facture interne est obligatoire.")
+
+    # Si les informations du client ou les articles ne sont pas fournis, chercher dans la base Facture
+    client_obj = payload.get("client") if isinstance(payload.get("client"), dict) else {}
+    items = payload.get("items")
+
+    db_facture = None
+    if not client_obj.get("name") or not isinstance(items, list) or len(items) == 0:
+        db_facture = Facture.objects.filter(reference_dossier=dossier_ref).prefetch_related("lignes").first()
+
+    if db_facture:
+        if not client_obj.get("name"):
+            client_obj = {
+                "name": db_facture.client_nom,
+                "ifu": db_facture.client_ifu or "",
+                "address": db_facture.client_adresse or "",
+                "contact": db_facture.client_contact or "",
+            }
+        if not isinstance(items, list) or len(items) == 0:
+            items = [
+                {
+                    "code": l.code or f"ART-{l.numero_ligne}",
+                    "name": l.designation,
+                    "tax_group": l.groupe_taxe,
+                    "unit_price_ttc": l.prix_unitaire_ttc,
+                    "quantity": l.quantite,
+                }
+                for l in db_facture.lignes.all()
+            ]
+        if not payload.get("vessel_name") and db_facture.nom_navire:
+            payload["vessel_name"] = db_facture.nom_navire
+        if not payload.get("arrival_date") and db_facture.date_arrivee:
+            payload["arrival_date"] = str(db_facture.date_arrivee)
+        if not payload.get("bl_number") and db_facture.numero_bl:
+            payload["bl_number"] = db_facture.numero_bl
+
     if invoice_type not in VALID_TYPES:
         return bad(f"Type de facture invalide: {invoice_type}")
-
-    client_obj = payload.get("client") if isinstance(payload.get("client"), dict) else {}
     client_name = _str(client_obj.get("name"))
     client_ifu = _str(client_obj.get("ifu"))
     client_address = _str(client_obj.get("address"))
@@ -91,7 +124,6 @@ def validate_normalization_input(body: dict[str, Any] | None) -> tuple[dict[str,
     raw_aib = payload.get("aib_type")
     aib_type = raw_aib if raw_aib in ("A", "B") else None
 
-    items = payload.get("items")
     if not isinstance(items, list) or len(items) == 0:
         return bad("La facture doit contenir au moins un article.")
 
