@@ -1,0 +1,101 @@
+"""
+Tests unitaires pour l'application apps.invoices et la generation ReportLab apps.pdf_service.
+Conformite stricte aux regles agent (zero emoji, assertions explicites).
+"""
+import io
+from django.test import TestCase
+from rest_framework.test import APIClient
+from apps.invoices.models import Facture, FactureItem, Client, CatalogItem
+from apps.pdf_service.generator import generate_invoice_pdf_buffer
+
+
+class InvoicesAppTests(TestCase):
+    """Verifie le cycle de vie des factures, du catalogue et des requetes optimisees."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.customer = Client.objects.create(
+            ifu="0201810055555",
+            name="CLIENT MARITIME SARL",
+            contact="+229 21 00 00 00",
+            address="Zone Portuaire Cotonou"
+        )
+        self.facture = Facture.objects.create(
+            entity="AGL",
+            dossier_ref="DOS-2026-001",
+            invoice_type="FV",
+            status="NORMALISE",
+            client_ifu=self.customer.ifu,
+            client_name=self.customer.name,
+            client_address=self.customer.address,
+            client_contact=self.customer.contact,
+            hab=100000,
+            vab=18000,
+            tab=118000,
+            total_ttc=118000
+        )
+        self.item1 = FactureItem.objects.create(
+            facture=self.facture,
+            line_number=1,
+            code="MANUT",
+            name="Manutention Portuaire",
+            tax_group="B",
+            unit_price_ttc=118000,
+            quantity=1,
+            tax_specific=0,
+            line_total_ttc=118000
+        )
+
+    def test_queryset_with_items_prefetch(self):
+        """Verifie que le QuerySet personnalisé with_items prefetch bien les lignes."""
+        factures = list(Facture.objects.with_items().filter(id=self.facture.id))
+        self.assertEqual(len(factures), 1)
+        self.assertEqual(len(factures[0].items.all()), 1)
+        self.assertEqual(factures[0].items.all()[0].code, "MANUT")
+
+    def test_catalog_endpoint(self):
+        """Verifie la consultation du catalogue d'articles via /api/catalog."""
+        CatalogItem.objects.create(
+            code="ISPS-TEST",
+            name="Surete ISPS Conteneur Test",
+            category="Debours",
+            tax_group="F",
+            default_price_ttc=3694
+        )
+        response = self.client.get("/api/catalog")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data.get("success"))
+        self.assertTrue(any(item["code"] == "ISPS-TEST" for item in data["items"]))
+
+    def test_client_lookup_endpoint(self):
+        """Verifie la recherche de clients par IFU exact."""
+        response = self.client.get(f"/api/clients/lookup?ifu={self.customer.ifu}")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data.get("success"))
+        self.assertIsNotNone(data.get("client"))
+        self.assertEqual(data["client"]["ifu"], self.customer.ifu)
+        self.assertEqual(data["client"]["name"], "CLIENT MARITIME SARL")
+
+    def test_invoices_list_and_details_endpoints(self):
+        """Verifie les routes de consultation de factures avec items imbriques."""
+        response = self.client.get("/api/invoices")
+        self.assertEqual(response.status_code, 200)
+        factures = response.json()
+        self.assertGreaterEqual(len(factures), 1)
+
+        detail_response = self.client.get(f"/api/invoices/{self.facture.id}")
+        self.assertEqual(detail_response.status_code, 200)
+        detail_data = detail_response.json()
+        self.assertTrue(detail_data.get("success"))
+        self.assertEqual(detail_data["data"]["dossier_ref"], "DOS-2026-001")
+        self.assertEqual(len(detail_data["data"]["items"]), 1)
+
+    def test_pdf_service_generation(self):
+        """Verifie la generation d'un document PDF A4 sans erreur ReportLab."""
+        pdf_bytes = generate_invoice_pdf_buffer(self.facture.to_dict(include_items=True))
+        self.assertIsInstance(pdf_bytes, bytes)
+        self.assertGreater(len(pdf_bytes), 1000)
+        # Signature binaire d'un fichier PDF valide
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
