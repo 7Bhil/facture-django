@@ -932,11 +932,15 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
             }
         )
 
+    # Ne conserver que les factures éligibles à la normalisation fiscale DGI (TTC > 0)
+    # Les dossiers ne contenant qu'une caution de conteneur (dépôt remboursable) sont exclus du tableau commercial
+    commercial_invoices = [inv for inv in ready_invoices if (inv.get("totalTtc") or 0) > 0]
+
     return {
         "success": True,
         "totalRowsAnalyzed": total_rows_analyzed,
-        "totalInvoicesReady": len(ready_invoices),
+        "totalInvoicesReady": len(commercial_invoices),
         "totalExcludedCosco": 0,
-        "invoices": ready_invoices,
+        "invoices": commercial_invoices,
         "excludedList": [],
     }
