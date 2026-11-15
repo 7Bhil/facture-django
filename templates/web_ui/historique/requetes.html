@@ -4,23 +4,19 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- En-tête Cockpit -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- En-tête sobre -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-slate-500 tracking-wider uppercase">
-                <span class="inline-block w-2 h-2 rounded-full bg-slate-400"></span>
-                <span>Audit & Sécurité > Journal Exhaustif des Flux</span>
-            </div>
-            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
-                Historique des Échanges API e-MECeF
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+                Journal des flux e-MECeF
             </h1>
-            <p class="text-xs text-slate-500 mt-1">
-                Conforme à la Section <strong>2.2.3</strong> de la spécification DSI : Traçabilité inaltérable de chaque transaction (Payload émis, réponse DGI, statut HTTP, horodatage, utilisateur et IP).
+            <p class="text-xs text-slate-500 mt-0.5">
+                Traçabilité technique des échanges API avec la passerelle fiscale.
             </p>
         </div>
         <div>
-            <span class="text-xs font-mono bg-slate-100 text-slate-700 px-3.5 py-1.5 rounded-lg border border-slate-200 font-bold">
-                {{ logs|length }} Événement(s)
+            <span class="text-xs font-mono bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg border border-slate-200 font-semibold">
+                {{ logs|length }} événement(s)
             </span>
         </div>
     </div>

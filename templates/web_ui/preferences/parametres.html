@@ -4,29 +4,24 @@
 
 {% block content %}
 <div class="space-y-6 max-w-4xl">
-    <!-- En-tête Cockpit -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5">
-        <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-purple-600 tracking-wider uppercase">
-            <span class="inline-block w-2 h-2 rounded-full bg-purple-500"></span>
-            <span>Configuration Système > Passerelle Fiscale Dynamique</span>
-        </div>
-        <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
-            Paramètres Système e-MECeF & Notifications SMTP
+    <!-- En-tête sobre -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5">
+        <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+            Configuration du système
         </h1>
-        <p class="text-xs text-slate-500 mt-1">
-            Conforme à la User Story <strong>US-05</strong> et Sections <strong>2.2.4 & 2.2.6</strong> : Configuration dynamique en base de données de l'URL e-MECeF, du Bearer Token DGI et du serveur SMTP d'alertes sans interruption de service.
+        <p class="text-xs text-slate-500 mt-0.5">
+            Paramètres de connexion à l'API e-MECeF et serveur de messagerie SMTP.
         </p>
     </div>
 
     <!-- Formulaire des Préférences Système -->
-    <form method="POST" class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-6 space-y-6">
+    <form method="POST" class="bg-white rounded-xl shadow-xs border border-slate-200 p-6 space-y-6">
         {% csrf_token %}
         
         <!-- Section Passerelle Fiscale DGI -->
         <div class="space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-xs font-bold text-agl-blue uppercase tracking-wider">Passerelle DGI Bénin (e-MECeF)</h3>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 font-bold">RÉSERVÉ ADMINISTRATEUR</span>
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Passerelle e-MECeF (DGI)</h3>
             </div>
 
             <div>

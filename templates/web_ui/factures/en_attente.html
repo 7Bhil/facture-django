@@ -4,28 +4,24 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- En-tête Cockpit -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- En-tête sobre -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-amber-600 tracking-wider uppercase">
-                <span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                <span>File d'Attente Locale > En Instance de Certification</span>
-            </div>
-            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
-                Dossiers en Attente de Transmission DGI
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+                Dossiers en attente de transmission
             </h1>
-            <p class="text-xs text-slate-500 mt-1">
-                Dossiers importés et contrôlés localement, en attente de soumission vers l'API e-MECeF (Statut <code>EN_ATTENTE</code>).
+            <p class="text-xs text-slate-500 mt-0.5">
+                Factures contrôlées localement, prêtes pour certification fiscale.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-            <span class="text-xs font-mono bg-amber-50 text-amber-800 border border-amber-200/80 px-3.5 py-1.5 rounded-lg font-bold shadow-xs" id="pendingCountBadge">
-                {{ factures|length }} Facture(s) en instance
+            <span class="text-xs font-mono bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold" id="pendingCountBadge">
+                {{ factures|length }} en instance
             </span>
             {% if factures %}
-            <button type="button" id="batchTransmitBtn" onclick="openBatchUnlockModal()" class="px-4 py-2 bg-agl-blue hover:bg-agl-navy text-white rounded-lg text-xs font-bold shadow-md hover:shadow-lg transition flex items-center space-x-1.5">
-                <svg class="w-4 h-4 text-agl-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                <span>Transmettre tout le lot à la DGI</span>
+            <button type="button" id="batchTransmitBtn" onclick="openBatchUnlockModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-1.5">
+                <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span>Transmettre tout le lot</span>
             </button>
             {% endif %}
         </div>

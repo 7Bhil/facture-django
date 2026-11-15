@@ -6,24 +6,20 @@
 {% block content %}
 <div class="space-y-6">
 
-    <!-- En-tête Cockpit & Actions d'Ingestion -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <!-- En-tête de page sobre -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-agl-cyan tracking-wider uppercase">
-                <span class="inline-block w-2 h-2 rounded-full bg-agl-cyan"></span>
-                <span>Ingestion ALIS Maritime > Ventilation Fiscale</span>
-            </div>
-            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
-                Classeurs RECAP & Dossiers Maritimes
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+                Importation des Classeurs RECAP
             </h1>
-            <p class="text-xs text-slate-500 mt-1 max-w-2xl">
-                Contrôle arithmétique automatisé selon la spécification officielle DSI v2.0 (Section 2.2.2). Isolation stricte des Débours sous le Groupe fiscal réservé (Groupe F / A, 0%) et des Prestations de services AGL (Groupe B, 18%).
+            <p class="text-xs text-slate-500 mt-0.5">
+                Ventilation automatisée des prestations maritimes (18%) et débours (0%).
             </p>
         </div>
 
         <div class="flex items-center space-x-3">
-            <span class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                Format supporté : Excel (.xlsx, .xls)
+            <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-mono font-medium bg-slate-50 text-slate-600 border border-slate-200">
+                Formats : .xlsx, .xls
             </span>
         </div>
     </div>
@@ -85,20 +81,15 @@
     <!-- Résultats de l'Analyse avec Tableau Pro & Badges de Certification -->
     <div id="parseResultsContainer" class="hidden space-y-5">
         
-        <!-- Carte de synthèse des équilibres fiscaux -->
-        <div class="bg-gradient-to-r from-emerald-900 to-agl-blue text-white rounded-xl shadow-md p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="space-y-1">
-                <div class="flex items-center space-x-2">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-400 text-slate-900">
-                        CONFORME DGI
-                    </span>
-                    <h3 class="text-base font-bold tracking-tight text-white">Ventilation & Contrôle Arithmétique Validés</h3>
-                </div>
-                <p class="text-xs text-emerald-100" id="batchSummarySubtitle"></p>
+        <!-- Synthèse sobre des résultats -->
+        <div class="bg-slate-900 text-white rounded-xl shadow-xs p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h3 class="text-sm font-semibold tracking-tight text-white">Résultats de l'analyse arithmétique</h3>
+                <p class="text-xs text-slate-400 mt-0.5" id="batchSummarySubtitle"></p>
             </div>
-            <div class="flex items-center space-x-3">
-                <button id="downloadRecapBtn" class="px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/30 text-white rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
-                    <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <div>
+                <button id="downloadRecapBtn" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-lg text-xs font-medium transition flex items-center space-x-1.5">
+                    <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Télécharger RECAP (.xlsx)</span>
                 </button>
             </div>
