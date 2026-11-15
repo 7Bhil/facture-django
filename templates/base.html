@@ -66,52 +66,52 @@
             
             <!-- Groupe FACTURATION -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Facturation</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">Facturation</p>
                 
-                <a href="{% url 'web_ui:factures_import' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'importer' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 {% if active_submenu == 'importer' %}text-white{% else %}text-agl-cyan{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <a href="{% url 'web_ui:factures_import' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'importer' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                     <span>Importer un classeur</span>
                 </a>
 
-                <a href="{% url 'web_ui:factures_en_attente' %}" class="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
+                <a href="{% url 'web_ui:factures_en_attente' %}" class="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
                     <div class="flex items-center space-x-2.5">
-                        <svg class="w-4 h-4 {% if active_submenu == 'en_attente' %}text-white{% else %}text-amber-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span>En attente de transmission</span>
                     </div>
                     {% if sidebar_pending_count > 0 %}
-                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700">
                         {{ sidebar_pending_count }}
                     </span>
                     {% endif %}
                 </a>
 
-                <a href="{% url 'web_ui:factures_normalisees' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'normalisees' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 {% if active_submenu == 'normalisees' %}text-white{% else %}text-emerald-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <a href="{% url 'web_ui:factures_normalisees' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'normalisees' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Factures normalisées</span>
                 </a>
 
-                <a href="{% url 'web_ui:factures_avoirs' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'avoirs' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 {% if active_submenu == 'avoirs' %}text-white{% else %}text-purple-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                <a href="{% url 'web_ui:factures_avoirs' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'avoirs' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
                     <span>Avoirs et annulations</span>
                 </a>
             </div>
 
             <!-- Groupe ANALYTIQUE & AUDIT -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Rapports & Audit</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">Rapports & Audit</p>
                 
-                <a href="{% url 'web_ui:dashboard_stats' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'stats' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 {% if active_menu == 'stats' %}text-white{% else %}text-sky-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                <a href="{% url 'web_ui:dashboard_stats' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'stats' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                     <span>Tableau de bord</span>
                 </a>
 
-                <a href="{% url 'web_ui:historique_imports' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'historiques' and active_submenu == 'imports' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 {% if active_submenu == 'imports' %}text-white{% else %}text-emerald-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <a href="{% url 'web_ui:historique_imports' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'historiques' and active_submenu == 'imports' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Historique des classeurs</span>
                 </a>
 
-                <a href="{% url 'web_ui:historique_requetes' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'historiques' and active_submenu == 'requetes' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 {% if active_submenu == 'requetes' %}text-white{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <a href="{% url 'web_ui:historique_requetes' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'historiques' and active_submenu == 'requetes' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     <span>Journal des flux DGI</span>
                 </a>
             </div>
@@ -119,20 +119,20 @@
             {% if user.is_admin_role %}
             <!-- Groupe ADMINISTRATION DSI -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-purple-400 font-mono">Administration</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono">Administration</p>
                 
-                <a href="{% url 'web_ui:preferences' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'preferences' %}bg-purple-700 text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <a href="{% url 'web_ui:preferences' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'preferences' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     <span>Configuration Système</span>
                 </a>
 
-                <a href="{% url 'web_ui:utilisateurs_liste' %}" class="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'utilisateurs' %}bg-purple-700 text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
+                <a href="{% url 'web_ui:utilisateurs_liste' %}" class="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition {% if active_menu == 'utilisateurs' %}bg-slate-800 text-white font-semibold{% else %}text-slate-400 hover:bg-slate-850 hover:text-slate-200{% endif %}">
                     <div class="flex items-center space-x-2.5">
-                        <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                         <span>Comptes Utilisateurs</span>
                     </div>
                     {% if sidebar_users_count > 0 %}
-                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-800 text-slate-300 border border-slate-700">
                         {{ sidebar_users_count }}
                     </span>
                     {% endif %}
@@ -146,18 +146,16 @@
             <!-- Profil Opérateur & Déconnexion -->
             <div class="flex items-center justify-between pt-1 text-xs">
                 <a href="{% url 'web_ui:profil_password' %}" class="truncate group flex-1 mr-2" title="Modifier mon mot de passe">
-                    <span class="block font-bold text-white text-xs truncate group-hover:text-agl-cyan transition">{{ user.get_full_name|default:user.email }}</span>
+                    <span class="block font-semibold text-slate-200 text-xs truncate group-hover:text-white transition">{{ user.get_full_name|default:user.email }}</span>
                     <span class="text-[10px] text-slate-400 font-mono flex items-center space-x-1.5 mt-0.5">
-                        {% if user.is_admin_role %}
-                        <span class="px-1.5 py-0.2 rounded bg-purple-900/60 text-purple-300 font-bold border border-purple-700/50">ADMIN DSI</span>
-                        {% else %}
-                        <span class="px-1.5 py-0.2 rounded bg-agl-blue text-agl-cyan font-bold border border-agl-cyan/30">FACTURIER</span>
-                        {% endif %}
+                        <span class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-medium border border-slate-700">
+                            {{ user.get_role_display|upper }}
+                        </span>
                         <span class="text-slate-600">•</span>
-                        <span class="hover:text-white underline decoration-slate-600">Mot de passe</span>
+                        <span class="hover:text-white underline decoration-slate-600">Compte</span>
                     </span>
                 </a>
-                <a href="{% url 'web_ui:logout' %}" class="p-1.5 rounded hover:bg-rose-950 text-slate-400 hover:text-rose-300 transition" title="Déconnexion">
+                <a href="{% url 'web_ui:logout' %}" class="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition" title="Déconnexion">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                 </a>
             </div>
