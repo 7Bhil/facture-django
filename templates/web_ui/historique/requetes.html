@@ -4,51 +4,70 @@
 
 {% block content %}
 <div class="space-y-6">
-    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- En-tête Cockpit -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black text-agl-blue tracking-tight">HISTORIQUES > Échanges & Requêtes API e-MECeF</h1>
-            <p class="text-sm text-slate-500 mt-1">
-                Conforme à la Section <strong>2.2.3</strong> : Traçabilité exhaustive de l'ensemble des échanges (requêtes émises, réponses reçues, horodatage, utilisateur et IP).
+            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-slate-500 tracking-wider uppercase">
+                <span class="inline-block w-2 h-2 rounded-full bg-slate-400"></span>
+                <span>Audit & Sécurité > Journal Exhaustif des Flux</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
+                Historique des Échanges API e-MECeF
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Conforme à la Section <strong>2.2.3</strong> de la spécification DSI : Traçabilité inaltérable de chaque transaction (Payload émis, réponse DGI, statut HTTP, horodatage, utilisateur et IP).
             </p>
         </div>
         <div>
-            <span class="text-xs font-mono bg-slate-100 text-slate-700 px-3 py-1.5 rounded border border-slate-200 font-bold">
+            <span class="text-xs font-mono bg-slate-100 text-slate-700 px-3.5 py-1.5 rounded-lg border border-slate-200 font-bold">
                 {{ logs|length }} Événement(s)
             </span>
         </div>
     </div>
 
-    <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+    <!-- Tableau du Journal d'Audit -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead class="bg-slate-50 font-semibold text-slate-600">
+                <thead class="bg-slate-100/70 font-semibold text-slate-600">
                     <tr>
-                        <th class="px-4 py-3">Date / Heure</th>
-                        <th class="px-4 py-3">Utilisateur</th>
-                        <th class="px-4 py-3">Action</th>
+                        <th class="px-4 py-3">Horodatage</th>
+                        <th class="px-4 py-3">Opérateur</th>
+                        <th class="px-4 py-3">Action Système</th>
                         <th class="px-4 py-3">Dossier / Réf</th>
-                        <th class="px-4 py-3 text-center">Code HTTP</th>
-                        <th class="px-4 py-3">Détail de l'événement</th>
+                        <th class="px-4 py-3 text-center">Statut HTTP</th>
+                        <th class="px-4 py-3">Détail & Charge Utile</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for l in logs %}
-                    <tr class="hover:bg-slate-50">
-                        <td class="px-4 py-3 font-mono text-slate-500">{{ l.created_at|date:"d/m/Y H:i:s" }}</td>
-                        <td class="px-4 py-3 font-medium text-slate-800">{{ l.utilisateur.email|default:"Système / API" }}</td>
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 font-mono text-slate-500 whitespace-nowrap">{{ l.created_at|date:"d/m/Y H:i:s" }}</td>
+                        <td class="px-4 py-3 font-medium text-slate-800">{{ l.utilisateur.email|default:"Système / Passerelle" }}</td>
                         <td class="px-4 py-3">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold {% if 'SUCCESS' in l.action or 'LOGIN' in l.action %}bg-emerald-100 text-emerald-800{% elif 'REJECT' in l.action %}bg-red-100 text-red-800{% else %}bg-slate-100 text-slate-700{% endif %}">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold {% if 'SUCCESS' in l.action or 'LOGIN' in l.action or 'NORMALIZE' in l.action %}bg-emerald-100 text-emerald-800 border border-emerald-200{% elif 'REJECT' in l.action or 'ERROR' in l.action %}bg-rose-100 text-rose-800 border border-rose-200{% else %}bg-slate-100 text-slate-700 border border-slate-200{% endif %}">
                                 {{ l.get_action_display }}
                             </span>
                         </td>
-                        <td class="px-4 py-3 font-mono">{{ l.dossier_ref|default:"-" }}</td>
-                        <td class="px-4 py-3 text-center font-mono font-bold">{{ l.statut_http|default:"-" }}</td>
-                        <td class="px-4 py-3 text-slate-600 max-w-md truncate">{{ l.message }}</td>
+                        <td class="px-4 py-3 font-mono font-bold text-agl-blue">{{ l.dossier_ref|default:"-" }}</td>
+                        <td class="px-4 py-3 text-center font-mono font-bold">
+                            {% if l.statut_http == 200 %}
+                            <span class="text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">{{ l.statut_http }}</span>
+                            {% elif l.statut_http %}
+                            <span class="text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">{{ l.statut_http }}</span>
+                            {% else %}
+                            <span class="text-slate-400">-</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-slate-600 max-w-lg truncate font-mono text-[11px]">{{ l.message }}</td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="px-4 py-8 text-center text-slate-400">
-                            Aucun événement dans le journal d'audit.
+                        <td colspan="6" class="px-4 py-12 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center space-y-2">
+                                <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span class="text-xs font-medium">Aucun enregistrement dans le journal d'audit fiscal.</span>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}

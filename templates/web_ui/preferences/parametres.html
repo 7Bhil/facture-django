@@ -4,40 +4,76 @@
 
 {% block content %}
 <div class="space-y-6 max-w-4xl">
-    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
-        <h1 class="text-2xl font-black text-agl-blue tracking-tight">PRÉFÉRENCES > Paramètres Système e-MECeF</h1>
-        <p class="text-sm text-slate-500 mt-1">
-            Conforme à la User Story <strong>US-05</strong> et Section <strong>2.2.6</strong> : Configuration dynamique en base de données de l'URL e-MECeF et mise à jour du Bearer Token DGI sans interruption de service.
+    <!-- En-tête Cockpit -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5">
+        <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-purple-600 tracking-wider uppercase">
+            <span class="inline-block w-2 h-2 rounded-full bg-purple-500"></span>
+            <span>Configuration Système > Passerelle Fiscale Dynamique</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
+            Paramètres Système e-MECeF
+        </h1>
+        <p class="text-xs text-slate-500 mt-1">
+            Conforme à la User Story <strong>US-05</strong> et Section <strong>2.2.6</strong> : Configuration dynamique en base de données de l'URL e-MECeF et mise à jour à chaud du Bearer Token DGI sans interruption de service.
         </p>
     </div>
 
-    <form method="POST" class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 space-y-6">
+    <!-- Formulaire des Préférences Système -->
+    <form method="POST" class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-6 space-y-6">
         {% csrf_token %}
         <div class="space-y-4">
-            <h3 class="text-sm font-bold text-agl-blue border-b border-slate-100 pb-2">Passerelle DGI Bénin (e-MECeF)</h3>
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="text-xs font-bold text-agl-blue uppercase tracking-wider">Passerelle DGI Bénin (e-MECeF)</h3>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 font-bold">RÉSERVÉ ADMINISTRATEUR</span>
+            </div>
+
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">URL API e-MECeF</label>
-                <input type="url" name="api_mecef_url" value="{{ prefs.api_mecef_url }}" required class="w-full border border-slate-300 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                <p class="text-[11px] text-slate-400 mt-0.5">Ex: https://sygmef.impots.bj/api/invoice (Prod) ou environnement de test DGI</p>
+                <input type="url" name="api_mecef_url" value="{{ prefs.api_mecef_url }}" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                <p class="text-[11px] text-slate-400 mt-1">Ex: <code>https://sygmef.impots.bj/api/invoice</code> (Production) ou environnement Sandbox de test DGI.</p>
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Bearer Token d'Authentification DGI</label>
-                <textarea name="bearer_token" rows="3" class="w-full border border-slate-300 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan" placeholder="Bearer eyJhbGciOi... (Jeton officiel fourni par la DGI)">{{ prefs.bearer_token }}</textarea>
-                <p class="text-[11px] text-slate-400 mt-0.5">Permet la continuité de service lors du renouvellement des clés DGI.</p>
+                <textarea name="bearer_token" rows="3" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan" placeholder="Bearer eyJhbGciOi... (Jeton officiel fourni par la DGI)">{{ prefs.bearer_token }}</textarea>
+                <p class="text-[11px] text-slate-400 mt-1">Permet la continuité de service lors du renouvellement des clés d'accès DGI sans redémarrage serveur.</p>
             </div>
 
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">IFU Émetteur AGL Bénin</label>
-                <input type="text" name="ifu_emetteur" value="{{ prefs.ifu_emetteur }}" required maxlength="13" class="w-full border border-slate-300 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                <input type="text" name="ifu_emetteur" value="{{ prefs.ifu_emetteur }}" required maxlength="13" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                <p class="text-[11px] text-slate-400 mt-1">Identifiant Fiscal Unique officiel de la société émettrice.</p>
             </div>
         </div>
 
-        <div class="pt-4 border-t border-slate-100 flex justify-end">
-            <button type="submit" class="px-5 py-2.5 bg-agl-blue hover:bg-agl-navy text-white rounded text-xs font-bold shadow-sm transition">
+        <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+            <button type="button" onclick="testDgiConnection()" class="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
+                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span>Tester la Connexion API DGI</span>
+            </button>
+
+            <button type="submit" class="px-5 py-2.5 bg-agl-blue hover:bg-agl-navy text-white rounded-lg text-xs font-bold shadow-sm transition">
                 Enregistrer les Paramètres Système
             </button>
         </div>
     </form>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    async function testDgiConnection() {
+        try {
+            const res = await fetch('/api/emcf-status/AGL');
+            const data = await res.json();
+            if (res.ok && data.success) {
+                alert('Connexion DGI réussie !\nNIM: ' + data.nim + '\nStatut Passerelle: ' + (data.status ? 'Opérationnel' : 'Inactif') + '\nAdresse Boutique: ' + (data.shopAddress || 'Non configurée'));
+            } else {
+                alert('Erreur lors du test de connexion DGI : ' + (data.message || 'Échec'));
+            }
+        } catch (e) {
+            alert('Erreur réseau lors du test de connexion DGI : ' + e.message);
+        }
+    }
+</script>
 {% endblock %}

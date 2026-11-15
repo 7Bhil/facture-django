@@ -4,55 +4,70 @@
 
 {% block content %}
 <div class="space-y-6">
-    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- En-tête Cockpit -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black text-agl-blue tracking-tight">FACTURES > Liste des Factures en Attente</h1>
-            <p class="text-sm text-slate-500 mt-1">
-                Dossiers importés et contrôlés, prêts pour transmission à la passerelle e-MECeF de la DGI (Statut <code>EN_ATTENTE</code>).
+            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-amber-600 tracking-wider uppercase">
+                <span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span>File d'Attente Locale > En Instance de Certification</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
+                Dossiers en Attente de Transmission DGI
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Dossiers importés et contrôlés localement, en attente de soumission vers l'API e-MECeF (Statut <code>EN_ATTENTE</code>).
             </p>
         </div>
-        <div>
-            <span class="text-xs font-mono bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded font-bold">
-                {{ factures|length }} Facture(s) en file d'attente
+        <div class="flex items-center space-x-3">
+            <span class="text-xs font-mono bg-amber-50 text-amber-800 border border-amber-200/80 px-3.5 py-1.5 rounded-lg font-bold shadow-xs">
+                {{ factures|length }} Facture(s) en instance
             </span>
         </div>
     </div>
 
-    <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+    <!-- Tableau Professionnel -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead class="bg-slate-50 font-semibold text-slate-600">
+                <thead class="bg-slate-100/70 font-semibold text-slate-600">
                     <tr>
                         <th class="px-4 py-3">Réf Dossier</th>
                         <th class="px-4 py-3">Connaissement (BL)</th>
                         <th class="px-4 py-3">Navire / Voyage</th>
-                        <th class="px-4 py-3">Client</th>
+                        <th class="px-4 py-3">Client Donneur d'Ordre</th>
                         <th class="px-4 py-3 text-right">Prestations (HT)</th>
                         <th class="px-4 py-3 text-right">Débours (0%)</th>
-                        <th class="px-4 py-3 text-right">Total TTC</th>
+                        <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
                         <th class="px-4 py-3 text-center">Action</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for f in factures %}
-                    <tr class="hover:bg-slate-50">
+                    <tr class="hover:bg-slate-50/80 transition">
                         <td class="px-4 py-3 font-mono font-bold text-agl-blue">{{ f.reference_dossier }}</td>
-                        <td class="px-4 py-3 font-mono">{{ f.numero_bl|default:"-" }}</td>
+                        <td class="px-4 py-3 font-mono font-medium">{{ f.numero_bl|default:"-" }}</td>
                         <td class="px-4 py-3 text-slate-600">{{ f.nom_navire|default:"-" }} ({{ f.numero_voyage|default:"-" }})</td>
-                        <td class="px-4 py-3">{{ f.client_nom }}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-medium text-slate-800">{{ f.client_nom }}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">{{ f.client_ifu|default:"Non renseigné" }}</div>
+                        </td>
                         <td class="px-4 py-3 text-right font-mono">{{ f.montant_ht }} F</td>
                         <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.montant_debours }} F</td>
-                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ f.montant_ttc }} F</td>
+                        <td class="px-4 py-3 text-right font-mono font-black text-slate-900">{{ f.montant_ttc }} F</td>
                         <td class="px-4 py-3 text-center">
-                            <button onclick="alert('Transmission e-MECeF en cours...')" class="px-3 py-1 bg-agl-cyan hover:bg-blue-600 text-white rounded text-xs font-semibold">
-                                Transmettre DGI
+                            <button onclick="openAttenteUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}')" class="px-3.5 py-1.5 bg-agl-cyan hover:bg-blue-600 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center space-x-1.5 mx-auto">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                <span>Transmettre DGI</span>
                             </button>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="8" class="px-4 py-8 text-center text-slate-400">
-                            Aucune facture en attente de transmission.
+                        <td colspan="8" class="px-4 py-12 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center space-y-2">
+                                <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span class="text-xs font-medium">Aucune facture en attente de transmission dans la file.</span>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -61,4 +76,109 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Code Déblocage -->
+<div id="attenteUnlockModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
+        <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+            <span class="font-bold text-xs uppercase tracking-wide">Validation Fiscale DGI</span>
+            <button type="button" onclick="closeAttenteModal()" class="text-slate-400 hover:text-white">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="p-6 space-y-4">
+            <p class="text-xs text-slate-600">
+                Transmission de la facture <span id="attenteDossierRef" class="font-bold font-mono text-agl-blue"></span> vers la passerelle fiscale e-MECeF.
+            </p>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Code d'autorisation DSI</label>
+                <input type="password" id="attenteCodeInput" placeholder="Code secret" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+            </div>
+            <div id="attenteErrorMsg" class="hidden text-xs text-rose-600 font-semibold"></div>
+        </div>
+        <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end space-x-2">
+            <button type="button" onclick="closeAttenteModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
+                Annuler
+            </button>
+            <button type="button" id="confirmAttenteBtn" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow transition">
+                Confirmer l'envoi
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let activeTarget = null;
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    window.openAttenteUnlockModal = function(entity, dossierRef) {
+        activeTarget = { entity, dossierRef };
+        document.getElementById('attenteDossierRef').textContent = dossierRef;
+        document.getElementById('attenteCodeInput').value = '';
+        document.getElementById('attenteErrorMsg').classList.add('hidden');
+        document.getElementById('attenteUnlockModal').classList.remove('hidden');
+    };
+
+    window.closeAttenteModal = function() {
+        document.getElementById('attenteUnlockModal').classList.add('hidden');
+        activeTarget = null;
+    };
+
+    document.getElementById('confirmAttenteBtn').addEventListener('click', async () => {
+        const code = document.getElementById('attenteCodeInput').value.trim();
+        if (!code) {
+            const err = document.getElementById('attenteErrorMsg');
+            err.textContent = "Veuillez saisir votre code d'autorisation.";
+            err.classList.remove('hidden');
+            return;
+        }
+
+        const csrftoken = getCookie('csrftoken') || '';
+        try {
+            const res = await fetch('/api/normalize', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
+                    'X-Unlock-Code': code
+                },
+                body: JSON.stringify({
+                    entity: activeTarget.entity || 'AGL',
+                    dossier_ref: activeTarget.dossierRef
+                })
+            });
+
+            const data = await res.json();
+            if (res.ok && data.success) {
+                closeAttenteModal();
+                alert('Certification validée avec succès ! Code MECeF: ' + (data.data?.code_mecef || data.code_mecef));
+                window.location.href = "{% url 'web_ui:factures_normalisees' %}";
+            } else {
+                const err = document.getElementById('attenteErrorMsg');
+                err.textContent = data.message || "Échec de normalisation.";
+                err.classList.remove('hidden');
+            }
+        } catch (e) {
+            const err = document.getElementById('attenteErrorMsg');
+            err.textContent = "Erreur réseau : " + e.message;
+            err.classList.remove('hidden');
+        }
+    });
+</script>
 {% endblock %}

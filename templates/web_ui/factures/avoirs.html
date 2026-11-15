@@ -4,55 +4,71 @@
 
 {% block content %}
 <div class="space-y-6">
-    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <!-- En-tête Cockpit -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black text-agl-blue tracking-tight">FACTURES > Factures d'Avoir & Annulations</h1>
-            <p class="text-sm text-slate-500 mt-1">
-                Conforme à la User Story <strong>US-04</strong> : Traçabilité des régularisations et notes d'avoir certifiées en référence au Code MECeF d'origine.
+            <div class="flex items-center space-x-2 text-xs font-mono font-semibold text-purple-600 tracking-wider uppercase">
+                <span class="inline-block w-2 h-2 rounded-full bg-purple-500"></span>
+                <span>Régularisations Fiscales > Notes d'Avoir e-MECeF</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-black text-agl-blue tracking-tight mt-0.5">
+                Factures d'Avoir & Annulations
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Conforme à la User Story <strong>US-04</strong> : Traçabilité légale des régularisations et notes d'avoir certifiées en référence obligatoire au Code MECeF d'origine.
             </p>
         </div>
-        <div>
-            <span class="text-xs font-mono bg-purple-50 text-purple-800 border border-purple-200 px-3 py-1.5 rounded font-bold">
+        <div class="flex items-center space-x-3">
+            <span class="text-xs font-mono bg-purple-50 text-purple-800 border border-purple-200 px-3.5 py-1.5 rounded-lg font-bold shadow-xs">
                 {{ avoirs|length }} Note(s) d'avoir
             </span>
         </div>
     </div>
 
-    <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+    <!-- Tableau du Registre des Avoirs -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead class="bg-slate-50 font-semibold text-slate-600">
+                <thead class="bg-slate-100/70 font-semibold text-slate-600">
                     <tr>
                         <th class="px-4 py-3">Réf Avoir</th>
                         <th class="px-4 py-3">Code MECeF Origine</th>
-                        <th class="px-4 py-3">Client</th>
+                        <th class="px-4 py-3">Client Donneur d'Ordre</th>
                         <th class="px-4 py-3 text-right">Montant Régularisé (TTC)</th>
-                        <th class="px-4 py-3 text-center">Statut Avoir</th>
-                        <th class="px-4 py-3 text-center">Édition Avoir</th>
+                        <th class="px-4 py-3 text-center">Statut Fiscal</th>
+                        <th class="px-4 py-3 text-center">Édition Document</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for a in avoirs %}
-                    <tr class="hover:bg-slate-50">
+                    <tr class="hover:bg-slate-50/80 transition">
                         <td class="px-4 py-3 font-mono font-bold text-agl-blue">{{ a.reference_dossier }}</td>
-                        <td class="px-4 py-3 font-mono text-amber-700">{{ a.code_mecef_origine|default:"-" }}</td>
-                        <td class="px-4 py-3">{{ a.client_nom }}</td>
-                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ a.montant_ttc }} F</td>
+                        <td class="px-4 py-3">
+                            <span class="font-mono text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px] font-semibold">
+                                {{ a.code_mecef_origine|default:"-" }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 font-medium text-slate-800">{{ a.client_nom }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-black text-rose-700">-{{ a.montant_ttc }} F</td>
                         <td class="px-4 py-3 text-center">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-purple-100 text-purple-800">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
                                 {{ a.statut }}
                             </span>
                         </td>
                         <td class="px-4 py-3 text-center">
-                            <a href="/api/invoices/{{ a.id }}/pdf" target="_blank" class="inline-block px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded text-xs font-semibold">
-                                PDF Avoir
+                            <a href="/api/invoices/{{ a.id }}/pdf" target="_blank" class="inline-flex items-center space-x-1 px-3 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold shadow-xs transition">
+                                <svg class="w-3.5 h-3.5 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span>PDF Avoir</span>
                             </a>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="px-4 py-8 text-center text-slate-400">
-                            Aucune facture d'avoir émise.
+                        <td colspan="6" class="px-4 py-12 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center space-y-2">
+                                <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                <span class="text-xs font-medium">Aucune note d'avoir émise dans l'historique fiscal.</span>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}

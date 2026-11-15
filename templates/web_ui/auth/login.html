@@ -1,46 +1,103 @@
-{% extends 'base.html' %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr" class="h-full bg-slate-900 antialiased">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connexion Professionnelle - AGL Bénin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        agl: {
+                            blue: '#002B49',
+                            navy: '#001A2C',
+                            dark: '#001220',
+                            cyan: '#00A3E0',
+                            light: '#F4F9FD',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="h-full flex items-center justify-center p-4 bg-gradient-to-br from-agl-dark via-agl-blue to-slate-900 text-slate-800">
 
-{% block title %}Connexion Professionnelle - DSI AGL Bénin{% endblock %}
-
-{% block content %}
-<div class="min-h-[70vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg border border-slate-200">
-        <div class="text-center">
-            <div class="mx-auto h-16 w-16 rounded-xl bg-agl-blue flex items-center justify-center font-black text-white text-3xl shadow-md border-b-4 border-agl-cyan">
-                AGL
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-2xl border border-slate-200/50 overflow-hidden">
+        <!-- Bannière d'en-tête maritime -->
+        <div class="bg-agl-dark p-8 text-center border-b-2 border-agl-cyan relative overflow-hidden">
+            <div class="absolute -right-10 -bottom-10 w-32 h-32 bg-agl-cyan/10 rounded-full blur-2xl"></div>
+            <div class="inline-flex p-2.5 bg-white rounded-xl shadow-md border border-white/20 mb-3">
+                <img src="{% static 'img/agl-logo.png' %}" alt="Logo AGL Bénin" class="h-12 w-auto object-contain">
             </div>
-            <h2 class="mt-4 text-2xl font-black text-agl-blue tracking-tight">Portail de Facturation Maritime</h2>
-            <p class="mt-1 text-xs text-slate-500">
-                Direction des Systèmes d'Information - AGL Bénin<br>
-                Certification Fiscale e-MECeF DGI Bénin
-            </p>
+            <h1 class="text-lg font-black text-white tracking-tight">AGL BÉNIN — FACTURATION</h1>
+            <p class="text-xs text-agl-cyan font-mono mt-0.5">Portail de Normalisation e-MECeF (DSI v2.0)</p>
         </div>
 
-        <form class="mt-8 space-y-6" method="POST" action="{% url 'web_ui:login' %}">
-            {% csrf_token %}
-            <div class="rounded-md shadow-sm -space-y-px">
-                <div>
-                    <label for="email" class="sr-only">Email professionnel</label>
-                    <input id="email" name="email" type="email" required class="appearance-none rounded-none relative block w-full px-3 py-2 border border-slate-300 placeholder-slate-400 text-slate-900 rounded-t-md focus:outline-none focus:ring-agl-cyan focus:border-agl-cyan focus:z-10 text-sm" placeholder="Email professionnel (ex: facturier@aglgroup.com)">
+        <!-- Corps du Formulaire -->
+        <div class="p-8 space-y-6">
+            {% if messages %}
+                {% for message in messages %}
+                <div class="p-3 rounded-lg text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">
+                    {{ message }}
                 </div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="POST" action="{% url 'web_ui:login' %}" class="space-y-4">
+                {% csrf_token %}
                 <div>
-                    <label for="password" class="sr-only">Mot de passe</label>
-                    <input id="password" name="password" type="password" required class="appearance-none rounded-none relative block w-full px-3 py-2 border border-slate-300 placeholder-slate-400 text-slate-900 rounded-b-md focus:outline-none focus:ring-agl-cyan focus:border-agl-cyan focus:z-10 text-sm" placeholder="Mot de passe">
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Adresse Email Professionnelle
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
+                            </svg>
+                        </div>
+                        <input type="email" name="email" required placeholder="facturier@aglgroup.com" class="pl-10 w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                    </div>
                 </div>
-            </div>
 
-            <div class="bg-blue-50 border border-blue-200 rounded p-3 text-xs text-agl-blue space-y-1">
-                <span class="font-bold block">Comptes de test préconfigurés :</span>
-                <div>Facturier : <code class="font-mono">facturier@aglgroup.com</code> / <code class="font-mono">facturier123</code></div>
-                <div>Admin DSI : <code class="font-mono">admin@aglgroup.com</code> / <code class="font-mono">admin123</code></div>
-            </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Mot de passe
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                            </svg>
+                        </div>
+                        <input type="password" name="password" required placeholder="••••••••" class="pl-10 w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                    </div>
+                </div>
 
-            <div>
-                <button type="submit" class="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-bold rounded-md text-white bg-agl-blue hover:bg-agl-navy focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-agl-cyan shadow-sm transition">
-                    Se connecter à la plateforme
-                </button>
+                <div class="pt-2">
+                    <button type="submit" class="w-full py-3 px-4 bg-agl-blue hover:bg-agl-navy text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-md hover:shadow-lg transition">
+                        Se connecter au Cockpit
+                    </button>
+                </div>
+            </form>
+
+            <div class="pt-4 border-t border-slate-100 text-center">
+                <p class="text-[11px] text-slate-400">
+                    Système réservé aux opérateurs habilités AGL Bénin. Toutes les connexions sont tracées dans le registre d'audit fiscal.
+                </p>
             </div>
-        </form>
+        </div>
     </div>
-</div>
-{% endblock %}
+
+</body>
+</html>
