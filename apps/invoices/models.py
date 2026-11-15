@@ -1,204 +1,375 @@
-"""Modeles de persistance reproduisant exactement le schema valide factures_v2."""
+"""
+Modèles métier conformes au MCD et Diagramme de Classes UML (Section 2.7 des specs DSI AGL).
+Entités : Client, Facture, LigneFacture, NormalisationFiscale.
+Cycle de vie : BROUILLON, EN_ATTENTE, NORMALISE, REJETE, AVOIR_ANNULE.
+"""
 from __future__ import annotations
-
 from typing import Any
-
 from django.db import models
-
-
-class FactureQuerySet(models.QuerySet["Facture"]):
-    """QuerySet dedie prevenant les requetes N+1 sur les lignes de factures."""
-
-    def with_items(self) -> FactureQuerySet:
-        """Precharge en une requete les lignes de chaque facture."""
-        return self.prefetch_related("items")
-
-
-class Facture(models.Model):
-    """Facture normalisee ou en attente de confirmation e-MECeF DGI."""
-
-    INVOICE_TYPE_CHOICES = [
-        ("FV", "Facture de Vente"),
-        ("FA", "Facture d'Avoir"),
-        ("EV", "Facture d'Exportation"),
-        ("EA", "Avoir d'Exportation"),
-    ]
-    STATUS_CHOICES = [
-        ("EN_ATTENTE", "En attente"),
-        ("NORMALISE", "Normalise"),
-        ("ANNULEE", "Annulee"),
-    ]
-
-    entity = models.CharField(max_length=20)
-    dossier_ref = models.CharField(max_length=128)
-    invoice_type = models.CharField(max_length=2, choices=INVOICE_TYPE_CHOICES, default="FV")
-    original_mecef_code = models.CharField(max_length=64, blank=True, null=True)
-
-    client_ifu = models.CharField(max_length=13, blank=True, null=True)
-    client_name = models.CharField(max_length=255)
-    client_address = models.TextField(blank=True, null=True)
-    client_contact = models.CharField(max_length=128, blank=True, null=True)
-
-    vessel_name = models.CharField(max_length=255, blank=True, null=True)
-    arrival_date = models.CharField(max_length=64, blank=True, null=True)
-    bl_number = models.CharField(max_length=128, blank=True, null=True)
-    voyage = models.CharField(max_length=128, blank=True, null=True)
-    custom_message = models.TextField(blank=True, null=True)
-
-    aib_type = models.CharField(max_length=1, blank=True, null=True)
-    payment_type = models.CharField(max_length=32, default="ESPECES")
-
-    taa = models.BigIntegerField(default=0)
-    tab = models.BigIntegerField(default=0)
-    tac = models.BigIntegerField(default=0)
-    tad = models.BigIntegerField(default=0)
-    tae = models.BigIntegerField(default=0)
-    taf = models.BigIntegerField(default=0)
-    hab = models.BigIntegerField(default=0)
-    had = models.BigIntegerField(default=0)
-    vab = models.BigIntegerField(default=0)
-    vad = models.BigIntegerField(default=0)
-    aib_amount = models.BigIntegerField(default=0)
-    ts_amount = models.BigIntegerField(default=0)
-    total_ttc = models.BigIntegerField(default=0)
-
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="NORMALISE")
-    dgi_uid = models.CharField(max_length=128, blank=True, null=True)
-    nim = models.CharField(max_length=64, blank=True, null=True)
-    code_mecef = models.CharField(max_length=64, blank=True, null=True)
-    counters = models.CharField(max_length=64, blank=True, null=True)
-    date_time = models.CharField(max_length=64, blank=True, null=True)
-    qr_code = models.TextField(blank=True, null=True)
-
-    emitter_ifu = models.CharField(max_length=32, blank=True, null=True)
-    emitter_address = models.TextField(blank=True, null=True)
-    emitter_contact = models.CharField(max_length=255, blank=True, null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    objects = FactureQuerySet.as_manager()
-
-    class Meta:
-        db_table = "factures_v2"
-        ordering = ["-id"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["entity", "dossier_ref", "invoice_type"],
-                name="uniq_entity_dossier_type",
-            )
-        ]
-
-    def to_dict(self, include_items: bool = True) -> dict[str, Any]:
-        """Serialise la facture au format JSON exact attendu par le client React."""
-        data: dict[str, Any] = {
-            "id": self.id,
-            "entity": self.entity,
-            "dossier_ref": self.dossier_ref,
-            "invoice_type": self.invoice_type,
-            "original_mecef_code": self.original_mecef_code,
-            "client_ifu": self.client_ifu,
-            "client_name": self.client_name,
-            "client_address": self.client_address,
-            "client_contact": self.client_contact,
-            "vessel_name": self.vessel_name,
-            "arrival_date": self.arrival_date,
-            "bl_number": self.bl_number,
-            "voyage": self.voyage,
-            "custom_message": self.custom_message,
-            "aib_type": self.aib_type,
-            "payment_type": self.payment_type,
-            "taa": self.taa,
-            "tab": self.tab,
-            "tac": self.tac,
-            "tad": self.tad,
-            "tae": self.tae,
-            "taf": self.taf,
-            "hab": self.hab,
-            "had": self.had,
-            "vab": self.vab,
-            "vad": self.vad,
-            "aib_amount": self.aib_amount,
-            "ts_amount": self.ts_amount,
-            "total_ttc": self.total_ttc,
-            "status": self.status,
-            "dgi_uid": self.dgi_uid,
-            "nim": self.nim,
-            "code_mecef": self.code_mecef,
-            "counters": self.counters,
-            "date_time": self.date_time,
-            "qr_code": self.qr_code,
-            "emitter_ifu": self.emitter_ifu,
-            "emitter_address": self.emitter_address,
-            "emitter_contact": self.emitter_contact,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-        }
-        if include_items:
-            data["items"] = [it.to_dict() for it in self.items.all()]
-        return data
-
-
-class FactureItem(models.Model):
-    """Ligne unitaire d'une facture."""
-
-    facture = models.ForeignKey(Facture, related_name="items", on_delete=models.CASCADE)
-    line_number = models.IntegerField()
-    code = models.CharField(max_length=64, blank=True, null=True)
-    name = models.CharField(max_length=255)
-    tax_group = models.CharField(max_length=1, default="B")
-    unit_price_ttc = models.BigIntegerField()
-    quantity = models.FloatField(default=1.0)
-    tax_specific = models.BigIntegerField(default=0)
-    line_total_ttc = models.BigIntegerField()
-
-    class Meta:
-        db_table = "facture_items"
-        ordering = ["line_number", "id"]
-
-    def to_dict(self) -> dict[str, Any]:
-        """Serialise la ligne de facture au format JSON attendu par le client React."""
-        return {
-            "id": self.id,
-            "facture_id": self.facture_id,
-            "line_number": self.line_number,
-            "code": self.code,
-            "name": self.name,
-            "tax_group": self.tax_group,
-            "unit_price_ttc": self.unit_price_ttc,
-            "quantity": self.quantity,
-            "tax_specific": self.tax_specific,
-            "line_total_ttc": self.line_total_ttc,
-        }
+from apps.core.models import Utilisateur
 
 
 class Client(models.Model):
-    """Client maritime enregistre localement pour autocompletion."""
+    """Bénéficiaire de la facture identifié par son IFU unique pour les entités locales."""
 
     ifu = models.CharField(max_length=13, unique=True, blank=True, null=True)
-    name = models.CharField(max_length=255)
-    address = models.TextField(blank=True, null=True)
+    nom = models.CharField(max_length=255)
+    adresse = models.TextField(blank=True, null=True)
     contact = models.CharField(max_length=128, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "clients"
-        ordering = ["-updated_at"]
+        ordering = ["nom"]
+
+    def __str__(self) -> str:
+        return f"{self.nom} (IFU: {self.ifu or 'Non renseigné'})"
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "ifu": self.ifu,
-            "name": self.name,
-            "address": self.address,
+            "name": self.nom,
+            "nom": self.nom,
+            "address": self.adresse,
+            "adresse": self.adresse,
             "contact": self.contact,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 
 
+class FactureQuerySet(models.QuerySet["Facture"]):
+    """QuerySet optimisé prévenant les requêtes N+1."""
+
+    def with_items(self) -> FactureQuerySet:
+        return self.prefetch_related("lignes", "normalisation")
+
+
+class Facture(models.Model):
+    """
+    Entité pivot regroupant données d'entête maritimes, totaux financiers et état de cycle de vie.
+    """
+
+    STATUT_BROUILLON = "BROUILLON"
+    STATUT_EN_ATTENTE = "EN_ATTENTE"
+    STATUT_NORMALISE = "NORMALISE"
+    STATUT_REJETE = "REJETE"
+    STATUT_AVOIR_ANNULE = "AVOIR_ANNULE"
+
+    STATUT_CHOICES = [
+        (STATUT_BROUILLON, "Brouillon"),
+        (STATUT_EN_ATTENTE, "En attente"),
+        (STATUT_NORMALISE, "Normalisé"),
+        (STATUT_REJETE, "Rejeté / Erreur"),
+        (STATUT_AVOIR_ANNULE, "Avoir / Annulé"),
+    ]
+
+    TYPE_FV = "FV"
+    TYPE_EV = "EV"
+    TYPE_FA = "FA"
+    TYPE_EA = "EA"
+
+    TYPE_CHOICES = [
+        (TYPE_FV, "Facture de Vente (FV)"),
+        (TYPE_EV, "Facture d'Exportation (EV)"),
+        (TYPE_FA, "Facture d'Avoir (FA)"),
+        (TYPE_EA, "Avoir d'Exportation (EA)"),
+    ]
+
+    reference_dossier = models.CharField(max_length=128, db_index=True)
+    entity = models.CharField(max_length=20, default="AGL")
+    type_facture = models.CharField(max_length=2, choices=TYPE_CHOICES, default=TYPE_FV)
+    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default=STATUT_BROUILLON, db_index=True)
+
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="factures", null=True, blank=True)
+    client_nom = models.CharField(max_length=255)
+    client_ifu = models.CharField(max_length=13, blank=True, null=True)
+    client_adresse = models.TextField(blank=True, null=True)
+    client_contact = models.CharField(max_length=128, blank=True, null=True)
+
+    nom_navire = models.CharField(max_length=255, blank=True, null=True)
+    numero_voyage = models.CharField(max_length=128, blank=True, null=True)
+    date_arrivee = models.CharField(max_length=64, blank=True, null=True)
+    numero_bl = models.CharField(max_length=128, blank=True, null=True, db_index=True)
+
+    # Référence pour facture d'avoir (Code MECeF d'origine)
+    code_mecef_origine = models.CharField(max_length=64, blank=True, null=True)
+
+    # Totaux financiers
+    montant_ht = models.BigIntegerField(default=0)
+    montant_tva = models.BigIntegerField(default=0)
+    montant_debours = models.BigIntegerField(default=0)
+    montant_aib = models.BigIntegerField(default=0)
+    montant_ttc = models.BigIntegerField(default=0)
+
+    taux_aib = models.IntegerField(default=0)
+    mode_paiement = models.CharField(max_length=32, default="ESPECES")
+
+    fichier_source = models.CharField(max_length=255, blank=True, null=True)
+    cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name="factures_creees")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = FactureQuerySet.as_manager()
+
+    class Meta:
+        db_table = "factures"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["entity", "reference_dossier", "type_facture"],
+                name="unique_facture_par_dossier_et_type",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.entity} - {self.reference_dossier} ({self.statut}) - {self.montant_ttc} F"
+
+    # Alias de compatibilité pour le code existant
+    @property
+    def dossier_ref(self) -> str:
+        return self.reference_dossier
+
+    @property
+    def bl_number(self) -> str | None:
+        return self.numero_bl
+
+    @property
+    def vessel_name(self) -> str | None:
+        return self.nom_navire
+
+    @property
+    def voyage(self) -> str | None:
+        return self.numero_voyage
+
+    @property
+    def arrival_date(self) -> str | None:
+        return self.date_arrivee
+
+    @property
+    def invoice_type(self) -> str:
+        return self.type_facture
+
+    @property
+    def status(self) -> str:
+        return self.statut
+
+    @property
+    def client_name(self) -> str:
+        return self.client_nom
+
+    @property
+    def client_address(self) -> str | None:
+        return self.client_adresse
+
+    @property
+    def custom_message(self) -> str | None:
+        return None
+
+    @property
+    def aib_type(self) -> str | None:
+        return "A" if self.taux_aib == 1 else ("B" if self.taux_aib == 5 else None)
+
+    @property
+    def payment_type(self) -> str:
+        return self.mode_paiement
+
+    @property
+    def hab(self) -> int:
+        return self.montant_ht
+
+    @property
+    def vab(self) -> int:
+        return self.montant_tva
+
+    @property
+    def taf(self) -> int:
+        return self.montant_debours
+
+    @property
+    def total_ttc(self) -> int:
+        return self.montant_ttc
+
+    @property
+    def code_mecef(self) -> str | None:
+        norm = getattr(self, "normalisation", None)
+        return norm.code_mecef if norm else None
+
+    @property
+    def nim(self) -> str | None:
+        norm = getattr(self, "normalisation", None)
+        return norm.nim if norm else None
+
+    @property
+    def dgi_uid(self) -> str | None:
+        norm = getattr(self, "normalisation", None)
+        return norm.dgi_uid if norm else None
+
+    @property
+    def counters(self) -> str | None:
+        norm = getattr(self, "normalisation", None)
+        return norm.counters if norm else None
+
+    @property
+    def qr_code(self) -> str | None:
+        norm = getattr(self, "normalisation", None)
+        return norm.qr_code if norm else None
+
+    @property
+    def date_time(self) -> str | None:
+        norm = getattr(self, "normalisation", None)
+        return norm.date_time if norm else None
+
+    def to_dict(self, include_items: bool = True) -> dict[str, Any]:
+        norm = getattr(self, "normalisation", None)
+        from apps.core.entities import get_entity_config, resolve_entity
+        cfg = get_entity_config(resolve_entity(self.entity)) if resolve_entity(self.entity) else None
+        data = {
+            "id": self.id,
+            "entity": self.entity,
+            "dossier_ref": self.reference_dossier,
+            "reference_dossier": self.reference_dossier,
+            "original_mecef_code": self.code_mecef_origine,
+            "invoice_type": self.type_facture,
+            "type_facture": self.type_facture,
+            "status": self.statut,
+            "statut": self.statut,
+            "client_name": self.client_nom,
+            "client_nom": self.client_nom,
+            "client_ifu": self.client_ifu,
+            "client_address": self.client_adresse,
+            "client_contact": self.client_contact,
+            "vessel_name": self.nom_navire,
+            "nom_navire": self.nom_navire,
+            "voyage": self.numero_voyage,
+            "arrival_date": self.date_arrivee,
+            "bl_number": self.numero_bl,
+            "numero_bl": self.numero_bl,
+            "emitter_ifu": cfg.ifu if cfg else "0202430066359",
+            "emitter_address": cfg.address if cfg else "Zone Portuaire Cotonou",
+            "emitter_contact": cfg.contact if cfg else "+229 21 00 00 00",
+            "montant_ht": self.montant_ht,
+            "hab": self.montant_ht,
+            "montant_tva": self.montant_tva,
+            "vab": self.montant_tva,
+            "montant_debours": self.montant_debours,
+            "taf": self.montant_debours,
+            "montant_ttc": self.montant_ttc,
+            "total_ttc": self.montant_ttc,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "code_mecef": norm.code_mecef if norm else None,
+            "nim": norm.nim if norm else None,
+            "counters": norm.counters if norm else None,
+            "qr_code": norm.qr_code if norm else None,
+            "date_time": norm.date_time if norm else None,
+        }
+        if include_items:
+            data["items"] = [ligne.to_dict() for ligne in self.lignes.all()]
+        return data
+
+
+class LigneFacture(models.Model):
+    """
+    Détail unitaire des prestations et débours maritimes (Section 2.7).
+    Le champ groupe_taxe sépare strictement les Prestations (B - 18%) et Débours (A/F - 0%).
+    """
+
+    TAX_GROUP_CHOICES = [
+        ("A", "Groupe A (0% Exonéré / Débours)"),
+        ("B", "Groupe B (18% Prestations Taxables)"),
+        ("F", "Groupe F (0% Débours Maritimes Réserve)"),
+    ]
+
+    facture = models.ForeignKey(Facture, on_delete=models.CASCADE, related_name="lignes")
+    numero_ligne = models.PositiveIntegerField(default=1)
+    code = models.CharField(max_length=64, blank=True, null=True)
+    designation = models.CharField(max_length=255)
+    groupe_taxe = models.CharField(max_length=1, choices=TAX_GROUP_CHOICES, default="B")
+    prix_unitaire_ttc = models.BigIntegerField()
+    quantite = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    taxe_specifique = models.BigIntegerField(default=0)
+    total_ligne_ttc = models.BigIntegerField()
+
+    class Meta:
+        db_table = "lignes_factures"
+        ordering = ["numero_ligne", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.numero_ligne}. {self.designation} ({self.groupe_taxe}) - {self.total_ligne_ttc} F"
+
+    # Alias compatibilité
+    @property
+    def line_number(self) -> int:
+        return self.numero_ligne
+
+    @property
+    def name(self) -> str:
+        return self.designation
+
+    @property
+    def tax_group(self) -> str:
+        return self.groupe_taxe
+
+    @property
+    def unit_price_ttc(self) -> int:
+        return self.prix_unitaire_ttc
+
+    @property
+    def line_total_ttc(self) -> int:
+        return self.total_ligne_ttc
+
+    @property
+    def tax_specific(self) -> int:
+        return self.taxe_specifique
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "facture_id": self.facture_id,
+            "line_number": self.numero_ligne,
+            "numero_ligne": self.numero_ligne,
+            "code": self.code,
+            "name": self.designation,
+            "designation": self.designation,
+            "tax_group": self.groupe_taxe,
+            "groupe_taxe": self.groupe_taxe,
+            "unit_price_ttc": self.prix_unitaire_ttc,
+            "quantity": float(self.quantite),
+            "tax_specific": self.taxe_specifique,
+            "line_total_ttc": self.total_ligne_ttc,
+        }
+
+
+class NormalisationFiscale(models.Model):
+    """
+    Enregistrement strict et irrévocable des retours officiels de la DGI (Section 2.7).
+    Relation exclusive 1..1 avec la Facture une fois certifiée.
+    """
+
+    facture = models.OneToOneField(Facture, on_delete=models.CASCADE, related_name="normalisation")
+    dgi_uid = models.CharField(max_length=128, db_index=True)
+    nim = models.CharField(max_length=64)
+    code_mecef = models.CharField(max_length=64, unique=True)
+    counters = models.CharField(max_length=64)
+    date_time = models.CharField(max_length=64)
+    qr_code = models.TextField()
+    payload_demande = models.JSONField(blank=True, null=True)
+    reponse_confirmee = models.JSONField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "normalisations_fiscales"
+
+    def __str__(self) -> str:
+        return f"{self.code_mecef} (NIM: {self.nim}) pour Facture #{self.facture_id}"
+
+
 class CatalogItem(models.Model):
-    """Catalogue des rubriques maritimes par defaut."""
+    """Catalogue standard des prestations maritimes et débours."""
 
     code = models.CharField(max_length=64, unique=True)
     name = models.CharField(max_length=255)
-    tax_group = models.CharField(max_length=1)
+    tax_group = models.CharField(max_length=1, default="B")
     default_price_ttc = models.BigIntegerField(default=0)
     category = models.CharField(max_length=128)
 
@@ -233,7 +404,7 @@ DEFAULT_CATALOG = [
 
 
 def ensure_default_seed() -> None:
-    """Insere le catalogue initial et le client de test si les tables sont vides."""
+    """Insère le catalogue initial et le client de test si les tables sont vides."""
     if not CatalogItem.objects.exists():
         CatalogItem.objects.bulk_create(
             [
@@ -248,11 +419,13 @@ def ensure_default_seed() -> None:
             ]
         )
     if not Client.objects.exists():
-        Client.objects.get_or_create(
-            ifu="0202430066359",
-            defaults={
-                "name": "AGENCE MARITIME COTONOU TEST",
-                "address": "Port de Cotonou, Zone Portuaire",
-                "contact": "0144242964",
-            },
+        Client.objects.create(
+            ifu="0201800543210",
+            nom="CLIENT MARITIME TEST",
+            adresse="Zone Industrielle Cotonou",
+            contact="+229 21 00 00 00",
         )
+
+
+# Alias de rétro-compatibilité
+FactureItem = LigneFacture

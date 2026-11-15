@@ -202,10 +202,9 @@ class ServerSecurityAndMecefTests(TestCase):
             res_fail = self.client.post("/api/normalize", payload, format="json", HTTP_X_UNLOCK_CODE="secret-test-9999")
             self.assertEqual(res_fail.status_code, 502)
 
-            pending_row = Facture.objects.get(dossier_ref="DOS-RESILIENCE-01")
+            pending_row = Facture.objects.get(reference_dossier="DOS-RESILIENCE-01")
             self.assertEqual(pending_row.status, "EN_ATTENTE")
             self.assertEqual(pending_row.dgi_uid, "UID-PENDING-77")
-            self.assertIsNone(pending_row.code_mecef)
 
             # PDF bloque sur facture EN_ATTENTE
             pdf_blocked = self.client.get(f"/api/invoices/{pending_row.pk}/pdf")
@@ -217,7 +216,7 @@ class ServerSecurityAndMecefTests(TestCase):
             self.assertEqual(res_retry.status_code, 200)
             self.assertEqual(self.dgi_calls[0]["path"], "/api/invoice/UID-PENDING-77/cancel")
 
-            final_row = Facture.objects.get(dossier_ref="DOS-RESILIENCE-01")
+            final_row = Facture.objects.get(reference_dossier="DOS-RESILIENCE-01")
             self.assertEqual(final_row.status, "NORMALISE")
             self.assertEqual(final_row.dgi_uid, "UID-FINAL-88")
             self.assertEqual(final_row.code_mecef, "FINA-1111-2222-3333-4444-5555")

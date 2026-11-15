@@ -1,59 +1,93 @@
 """
-Tests unitaires pour l'interface web monolithique Django (apps.web_ui).
-Verifie le bon rendu HTML DTL et les statuts HTTP 200/302.
+Tests complets de l'application apps.web_ui : Authentification, Permissions RBAC et Menus DSI v2.0.
 """
 from django.test import TestCase, Client
-from apps.invoices.models import Facture
+from apps.core.models import Utilisateur, AuditLog
+from apps.invoices.models import Facture, NormalisationFiscale
 
 
-class WebUiViewsTests(TestCase):
-    """Verifie le bon rendu des templates Tailwind pour les 3 ecrans metier."""
+class WebUiAuthAndRbacTests(TestCase):
+    """Vérifie le contrôle d'accès strict entre Facturier et Administrateur."""
 
     def setUp(self):
         self.client = Client()
+        self.facturier = Utilisateur.objects.create_user(
+            email="facturier@aglgroup.com",
+            password="pwd123",
+            first_name="Jean",
+            last_name="Facturier",
+            role=Utilisateur.ROLE_FACTURIER
+        )
+        self.admin = Utilisateur.objects.create_superuser(
+            email="admin@aglgroup.com",
+            password="adminpwd",
+            first_name="Paul",
+            last_name="Admin",
+            role=Utilisateur.ROLE_ADMIN
+        )
         self.facture = Facture.objects.create(
             entity="AGL",
-            dossier_ref="DOS-UI-TEST-001",
-            invoice_type="FV",
-            status="NORMALISE",
-            client_name="TEST MARITIME CLIENT",
-            hab=200000,
-            vab=36000,
-            taf=50000,
-            total_ttc=286000,
-            code_mecef="FV-TEST-UI-99"
+            reference_dossier="DOS-TEST-RBAC-01",
+            type_facture="FV",
+            statut="NORMALISE",
+            client_nom="CLIENT RBAC TEST",
+            montant_ht=100000,
+            montant_tva=18000,
+            montant_debours=30000,
+            montant_ttc=148000
+        )
+        NormalisationFiscale.objects.create(
+            facture=self.facture,
+            dgi_uid="UID-TEST-RBAC",
+            nim="MC00009999",
+            code_mecef="FV-RBAC-TEST-0001",
+            counters="1/1 FV",
+            date_time="2026-11-15 06:00:00",
+            qr_code="F;MC00009999;FV-RBAC-TEST-0001;0202430066359;20261115060000;148000"
         )
 
-    def test_root_redirects_to_import_lot(self):
-        """Verifie que l'URL racine redirige vers l'ecran d'import de lot."""
-        response = self.client.get("/")
+    def test_unauthenticated_redirects_to_login(self):
+        """Un utilisateur non connecté est redirigé vers la page de login."""
+        response = self.client.get("/factures/importer")
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/import-lot", response.url)
+        self.assertIn("/login", response.url)
 
-    def test_import_lot_view_rendering(self):
-        """Verifie le rendu de l'ecran d'importation par lot."""
-        response = self.client.get("/import-lot")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Traitement par Lot de Fichiers Excel ALIS")
-        self.assertContains(response, "excelFilesInput")
-        self.assertTemplateUsed(response, "web_ui/import_lot.html")
-        self.assertTemplateUsed(response, "base.html")
+    def test_login_success_and_audit_log(self):
+        """La connexion réussie redirige vers l'import et consigne un log d'audit."""
+        response = self.client.post("/login", {
+            "email": "facturier@aglgroup.com",
+            "password": "pwd123"
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(AuditLog.objects.filter(action="LOGIN", utilisateur=self.facturier).exists())
 
-    def test_speed_entry_view_rendering(self):
-        """Verifie le rendu de l'ecran de saisie rapide."""
-        response = self.client.get("/saisie-rapide")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Saisie Rapide de Facture Maritime")
-        self.assertContains(response, "entitySelect")
-        self.assertContains(response, "Ventilation Fiscale Conforme DGI e-MECeF")
-        self.assertTemplateUsed(response, "web_ui/speed_entry.html")
+    def test_facturier_cannot_access_admin_preferences(self):
+        """Le rôle Facturier se voit refuser l'accès aux Préférences système (réservé Admin)."""
+        self.client.login(username="facturier@aglgroup.com", password="pwd123")
+        response = self.client.get("/preferences", follow=True)
+        self.assertContains(response, "Accès réservé aux administrateurs de la DSI.")
 
-    def test_journal_view_rendering(self):
-        """Verifie le rendu de l'ecran de journal des factures avec presence des donnees."""
-        response = self.client.get("/journal")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Journal Général des Factures")
-        self.assertContains(response, "DOS-UI-TEST-001")
-        self.assertContains(response, "TEST MARITIME CLIENT")
-        self.assertContains(response, "FV-TEST-UI-99")
-        self.assertTemplateUsed(response, "web_ui/journal.html")
+    def test_admin_can_access_preferences_and_utilisateurs(self):
+        """Le rôle Administrateur a plein accès aux préférences et à la gestion des utilisateurs."""
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+        resp_pref = self.client.get("/preferences")
+        self.assertEqual(resp_pref.status_code, 200)
+        self.assertContains(resp_pref, "Paramètres Système e-MECeF")
+
+        resp_users = self.client.get("/utilisateurs")
+        self.assertEqual(resp_users.status_code, 200)
+        self.assertContains(resp_users, "Gestion des Accès & Rôles")
+        self.assertContains(resp_users, "facturier@aglgroup.com")
+
+    def test_navigation_and_stats_dashboard(self):
+        """Vérifie le calcul des statistiques et la consultation du registre."""
+        self.client.login(username="facturier@aglgroup.com", password="pwd123")
+        resp_stats = self.client.get("/statistiques")
+        self.assertEqual(resp_stats.status_code, 200)
+        self.assertContains(resp_stats, "STATISTIQUES ET TABLEAU DE BORD")
+        self.assertContains(resp_stats, "100000 F")  # HT
+
+        resp_reg = self.client.get("/factures/normalisees")
+        self.assertEqual(resp_reg.status_code, 200)
+        self.assertContains(resp_reg, "DOS-TEST-RBAC-01")
+        self.assertContains(resp_reg, "FV-RBAC-TEST-0001")

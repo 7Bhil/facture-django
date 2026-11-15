@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Factures en attente{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-agl-blue tracking-tight">FACTURES > Liste des Factures en Attente</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Dossiers importés et contrôlés, prêts pour transmission à la passerelle e-MECeF de la DGI (Statut <code>EN_ATTENTE</code>).
+            </p>
+        </div>
+        <div>
+            <span class="text-xs font-mono bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 rounded font-bold">
+                {{ factures|length }} Facture(s) en file d'attente
+            </span>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead class="bg-slate-50 font-semibold text-slate-600">
+                    <tr>
+                        <th class="px-4 py-3">Réf Dossier</th>
+                        <th class="px-4 py-3">Connaissement (BL)</th>
+                        <th class="px-4 py-3">Navire / Voyage</th>
+                        <th class="px-4 py-3">Client</th>
+                        <th class="px-4 py-3 text-right">Prestations (HT)</th>
+                        <th class="px-4 py-3 text-right">Débours (0%)</th>
+                        <th class="px-4 py-3 text-right">Total TTC</th>
+                        <th class="px-4 py-3 text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for f in factures %}
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-3 font-mono font-bold text-agl-blue">{{ f.reference_dossier }}</td>
+                        <td class="px-4 py-3 font-mono">{{ f.numero_bl|default:"-" }}</td>
+                        <td class="px-4 py-3 text-slate-600">{{ f.nom_navire|default:"-" }} ({{ f.numero_voyage|default:"-" }})</td>
+                        <td class="px-4 py-3">{{ f.client_nom }}</td>
+                        <td class="px-4 py-3 text-right font-mono">{{ f.montant_ht }} F</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.montant_debours }} F</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">{{ f.montant_ttc }} F</td>
+                        <td class="px-4 py-3 text-center">
+                            <button onclick="alert('Transmission e-MECeF en cours...')" class="px-3 py-1 bg-agl-cyan hover:bg-blue-600 text-white rounded text-xs font-semibold">
+                                Transmettre DGI
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="px-4 py-8 text-center text-slate-400">
+                            Aucune facture en attente de transmission.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

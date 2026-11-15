@@ -8,7 +8,8 @@ from typing import Any
 from django.db import transaction
 
 from apps.core.entities import EntityConfig, get_entity_config, resolve_entity
-from apps.invoices.models import Facture, FactureItem
+from apps.invoices.models import Facture, LigneFacture, NormalisationFiscale
+from apps.core.models import AuditLog
 from apps.mecef import client as dgi_client
 
 VALID_TYPES = ("FV", "FA", "EV", "EA")
@@ -173,50 +174,52 @@ def save_pending_invoice(validated: dict[str, Any], cfg: EntityConfig, uid: str)
     with transaction.atomic():
         facture, _created = Facture.objects.update_or_create(
             entity=validated["entity"],
-            dossier_ref=validated["dossier_ref"],
-            invoice_type=validated["invoice_type"],
+            reference_dossier=validated["dossier_ref"],
+            type_facture=validated["invoice_type"],
             defaults={
-                "original_mecef_code": validated["original_mecef"] or None,
+                "code_mecef_origine": validated["original_mecef"] or None,
                 "client_ifu": validated["client_ifu"] or None,
-                "client_name": validated["client_name"],
-                "client_address": validated["client_address"] or "Cotonou, Benin",
+                "client_nom": validated["client_name"],
+                "client_adresse": validated["client_address"] or "Cotonou, Benin",
                 "client_contact": validated["client_contact"] or None,
-                "vessel_name": validated["vessel_name"] or None,
-                "arrival_date": validated["arrival_date"] or None,
-                "bl_number": validated["bl_number"] or None,
-                "voyage": validated["voyage"] or None,
-                "custom_message": validated["custom_message"] or None,
-                "aib_type": validated["aib_type"],
-                "payment_type": validated["payment_type"],
-                "total_ttc": validated["computed_total_ttc"],
-                "status": "EN_ATTENTE",
-                "dgi_uid": uid,
-                "nim": None,
-                "code_mecef": None,
-                "counters": None,
-                "date_time": None,
-                "qr_code": None,
-                "emitter_ifu": cfg.ifu,
-                "emitter_address": cfg.address or None,
-                "emitter_contact": cfg.contact or None,
+                "nom_navire": validated["vessel_name"] or None,
+                "date_arrivee": validated["arrival_date"] or None,
+                "numero_bl": validated["bl_number"] or None,
+                "numero_voyage": validated["voyage"] or None,
+                "taux_aib": 1 if validated["aib_type"] == "A" else (5 if validated["aib_type"] == "B" else 0),
+                "mode_paiement": validated["payment_type"],
+                "montant_ttc": validated["computed_total_ttc"],
+                "statut": Facture.STATUT_EN_ATTENTE,
             },
         )
-        FactureItem.objects.filter(facture=facture).delete()
-        FactureItem.objects.bulk_create(
+        LigneFacture.objects.filter(facture=facture).delete()
+        LigneFacture.objects.bulk_create(
             [
-                FactureItem(
+                LigneFacture(
                     facture=facture,
-                    line_number=it["line_number"],
+                    numero_ligne=it["line_number"],
                     code=it["code"],
-                    name=it["name"],
-                    tax_group=it["tax_group"],
-                    unit_price_ttc=it["unit_price_ttc"],
-                    quantity=it["quantity"],
-                    tax_specific=it["tax_specific"],
-                    line_total_ttc=it["line_total_ttc"],
+                    designation=it["name"],
+                    groupe_taxe=it["tax_group"],
+                    prix_unitaire_ttc=it["unit_price_ttc"],
+                    quantite=it["quantity"],
+                    taxe_specifique=it.get("tax_specific", 0),
+                    total_ligne_ttc=it["line_total_ttc"],
                 )
                 for it in validated["items"]
             ]
+        )
+        # Trace l'uid dans NormalisationFiscale
+        NormalisationFiscale.objects.update_or_create(
+            facture=facture,
+            defaults={
+                "dgi_uid": uid,
+                "nim": "",
+                "code_mecef": f"PENDING-{uid}",
+                "counters": "",
+                "date_time": "",
+                "qr_code": "",
+            },
         )
         return int(facture.pk)
 
@@ -229,26 +232,35 @@ def mark_invoice_normalized(
 ) -> None:
     """Enregistre les compteurs fiscaux et le certificat officiel DGI (Transaction 2)."""
     with transaction.atomic():
-        Facture.objects.filter(pk=facture_id).update(
-            taa=int(post_data.get("taa") or 0),
-            tab=int(post_data.get("tab") or 0),
-            tac=int(post_data.get("tac") or 0),
-            tad=int(post_data.get("tad") or 0),
-            tae=int(post_data.get("tae") or 0),
-            taf=int(post_data.get("taf") or 0),
-            hab=int(post_data.get("hab") or 0),
-            had=int(post_data.get("had") or 0),
-            vab=int(post_data.get("vab") or 0),
-            vad=int(post_data.get("vad") or 0),
-            aib_amount=int(post_data.get("aib") or 0),
-            ts_amount=int(post_data.get("ts") or 0),
-            total_ttc=int(post_data.get("total") or fallback_total),
-            status="NORMALISE",
-            nim=sec_data.get("nim"),
-            code_mecef=sec_data.get("codeMECeFDGI"),
-            counters=sec_data.get("counters"),
-            date_time=sec_data.get("dateTime"),
-            qr_code=sec_data.get("qrCode"),
+        facture = Facture.objects.get(pk=facture_id)
+        facture.montant_ht = int(post_data.get("hab") or 0)
+        facture.montant_tva = int(post_data.get("vab") or 0)
+        facture.montant_debours = int(post_data.get("taf") or 0)
+        facture.montant_aib = int(post_data.get("aib") or 0)
+        facture.montant_ttc = int(post_data.get("total") or fallback_total)
+        facture.statut = Facture.STATUT_NORMALISE
+        facture.save()
+
+        NormalisationFiscale.objects.update_or_create(
+            facture=facture,
+            defaults={
+                "dgi_uid": sec_data.get("uid") or post_data.get("uid") or "N/A",
+                "nim": sec_data.get("nim") or "",
+                "code_mecef": sec_data.get("codeMECeFDGI") or "",
+                "counters": sec_data.get("counters") or "",
+                "date_time": sec_data.get("dateTime") or "",
+                "qr_code": sec_data.get("qrCode") or "",
+                "payload_demande": post_data,
+                "reponse_confirmee": sec_data,
+            },
+        )
+
+        AuditLog.objects.create(
+            action="DGI_SUCCESS",
+            dossier_ref=facture.reference_dossier,
+            statut_http=200,
+            message=f"Facture normalisee avec succes. Code MECeF: {sec_data.get('codeMECeFDGI')}",
+            reponse_recue=sec_data,
         )
 
 
@@ -263,8 +275,8 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
             Facture.objects.select_for_update()
             .filter(
                 entity=validated["entity"],
-                dossier_ref=validated["dossier_ref"],
-                invoice_type=validated["invoice_type"],
+                reference_dossier=validated["dossier_ref"],
+                type_facture=validated["invoice_type"],
             )
             .first()
         )
@@ -280,7 +292,7 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
                 },
             )
 
-        if existing and existing.status == "ANNULEE":
+        if existing and existing.status in ("ANNULEE", Facture.STATUT_AVOIR_ANNULE):
             return (
                 409,
                 {
@@ -456,7 +468,7 @@ def cancel_invoice_by_avoir(invoice_id: int) -> tuple[int, dict[str, Any]]:
                     "tax_group": it["tax_group"],
                     "unit_price_ttc": it["unit_price_ttc"],
                     "quantity": it["quantity"],
-                    "tax_specific": it["tax_specific"],
+                    "tax_specific": it.get("tax_specific", 0),
                 }
                 for it in orig_dict["items"]
             ],
@@ -464,6 +476,6 @@ def cancel_invoice_by_avoir(invoice_id: int) -> tuple[int, dict[str, Any]]:
     )
 
     if status_code == 200 and body.get("success") and (body.get("data") or {}).get("code_mecef"):
-        Facture.objects.filter(pk=original.pk).update(status="ANNULEE")
+        Facture.objects.filter(pk=original.pk).update(statut=Facture.STATUT_AVOIR_ANNULE)
 
     return status_code, body

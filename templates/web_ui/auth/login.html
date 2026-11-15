@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}Connexion Professionnelle - DSI AGL Bénin{% endblock %}
+
+{% block content %}
+<div class="min-h-[70vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-lg border border-slate-200">
+        <div class="text-center">
+            <div class="mx-auto h-16 w-16 rounded-xl bg-agl-blue flex items-center justify-center font-black text-white text-3xl shadow-md border-b-4 border-agl-cyan">
+                AGL
+            </div>
+            <h2 class="mt-4 text-2xl font-black text-agl-blue tracking-tight">Portail de Facturation Maritime</h2>
+            <p class="mt-1 text-xs text-slate-500">
+                Direction des Systèmes d'Information - AGL Bénin<br>
+                Certification Fiscale e-MECeF DGI Bénin
+            </p>
+        </div>
+
+        <form class="mt-8 space-y-6" method="POST" action="{% url 'web_ui:login' %}">
+            {% csrf_token %}
+            <div class="rounded-md shadow-sm -space-y-px">
+                <div>
+                    <label for="email" class="sr-only">Email professionnel</label>
+                    <input id="email" name="email" type="email" required class="appearance-none rounded-none relative block w-full px-3 py-2 border border-slate-300 placeholder-slate-400 text-slate-900 rounded-t-md focus:outline-none focus:ring-agl-cyan focus:border-agl-cyan focus:z-10 text-sm" placeholder="Email professionnel (ex: facturier@aglgroup.com)">
+                </div>
+                <div>
+                    <label for="password" class="sr-only">Mot de passe</label>
+                    <input id="password" name="password" type="password" required class="appearance-none rounded-none relative block w-full px-3 py-2 border border-slate-300 placeholder-slate-400 text-slate-900 rounded-b-md focus:outline-none focus:ring-agl-cyan focus:border-agl-cyan focus:z-10 text-sm" placeholder="Mot de passe">
+                </div>
+            </div>
+
+            <div class="bg-blue-50 border border-blue-200 rounded p-3 text-xs text-agl-blue space-y-1">
+                <span class="font-bold block">Comptes de test préconfigurés :</span>
+                <div>Facturier : <code class="font-mono">facturier@aglgroup.com</code> / <code class="font-mono">facturier123</code></div>
+                <div>Admin DSI : <code class="font-mono">admin@aglgroup.com</code> / <code class="font-mono">admin123</code></div>
+            </div>
+
+            <div>
+                <button type="submit" class="group relative w-full flex justify-center py-2.5 px-4 border border-transparent text-sm font-bold rounded-md text-white bg-agl-blue hover:bg-agl-navy focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-agl-cyan shadow-sm transition">
+                    Se connecter à la plateforme
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

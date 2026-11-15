@@ -1,48 +1,208 @@
 """
 Vues de l'application apps.web_ui : Rendu HTML DTL monolithique avec Tailwind CSS.
+Conforme aux fonctionnalités et à l'arborescence officielle DSI v2.0 (Section 2.8.1).
 """
 from typing import Any
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect, render
-from apps.invoices.models import Facture, ensure_default_seed
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+from apps.invoices.models import Facture, NormalisationFiscale, Client, ensure_default_seed
+from apps.core.models import Utilisateur, AuditLog, SystemPreference
 
 
-def index(request: HttpRequest) -> HttpResponse:
-    """Page d'accueil redirigeant vers le tableau de bord d'importation par lot."""
-    return redirect("web_ui:import_lot")
+def login_view(request: HttpRequest) -> HttpResponse:
+    """Écran de connexion professionnelle via email et mot de passe (Section 2.2.1)."""
+    if request.user.is_authenticated:
+        return redirect("web_ui:factures_import")
+
+    if request.method == "POST":
+        email = request.POST.get("email", "").strip()
+        password = request.POST.get("password", "")
+        user = authenticate(request, username=email, password=password)
+        if user is not None:
+            login(request, user)
+            AuditLog.objects.create(
+                utilisateur=user,
+                action="LOGIN",
+                ip_address=request.META.get("REMOTE_ADDR"),
+                message=f"Connexion réussie de {user.email}",
+            )
+            next_url = request.GET.get("next") or "web_ui:factures_import"
+            return redirect(next_url)
+        else:
+            messages.error(request, "Identifiants invalides. Veuillez vérifier votre email professionnel.")
+
+    return render(request, "web_ui/auth/login.html")
 
 
-def import_lot_view(request: HttpRequest) -> HttpResponse:
-    """Ecran d'importation et de traitement par lot de fichiers Excel ALIS."""
+def logout_view(request: HttpRequest) -> HttpResponse:
+    """Déconnexion sécurisée de la session utilisateur."""
+    if request.user.is_authenticated:
+        AuditLog.objects.create(
+            utilisateur=request.user,
+            action="LOGOUT",
+            ip_address=request.META.get("REMOTE_ADDR"),
+            message=f"Déconnexion de {request.user.email}",
+        )
+    logout(request)
+    return redirect("web_ui:login")
+
+
+@login_required
+def root_redirect(request: HttpRequest) -> HttpResponse:
+    """Redirection par défaut après connexion."""
+    return redirect("web_ui:factures_import")
+
+
+@login_required
+def factures_import_view(request: HttpRequest) -> HttpResponse:
+    """FACTURES > Importer un classeur RECAP (US-01, Section 2.8.1)."""
     return render(
         request,
-        "web_ui/import_lot.html",
+        "web_ui/factures/importer.html",
         {
-            "active_page": "import_lot",
+            "active_menu": "factures",
+            "active_submenu": "importer",
         },
     )
 
 
-def speed_entry_view(request: HttpRequest) -> HttpResponse:
-    """Ecran de saisie manuelle rapide avec autocompletion et certification e-MECeF."""
-    ensure_default_seed()
+@login_required
+def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
+    """FACTURES > Liste des factures en attente de certification (Section 2.8.1)."""
+    factures = Facture.objects.filter(statut=Facture.STATUT_EN_ATTENTE).order_by("-updated_at")
     return render(
         request,
-        "web_ui/speed_entry.html",
+        "web_ui/factures/en_attente.html",
         {
-            "active_page": "speed_entry",
-        },
-    )
-
-
-def journal_view(request: HttpRequest) -> HttpResponse:
-    """Ecran de consultation du journal des factures et telechargement PDF certifie."""
-    factures = Facture.objects.all().order_by("-id")[:100]
-    return render(
-        request,
-        "web_ui/journal.html",
-        {
-            "active_page": "journal",
+            "active_menu": "factures",
+            "active_submenu": "en_attente",
             "factures": factures,
+        },
+    )
+
+
+@login_required
+def factures_normalisees_view(request: HttpRequest) -> HttpResponse:
+    """FACTURES > Registre des factures normalisées DGI (Section 2.8.1)."""
+    factures = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).order_by("-updated_at")
+    return render(
+        request,
+        "web_ui/factures/normalisees.html",
+        {
+            "active_menu": "factures",
+            "active_submenu": "normalisees",
+            "factures": factures,
+        },
+    )
+
+
+@login_required
+def factures_avoirs_view(request: HttpRequest) -> HttpResponse:
+    """FACTURES > Factures d'avoir et annulations fiscales (US-04, Section 2.8.1)."""
+    avoirs = Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).order_by("-created_at")
+    return render(
+        request,
+        "web_ui/factures/avoirs.html",
+        {
+            "active_menu": "factures",
+            "active_submenu": "avoirs",
+            "avoirs": avoirs,
+        },
+    )
+
+
+@login_required
+def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
+    """STATISTIQUES ET TABLEAU DE BORD (Section 2.2.5 & 2.8.1)."""
+    total_normalisees = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).count()
+    total_en_attente = Facture.objects.filter(statut=Facture.STATUT_EN_ATTENTE).count()
+    total_avoirs = Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).count()
+
+    # Cumul des montants
+    factures_norm = Facture.objects.filter(statut=Facture.STATUT_NORMALISE)
+    total_ht = sum(f.montant_ht for f in factures_norm)
+    total_tva = sum(f.montant_tva for f in factures_norm)
+    total_debours = sum(f.montant_debours for f in factures_norm)
+    total_ttc = sum(f.montant_ttc for f in factures_norm)
+
+    return render(
+        request,
+        "web_ui/stats/dashboard.html",
+        {
+            "active_menu": "stats",
+            "total_normalisees": total_normalisees,
+            "total_en_attente": total_en_attente,
+            "total_avoirs": total_avoirs,
+            "total_ht": total_ht,
+            "total_tva": total_tva,
+            "total_debours": total_debours,
+            "total_ttc": total_ttc,
+        },
+    )
+
+
+@login_required
+def historique_requetes_view(request: HttpRequest) -> HttpResponse:
+    """HISTORIQUES > Historique des requêtes et échanges e-MECeF (Section 2.2.3 & 2.8.1)."""
+    logs = AuditLog.objects.all().order_by("-created_at")[:100]
+    return render(
+        request,
+        "web_ui/historique/requetes.html",
+        {
+            "active_menu": "historiques",
+            "active_submenu": "requetes",
+            "logs": logs,
+        },
+    )
+
+
+@login_required
+def preferences_view(request: HttpRequest) -> HttpResponse:
+    """PRÉFÉRENCES > Paramètres API e-MECeF & SMTP (Réservé Admin - Section 2.2.6)."""
+    if not request.user.is_admin_role:
+        messages.error(request, "Accès réservé aux administrateurs de la DSI.")
+        return redirect("web_ui:factures_import")
+
+    prefs = SystemPreference.get_solo()
+    if request.method == "POST":
+        prefs.api_mecef_url = request.POST.get("api_mecef_url", "").strip() or prefs.api_mecef_url
+        prefs.bearer_token = request.POST.get("bearer_token", "").strip()
+        prefs.ifu_emetteur = request.POST.get("ifu_emetteur", "").strip() or prefs.ifu_emetteur
+        prefs.save()
+        AuditLog.objects.create(
+            utilisateur=request.user,
+            action="CONFIG_UPDATE",
+            ip_address=request.META.get("REMOTE_ADDR"),
+            message="Mise à jour des paramètres e-MECeF",
+        )
+        messages.success(request, "Paramètres système enregistrés avec succès.")
+
+    return render(
+        request,
+        "web_ui/preferences/parametres.html",
+        {
+            "active_menu": "preferences",
+            "prefs": prefs,
+        },
+    )
+
+
+@login_required
+def utilisateurs_liste_view(request: HttpRequest) -> HttpResponse:
+    """UTILISATEURS > Gestion des Facturiers et Administrateurs (Section 2.2.1 & 2.8.1)."""
+    if not request.user.is_admin_role:
+        messages.error(request, "Accès réservé aux administrateurs de la DSI.")
+        return redirect("web_ui:factures_import")
+
+    utilisateurs = Utilisateur.objects.all().order_by("email")
+    return render(
+        request,
+        "web_ui/utilisateurs/liste.html",
+        {
+            "active_menu": "utilisateurs",
+            "utilisateurs": utilisateurs,
         },
     )
