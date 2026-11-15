@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Facturation Maritime & e-MECeF{% endblock %} - AGL Bénin</title>
-    <!-- Tailwind CSS CDN autonome et sans dépendance npm -->
+    <title>{% block title %}Plateforme de Facturation{% endblock %} - AGL Bénin</title>
+    <!-- Tailwind CSS CDN autonome -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -22,122 +22,103 @@
             }
         }
     </script>
-    <style>
-        @media print {
-            .no-print { display: none !important; }
-            .print-only { display: block !important; }
-        }
-    </style>
     {% block extra_head %}{% endblock %}
 </head>
 <body class="h-full flex flex-col font-sans antialiased text-slate-800">
 
-    <!-- En-tête Navigation Maritime -->
-    <header class="bg-agl-blue text-white shadow-md border-b-4 border-agl-cyan no-print">
+    {% if user.is_authenticated %}
+    <!-- En-tête Navigation Officielle AGL Bénin DSI (Section 2.8.1) -->
+    <header class="bg-agl-blue text-white shadow-md border-b-4 border-agl-cyan">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
-                <div class="flex items-center space-x-4">
-                    <a href="{% url 'web_ui:index' %}" class="flex items-center space-x-3">
+                <!-- Logo et Titre -->
+                <div class="flex items-center space-x-3">
+                    <a href="{% url 'web_ui:factures_import' %}" class="flex items-center space-x-3">
                         <div class="h-10 w-10 rounded bg-white flex items-center justify-center font-black text-agl-blue text-xl shadow-inner">
                             AGL
                         </div>
                         <div>
-                            <span class="text-lg font-bold tracking-tight text-white block leading-tight">Facturation Maritime</span>
-                            <span class="text-xs text-agl-cyan font-medium block">Certification Fiscale e-MECeF DGI</span>
+                            <span class="text-base font-bold tracking-tight text-white block leading-tight">AGL BÉNIN</span>
+                            <span class="text-xs text-agl-cyan font-medium block">Normalisation e-MECeF DGI</span>
                         </div>
                     </a>
                 </div>
 
-                <!-- Navigation principale -->
-                <nav class="flex space-x-1 sm:space-x-3">
-                    <a href="{% url 'web_ui:import_lot' %}" class="px-3 py-2 rounded-md text-sm font-semibold transition {% if active_page == 'import_lot' %}bg-agl-cyan text-white shadow-sm{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
-                        Import Lot ALIS
+                <!-- Menu Contextuel DSI v2.0 -->
+                <nav class="hidden md:flex items-center space-x-1 lg:space-x-2 text-sm font-semibold">
+                    <!-- Dropdown Factures -->
+                    <div class="relative group">
+                        <button class="px-3 py-2 rounded-md transition flex items-center space-x-1 {% if active_menu == 'factures' %}bg-agl-cyan text-white{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
+                            <span>Factures</span>
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+                        </button>
+                        <div class="absolute left-0 mt-1 w-56 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 hidden group-hover:block z-50 text-slate-700 py-1">
+                            <a href="{% url 'web_ui:factures_import' %}" class="block px-4 py-2 text-xs hover:bg-slate-100 font-medium">Importer un classeur RECAP</a>
+                            <a href="{% url 'web_ui:factures_en_attente' %}" class="block px-4 py-2 text-xs hover:bg-slate-100 font-medium">Liste des factures en attente</a>
+                            <a href="{% url 'web_ui:factures_normalisees' %}" class="block px-4 py-2 text-xs hover:bg-slate-100 font-medium">Registre des factures normalisées</a>
+                            <a href="{% url 'web_ui:factures_avoirs' %}" class="block px-4 py-2 text-xs hover:bg-slate-100 font-medium">Factures d'avoir</a>
+                        </div>
+                    </div>
+
+                    <!-- Statistiques & Tableau de bord -->
+                    <a href="{% url 'web_ui:dashboard_stats' %}" class="px-3 py-2 rounded-md transition {% if active_menu == 'stats' %}bg-agl-cyan text-white{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
+                        Statistiques
                     </a>
-                    <a href="{% url 'web_ui:speed_entry' %}" class="px-3 py-2 rounded-md text-sm font-semibold transition {% if active_page == 'speed_entry' %}bg-agl-cyan text-white shadow-sm{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
-                        Saisie Facture
+
+                    <!-- Historiques -->
+                    <a href="{% url 'web_ui:historique_requetes' %}" class="px-3 py-2 rounded-md transition {% if active_menu == 'historiques' %}bg-agl-cyan text-white{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
+                        Historiques
                     </a>
-                    <a href="{% url 'web_ui:journal' %}" class="px-3 py-2 rounded-md text-sm font-semibold transition {% if active_page == 'journal' %}bg-agl-cyan text-white shadow-sm{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
-                        Journal Factures
+
+                    {% if user.is_admin_role %}
+                    <!-- Préférences (Admin) -->
+                    <a href="{% url 'web_ui:preferences' %}" class="px-3 py-2 rounded-md transition {% if active_menu == 'preferences' %}bg-agl-cyan text-white{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
+                        Préférences
                     </a>
+
+                    <!-- Utilisateurs (Admin) -->
+                    <a href="{% url 'web_ui:utilisateurs_liste' %}" class="px-3 py-2 rounded-md transition {% if active_menu == 'utilisateurs' %}bg-agl-cyan text-white{% else %}text-slate-200 hover:bg-agl-navy hover:text-white{% endif %}">
+                        Utilisateurs
+                    </a>
+                    {% endif %}
                 </nav>
 
-                <!-- Statut & Sécurité -->
-                <div class="hidden md:flex items-center space-x-3 text-xs">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-950 text-emerald-300 border border-emerald-700">
-                        Passerelle DGI Opérationnelle
-                    </span>
-                    <button onclick="openSecurityGateModal()" class="text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded text-xs transition border border-slate-700">
-                        Admin / Purge
-                    </button>
+                <!-- Profil et Déconnexion -->
+                <div class="flex items-center space-x-3 text-xs">
+                    <div class="text-right hidden sm:block">
+                        <span class="block font-bold text-white">{{ user.get_full_name|default:user.email }}</span>
+                        <span class="block text-agl-cyan font-mono text-[11px]">{{ user.get_role_display }}</span>
+                    </div>
+                    <a href="{% url 'web_ui:logout' %}" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 transition">
+                        Déconnexion
+                    </a>
                 </div>
             </div>
         </div>
     </header>
+    {% endif %}
 
-    <!-- Zone Contenu Principal -->
+    <!-- Messages / Alertes applicatives -->
+    <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+        {% if messages %}
+            {% for message in messages %}
+            <div class="p-3 mb-2 rounded text-xs font-semibold {% if message.tags == 'error' %}bg-red-100 text-red-800 border border-red-200{% else %}bg-emerald-100 text-emerald-800 border border-emerald-200{% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <!-- Contenu Principal -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {% block content %}{% endblock %}
     </main>
 
     <!-- Pied de page -->
-    <footer class="bg-white border-t border-slate-200 py-4 no-print text-center text-xs text-slate-500">
-        <p>Plateforme de Facturation & Normalisation Maritime AGL Bénin - Conforme DGI e-MECeF Bénin v1.0</p>
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500">
+        <p>Direction des Systèmes d'Information - Africa Global Logistics (AGL) Bénin | Version 2.0 (Django)</p>
     </footer>
 
-    <!-- Modal Sécurité / Purge Admin -->
-    <div id="securityModal" class="fixed inset-0 bg-slate-900 bg-opacity-75 hidden z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-200">
-            <h3 class="text-lg font-bold text-slate-900 mb-2">Zone d'Administration Sécurisée</h3>
-            <p class="text-sm text-slate-600 mb-4">
-                Saisissez le code de déverrouillage sécurisé (<code class="bg-slate-100 px-1 py-0.5 rounded font-mono text-xs">X-Unlock-Code</code>) pour purger la base locale de développement.
-            </p>
-            <div class="mb-4">
-                <input type="password" id="unlockCodeInput" placeholder="Code secret administrateur" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                <p id="unlockError" class="text-xs text-red-600 mt-1 hidden"></p>
-            </div>
-            <div class="flex justify-end space-x-3">
-                <button onclick="closeSecurityGateModal()" class="px-4 py-2 border border-slate-300 rounded text-sm text-slate-700 hover:bg-slate-50">Annuler</button>
-                <button onclick="submitPurgeDatabase()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded text-sm font-semibold">Purger la base</button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        function openSecurityGateModal() {
-            document.getElementById('securityModal').classList.remove('hidden');
-            document.getElementById('unlockCodeInput').value = '';
-            document.getElementById('unlockError').classList.add('hidden');
-        }
-        function closeSecurityGateModal() {
-            document.getElementById('securityModal').classList.add('hidden');
-        }
-        async function submitPurgeDatabase() {
-            const code = document.getElementById('unlockCodeInput').value.trim();
-            const errElem = document.getElementById('unlockError');
-            if (!code) {
-                errElem.textContent = 'Le code secret est obligatoire.';
-                errElem.classList.remove('hidden');
-                return;
-            }
-            try {
-                const res = await fetch('/api/invoices/purge-all-test-data', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'x-unlock-code': code }
-                });
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    alert('Base SQLite purgée avec succès.');
-                    window.location.reload();
-                } else {
-                    errElem.textContent = data.message || 'Code secret invalide ou accès refusé.';
-                    errElem.classList.remove('hidden');
-                }
-            } catch (err) {
-                errElem.textContent = 'Erreur réseau lors de la requête.';
-                errElem.classList.remove('hidden');
-            }
-        }
-    </script>
     {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -1,14 +1,44 @@
 """
-Routage des vues Web UI monolithiques Django.
+Routage complet de l'interface Web UI respectant le menu officiel DSI v2.0 (Section 2.8.1).
 """
 from django.urls import path
-from apps.web_ui.views import import_lot_view, index, journal_view, speed_entry_view
+from apps.web_ui.views import (
+    dashboard_stats_view,
+    factures_avoirs_view,
+    factures_en_attente_view,
+    factures_import_view,
+    factures_normalisees_view,
+    historique_requetes_view,
+    login_view,
+    logout_view,
+    preferences_view,
+    root_redirect,
+    utilisateurs_liste_view,
+)
 
 app_name = "web_ui"
 
 urlpatterns = [
-    path("", index, name="index"),
-    path("import-lot", import_lot_view, name="import_lot"),
-    path("saisie-rapide", speed_entry_view, name="speed_entry"),
-    path("journal", journal_view, name="journal"),
+    # Authentification
+    path("login", login_view, name="login"),
+    path("logout", logout_view, name="logout"),
+    path("", root_redirect, name="root"),
+
+    # FACTURES
+    path("factures/importer", factures_import_view, name="factures_import"),
+    path("factures/en-attente", factures_en_attente_view, name="factures_en_attente"),
+    path("factures/normalisees", factures_normalisees_view, name="factures_normalisees"),
+    path("factures/avoirs", factures_avoirs_view, name="factures_avoirs"),
+
+    # STATISTIQUES ET TABLEAU DE BORD
+    path("statistiques", dashboard_stats_view, name="dashboard_stats"),
+
+    # HISTORIQUES
+    path("historiques/requetes-mecef", historique_requetes_view, name="historique_requetes"),
+
+    # PRÉFÉRENCES (Admin)
+    path("preferences", preferences_view, name="preferences"),
+
+    # UTILISATEURS (Admin)
+    path("utilisateurs", utilisateurs_liste_view, name="utilisateurs_liste"),
 ]

@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+
+{% block title %}Importer un classeur RECAP{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- En-tête -->
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-agl-blue tracking-tight">FACTURES > Importer un classeur RECAP</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Conforme à la User Story <strong>US-01</strong> : Extraction automatique de l'entête maritime (Navire, Voyage, BL, Client) et ventilation arithmétique stricte Débours (Groupe A / F, 0%) vs Prestations (Groupe B, 18%).
+            </p>
+        </div>
+        <div class="flex items-center space-x-2">
+            <span class="inline-flex items-center px-3 py-1 rounded text-xs font-semibold bg-blue-50 text-agl-blue border border-blue-200">
+                Module Ingestion ALIS / RECAP
+            </span>
+        </div>
+    </div>
+
+    <!-- Zone Déposer / Télécharger les Fichiers -->
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-slate-200">
+        <h2 class="text-base font-bold text-slate-900 mb-3">Téléversement du classeur Excel RECAP</h2>
+        <div id="dropZone" class="border-2 border-dashed border-slate-300 hover:border-agl-cyan rounded-lg p-8 text-center cursor-pointer transition bg-slate-50">
+            <input type="file" id="excelFilesInput" multiple accept=".xlsx, .xls" class="hidden">
+            <div class="flex flex-col items-center justify-center space-y-2">
+                <svg class="h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                <p class="text-sm font-semibold text-slate-700">Cliquez ou glissez-déposez le classeur RECAP ici</p>
+                <p class="text-xs text-slate-500">Formats supportés : .xlsx, .xls</p>
+            </div>
+        </div>
+
+        <div id="selectedFilesContainer" class="mt-4 hidden">
+            <ul id="filesList" class="divide-y divide-slate-100 border border-slate-200 rounded-md text-sm"></ul>
+            <div class="mt-4 flex justify-end space-x-3">
+                <button id="clearFilesBtn" class="px-4 py-2 border border-slate-300 rounded text-sm text-slate-700 hover:bg-slate-50">Réinitialiser</button>
+                <button id="parseBatchBtn" class="px-5 py-2 bg-agl-blue hover:bg-agl-navy text-white rounded text-sm font-semibold shadow-sm transition">
+                    Analyser & Préparer les Factures
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Indicateur de Chargement -->
+    <div id="parsingLoading" class="hidden bg-white p-8 rounded-lg shadow-sm border border-slate-200 text-center space-y-3">
+        <div class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-agl-blue border-r-transparent"></div>
+        <p class="text-sm font-semibold text-slate-700">Analyse du classeur RECAP et contrôle arithmétique en cours...</p>
+    </div>
+
+    <!-- Résultats de l'Analyse -->
+    <div id="parseResultsContainer" class="hidden space-y-6">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+                <h3 class="text-base font-bold text-emerald-900">Contrôle Arithmétique & Séparation Débours Conformes</h3>
+                <p class="text-xs text-emerald-700 mt-0.5" id="batchSummarySubtitle"></p>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button id="downloadRecapBtn" class="px-4 py-2 bg-white hover:bg-slate-50 border border-emerald-300 text-emerald-800 rounded text-xs font-bold shadow-sm transition">
+                    Télécharger RECAP (.xlsx)
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-800">Détail des Factures Éligibles e-MECeF</h3>
+                <span class="text-xs text-slate-500 font-mono" id="invoiceCountBadge">0 facture(s)</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                    <thead class="bg-slate-50 font-semibold text-slate-600">
+                        <tr>
+                            <th class="px-4 py-3">Entité</th>
+                            <th class="px-4 py-3">Dossier / BL</th>
+                            <th class="px-4 py-3">Client</th>
+                            <th class="px-4 py-3 text-right">Prestations (B - 18%)</th>
+                            <th class="px-4 py-3 text-right">Débours (0%)</th>
+                            <th class="px-4 py-3 text-right">TVA (18%)</th>
+                            <th class="px-4 py-3 text-right">Total TTC</th>
+                            <th class="px-4 py-3 text-center">Action e-MECeF</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invoicesBatchTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let selectedFiles = [];
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('excelFilesInput');
+    const selectedFilesContainer = document.getElementById('selectedFilesContainer');
+    const filesList = document.getElementById('filesList');
+    const clearFilesBtn = document.getElementById('clearFilesBtn');
+    const parseBatchBtn = document.getElementById('parseBatchBtn');
+    const parsingLoading = document.getElementById('parsingLoading');
+    const parseResultsContainer = document.getElementById('parseResultsContainer');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => handleFilesSelected(e.target.files));
+
+    function handleFilesSelected(files) {
+        selectedFiles = Array.from(files);
+        if (selectedFiles.length === 0) return;
+        filesList.innerHTML = '';
+        selectedFiles.forEach((f) => {
+            const li = document.createElement('li');
+            li.className = 'px-3 py-2 flex justify-between items-center text-xs';
+            li.innerHTML = `<span class="font-medium text-slate-800">${f.name}</span><span class="text-slate-400 font-mono">${(f.size / 1024 / 1024).toFixed(2)} Mo</span>`;
+            filesList.appendChild(li);
+        });
+        selectedFilesContainer.classList.remove('hidden');
+    }
+
+    clearFilesBtn.addEventListener('click', () => {
+        selectedFiles = [];
+        fileInput.value = '';
+        selectedFilesContainer.classList.add('hidden');
+        parseResultsContainer.classList.add('hidden');
+    });
+
+    parseBatchBtn.addEventListener('click', async () => {
+        if (selectedFiles.length === 0) return;
+        parsingLoading.classList.remove('hidden');
+        parseResultsContainer.classList.add('hidden');
+
+        const formData = new FormData();
+        selectedFiles.forEach(f => formData.append('files', f));
+
+        try {
+            const res = await fetch('/api/excel/parse-batch', { method: 'POST', body: formData });
+            const data = await res.json();
+            parsingLoading.classList.add('hidden');
+
+            if (res.ok && data.success) {
+                renderBatchResults(data.dossiers || []);
+            } else {
+                alert('Erreur: ' + (data.message || 'Échec du traitement'));
+            }
+        } catch (err) {
+            parsingLoading.classList.add('hidden');
+            alert('Erreur réseau lors du téléversement.');
+        }
+    });
+
+    function formatCFA(amount) {
+        return new Intl.NumberFormat('fr-FR').format(Math.round(amount || 0)) + ' F';
+    }
+
+    function renderBatchResults(dossiers) {
+        const tbody = document.getElementById('invoicesBatchTableBody');
+        tbody.innerHTML = '';
+        let count = 0;
+
+        dossiers.forEach(dos => {
+            const invoices = dos.invoices || [dos];
+            invoices.forEach(inv => {
+                count++;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-bold text-agl-blue">${inv.entity || 'AGL'}</td>
+                    <td class="px-4 py-3 font-mono font-medium">${inv.dossier_ref || inv.bl_number || '-'}</td>
+                    <td class="px-4 py-3 text-slate-700">${inv.client_name || '-'}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatCFA(inv.hab || inv.montant_ht || 0)}</td>
+                    <td class="px-4 py-3 text-right font-mono text-slate-500">${formatCFA(inv.taf || 0)}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatCFA(inv.vab || inv.montant_tva || 0)}</td>
+                    <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">${formatCFA(inv.total_ttc || 0)}</td>
+                    <td class="px-4 py-3 text-center">
+                        <button onclick="certifySingle('${inv.entity}', '${inv.dossier_ref}')" class="px-3 py-1 bg-agl-cyan hover:bg-blue-600 text-white rounded text-xs font-semibold shadow-xs transition">
+                            Normaliser (US-03)
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        });
+
+        document.getElementById('invoiceCountBadge').textContent = `${count} facture(s) extraite(s)`;
+        document.getElementById('batchSummarySubtitle').textContent = `${dossiers.length} classeur(s) RECAP analysé(s) avec séparation Débours (Groupe A) et Prestations (Groupe B).`;
+        parseResultsContainer.classList.remove('hidden');
+    }
+
+    async function certifySingle(entity, dossierRef) {
+        alert('Envoi de la demande de certification fiscale e-MECeF pour ' + dossierRef);
+    }
+</script>
+{% endblock %}

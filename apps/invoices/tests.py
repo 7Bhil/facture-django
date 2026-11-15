@@ -1,11 +1,11 @@
 """
 Tests unitaires pour l'application apps.invoices et la generation ReportLab apps.pdf_service.
-Conformite stricte aux regles agent (zero emoji, assertions explicites).
+Conformite stricte aux regles agent et aux specs DSI v2.0 (zero emoji, assertions explicites).
 """
 import io
 from django.test import TestCase
 from rest_framework.test import APIClient
-from apps.invoices.models import Facture, FactureItem, Client, CatalogItem
+from apps.invoices.models import Facture, LigneFacture, NormalisationFiscale, Client, CatalogItem
 from apps.pdf_service.generator import generate_invoice_pdf_buffer
 
 
@@ -16,42 +16,49 @@ class InvoicesAppTests(TestCase):
         self.client = APIClient()
         self.customer = Client.objects.create(
             ifu="0201810055555",
-            name="CLIENT MARITIME SARL",
+            nom="CLIENT MARITIME SARL",
             contact="+229 21 00 00 00",
-            address="Zone Portuaire Cotonou"
+            adresse="Zone Portuaire Cotonou"
         )
         self.facture = Facture.objects.create(
             entity="AGL",
-            dossier_ref="DOS-2026-001",
-            invoice_type="FV",
-            status="NORMALISE",
+            reference_dossier="DOS-2026-001",
+            type_facture="FV",
+            statut="NORMALISE",
             client_ifu=self.customer.ifu,
-            client_name=self.customer.name,
-            client_address=self.customer.address,
+            client_nom=self.customer.nom,
+            client_adresse=self.customer.adresse,
             client_contact=self.customer.contact,
-            hab=100000,
-            vab=18000,
-            tab=118000,
-            total_ttc=118000
+            montant_ht=100000,
+            montant_tva=18000,
+            montant_ttc=118000
         )
-        self.item1 = FactureItem.objects.create(
+        NormalisationFiscale.objects.create(
             facture=self.facture,
-            line_number=1,
+            dgi_uid="UID-TEST-INV",
+            nim="MC00001234",
+            code_mecef="FV-TEST-INV-001",
+            counters="1/1 FV",
+            date_time="2026-11-15 06:00:00",
+            qr_code="F;MC00001234;FV-TEST-INV-001;0202430066359;20261115060000;118000"
+        )
+        self.item1 = LigneFacture.objects.create(
+            facture=self.facture,
+            numero_ligne=1,
             code="MANUT",
-            name="Manutention Portuaire",
-            tax_group="B",
-            unit_price_ttc=118000,
-            quantity=1,
-            tax_specific=0,
-            line_total_ttc=118000
+            designation="Manutention Portuaire",
+            groupe_taxe="B",
+            prix_unitaire_ttc=118000,
+            quantite=1,
+            total_ligne_ttc=118000
         )
 
     def test_queryset_with_items_prefetch(self):
         """Verifie que le QuerySet personnalisé with_items prefetch bien les lignes."""
         factures = list(Facture.objects.with_items().filter(id=self.facture.id))
         self.assertEqual(len(factures), 1)
-        self.assertEqual(len(factures[0].items.all()), 1)
-        self.assertEqual(factures[0].items.all()[0].code, "MANUT")
+        self.assertEqual(len(factures[0].lignes.all()), 1)
+        self.assertEqual(factures[0].lignes.all()[0].code, "MANUT")
 
     def test_catalog_endpoint(self):
         """Verifie la consultation du catalogue d'articles via /api/catalog."""
