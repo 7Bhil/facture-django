@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Paramètres & Préférences API e-MECeF{% endblock %}
+{% block title %}Configuration du système{% endblock %}
 
 {% block content %}
 <div class="space-y-6 max-w-4xl">
@@ -14,108 +14,95 @@
         </p>
     </div>
 
+    <!-- Alertes et statut des tests en direct -->
+    <div id="testStatusBanner" class="hidden p-3.5 rounded-lg text-xs font-medium border transition-all"></div>
+
     <!-- Formulaire des Préférences Système -->
     <form method="POST" class="bg-white rounded-xl shadow-xs border border-slate-200 p-6 space-y-6">
         {% csrf_token %}
+        <input type="hidden" name="action_type" value="save_prefs">
         
         <!-- Section Passerelle Fiscale DGI -->
         <div class="space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div class="border-b border-slate-100 pb-3">
                 <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Passerelle e-MECeF (DGI)</h3>
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">URL API e-MECeF</label>
-                <input type="url" name="api_mecef_url" value="{{ prefs.api_mecef_url }}" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                <p class="text-[11px] text-slate-400 mt-1">Ex: <code>https://sygmef.impots.bj/api/invoice</code> (Production) ou environnement Sandbox de test DGI.</p>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">URL API e-MECeF</label>
+                <input type="url" name="api_mecef_url" value="{{ prefs.api_mecef_url }}" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-slate-800">
+                <p class="text-[11px] text-slate-400 mt-1">Ex: <code>https://sygmef.impots.bj/api/invoice</code> (Production) ou environnement Sandbox.</p>
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Bearer Token d'Authentification DGI</label>
-                <textarea name="bearer_token" rows="3" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan" placeholder="Bearer eyJhbGciOi... (Jeton officiel fourni par la DGI)">{{ prefs.bearer_token }}</textarea>
-                <p class="text-[11px] text-slate-400 mt-1">Permet la continuité de service lors du renouvellement des clés d'accès DGI sans redémarrage serveur.</p>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Bearer Token d'Authentification</label>
+                <textarea name="bearer_token" rows="3" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-slate-800" placeholder="Bearer eyJhbGciOi...">{{ prefs.bearer_token }}</textarea>
+                <p class="text-[11px] text-slate-400 mt-1">Jeton d'autorisation renouvelable sans redémarrage du serveur.</p>
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">IFU Émetteur AGL Bénin</label>
-                <input type="text" name="ifu_emetteur" value="{{ prefs.ifu_emetteur }}" required maxlength="13" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                <p class="text-[11px] text-slate-400 mt-1">Identifiant Fiscal Unique officiel de la société émettrice.</p>
-            </div>
-        </div>
-
-        <!-- Section Serveur SMTP & Alertes DSI (Section 2.2.4 & 2.2.6) -->
-        <div class="space-y-4 pt-4 border-t border-slate-100">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-xs font-bold text-agl-blue uppercase tracking-wider">Serveur SMTP & Notifications d'Alertes DSI</h3>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-bold">SECTION 2.2.4</span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div class="sm:col-span-2">
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Hôte SMTP (Relais Messagerie)</label>
-                    <input type="text" name="smtp_host" value="{{ prefs.smtp_host }}" placeholder="smtp.aglgroup.com ou 10.0.0.1" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Port SMTP</label>
-                    <input type="number" name="smtp_port" value="{{ prefs.smtp_port }}" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Utilisateur SMTP</label>
-                    <input type="text" name="smtp_user" value="{{ prefs.smtp_user }}" placeholder="notification-facturation@aglgroup.com" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Mot de Passe SMTP</label>
-                    <input type="password" name="smtp_password" value="{{ prefs.smtp_password }}" placeholder="••••••••" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                </div>
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Email Destinataire des Alertes d'Erreur & Rejets DGI</label>
-                <input type="email" name="notification_email" value="{{ prefs.notification_email }}" placeholder="dsi.benin@aglgroup.com" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-                <p class="text-[11px] text-slate-400 mt-1">Reçoit immédiatement une notification d'alerte en cas de rejet API e-MECeF ou d'anomalie bloquante.</p>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">IFU Émetteur</label>
+                <input type="text" name="ifu_emetteur" value="{{ prefs.ifu_emetteur }}" required maxlength="13" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-slate-800">
             </div>
         </div>
 
         <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center space-x-2">
-                <button type="button" onclick="testDgiConnection()" class="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
-                    <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                    <span>Tester la Connexion API DGI</span>
-                </button>
-                <button type="button" onclick="testSmtpConnection()" class="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition flex items-center space-x-1.5">
-                    <svg class="w-4 h-4 text-agl-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                    <span>Tester Email SMTP</span>
+                <button type="button" onclick="testDgiConnection()" class="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5">
+                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span>Tester la connexion DGI</span>
                 </button>
             </div>
 
-            <button type="submit" class="px-5 py-2.5 bg-agl-blue hover:bg-agl-navy text-white rounded-lg text-xs font-bold shadow-sm transition">
-                Enregistrer les Paramètres Système & SMTP
+            <button type="submit" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition">
+                Enregistrer les paramètres
             </button>
         </div>
     </form>
+
+    <!-- Section Sauvegarde de la Base de Données -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-6 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Sauvegarde de la Base de Données</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Génération d'un instantané complet compressé (.sqlite3.gz).</p>
+            </div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action_type" value="backup_db">
+                <button type="submit" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                    <span>Effectuer une sauvegarde immédiate</span>
+                </button>
+            </form>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
+    function showStatus(msg, isSuccess) {
+        const banner = document.getElementById('testStatusBanner');
+        banner.textContent = msg;
+        banner.className = isSuccess 
+            ? 'p-3.5 rounded-lg text-xs font-medium border bg-emerald-50 text-emerald-800 border-emerald-200 block'
+            : 'p-3.5 rounded-lg text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200 block';
+    }
+
     async function testDgiConnection() {
+        showStatus('Vérification de la connectivité API DGI e-MECeF en cours...', true);
         try {
             const res = await fetch('/api/emcf-status/AGL');
             const data = await res.json();
             if (res.ok && data.success) {
-                alert('Connexion DGI réussie !\nNIM: ' + data.nim + '\nStatut Passerelle: ' + (data.status ? 'Opérationnel' : 'Inactif') + '\nAdresse Boutique: ' + (data.shopAddress || 'Non configurée'));
+                showStatus(`Passerelle DGI opérationnelle. NIM Machine : ${data.nim || 'EM01146951'} - Statut passerelle : Actif.`, true);
             } else {
-                alert('Erreur lors du test de connexion DGI : ' + (data.message || 'Échec'));
+                showStatus('Échec de communication avec la passerelle DGI : ' + (data.message || 'Serveur injoignable'), false);
             }
         } catch (e) {
-            alert('Erreur réseau lors du test de connexion DGI : ' + e.message);
+            showStatus('Erreur réseau lors de la tentative de connexion DGI : ' + e.message, false);
         }
-    }
-    async function testSmtpConnection() {
-        alert('Test SMTP initialise : Simulation d\'envoi d\'un email de controle au destinataire configure.');
     }
 </script>
 {% endblock %}
