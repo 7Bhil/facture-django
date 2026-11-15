@@ -56,11 +56,8 @@
                 <img src="{% static 'img/agl-logo.png' %}" alt="Logo AGL Bénin" class="h-full w-auto object-contain">
             </div>
             <div class="flex flex-col">
-                <div class="flex items-center space-x-1.5">
-                    <span class="text-sm font-black tracking-tight text-white leading-tight">AGL BÉNIN</span>
-                    <span class="bg-agl-cyan/20 text-agl-cyan text-[9px] font-mono font-bold px-1 py-0.2 rounded border border-agl-cyan/40">v2.0</span>
-                </div>
-                <span class="text-[10px] text-slate-400 font-medium tracking-tight">Normalisation e-MECeF DGI</span>
+                <span class="text-sm font-black tracking-tight text-white leading-tight">AGL BÉNIN</span>
+                <span class="text-[11px] text-slate-400 font-medium">Facturation Maritime</span>
             </div>
         </div>
 
@@ -69,101 +66,98 @@
             
             <!-- Groupe FACTURATION -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Module Facturation</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Facturation</p>
                 
                 <a href="{% url 'web_ui:factures_import' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'importer' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <svg class="w-4 h-4 {% if active_submenu == 'importer' %}text-white{% else %}text-agl-cyan{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-                    <span>Importer RECAP (US-01)</span>
+                    <span>Importer un classeur</span>
                 </a>
 
                 <a href="{% url 'web_ui:factures_en_attente' %}" class="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <div class="flex items-center space-x-2.5">
                         <svg class="w-4 h-4 {% if active_submenu == 'en_attente' %}text-white{% else %}text-amber-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span>En Attente DGI</span>
+                        <span>En attente de transmission</span>
                     </div>
+                    {% if sidebar_pending_count > 0 %}
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        {{ sidebar_pending_count }}
+                    </span>
+                    {% endif %}
                 </a>
 
                 <a href="{% url 'web_ui:factures_normalisees' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'normalisees' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <svg class="w-4 h-4 {% if active_submenu == 'normalisees' %}text-white{% else %}text-emerald-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>Registre Certifié (US-03)</span>
+                    <span>Factures normalisées</span>
                 </a>
 
                 <a href="{% url 'web_ui:factures_avoirs' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'factures' and active_submenu == 'avoirs' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <svg class="w-4 h-4 {% if active_submenu == 'avoirs' %}text-white{% else %}text-purple-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
-                    <span>Avoirs & Annulations (US-04)</span>
+                    <span>Avoirs et annulations</span>
                 </a>
             </div>
 
             <!-- Groupe ANALYTIQUE & AUDIT -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Pilotage & Audit</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">Rapports & Audit</p>
                 
                 <a href="{% url 'web_ui:dashboard_stats' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'stats' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <svg class="w-4 h-4 {% if active_menu == 'stats' %}text-white{% else %}text-sky-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                    <span>Statistiques & Bilan</span>
+                    <span>Tableau de bord</span>
                 </a>
 
                 <a href="{% url 'web_ui:historique_imports' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'historiques' and active_submenu == 'imports' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <svg class="w-4 h-4 {% if active_submenu == 'imports' %}text-white{% else %}text-emerald-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <span>Historique des Imports</span>
+                    <span>Historique des classeurs</span>
                 </a>
 
                 <a href="{% url 'web_ui:historique_requetes' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'historiques' and active_submenu == 'requetes' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <svg class="w-4 h-4 {% if active_submenu == 'requetes' %}text-white{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>Journal des Flux e-MECeF</span>
+                    <span>Journal des flux DGI</span>
                 </a>
             </div>
 
             {% if user.is_admin_role %}
             <!-- Groupe ADMINISTRATION DSI -->
             <div class="space-y-1">
-                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">DSI & Système</p>
+                <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-purple-400 font-mono">Administration</p>
                 
-                <a href="{% url 'web_ui:preferences' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'preferences' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
+                <a href="{% url 'web_ui:preferences' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'preferences' %}bg-purple-700 text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
                     <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                    <span>Paramètres API DGI</span>
+                    <span>Configuration Système</span>
                 </a>
 
-                <a href="{% url 'web_ui:utilisateurs_liste' %}" class="flex items-center space-x-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'utilisateurs' %}bg-agl-cyan text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
-                    <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                    <span>Gestion Utilisateurs</span>
+                <a href="{% url 'web_ui:utilisateurs_liste' %}" class="flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition {% if active_menu == 'utilisateurs' %}bg-purple-700 text-white shadow-md{% else %}text-slate-300 hover:bg-slate-800/70 hover:text-white{% endif %}">
+                    <div class="flex items-center space-x-2.5">
+                        <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                        <span>Comptes Utilisateurs</span>
+                    </div>
+                    {% if sidebar_users_count > 0 %}
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        {{ sidebar_users_count }}
+                    </span>
+                    {% endif %}
                 </a>
             </div>
             {% endif %}
         </div>
 
-        <!-- Pied de la Sidebar : Statut DGI en direct & Identité Opérateur -->
-        <div class="p-3 border-t border-slate-800 bg-agl-dark/90 space-y-3">
-            <!-- Statut Passerelle DGI e-MECeF en pied de barre -->
-            <div class="bg-slate-900/90 rounded-lg p-2.5 border border-slate-800 text-[11px] space-y-1.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-slate-400 font-semibold">Passerelle DGI :</span>
-                    <span class="inline-flex items-center space-x-1.5 text-emerald-400 font-bold font-mono">
-                        <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span>CONNECTÉ</span>
-                    </span>
-                </div>
-                <div class="flex items-center justify-between text-slate-400 font-mono text-[10px]">
-                    <span>NIM Machine :</span>
-                    <span class="text-white font-bold">EM01146951</span>
-                </div>
-                <div class="flex items-center justify-between text-slate-400 font-mono text-[10px]">
-                    <span>IFU Émetteur :</span>
-                    <span class="text-slate-200">0202430066359</span>
-                </div>
-            </div>
-
+        <!-- Pied de la Sidebar : Identité Opérateur et Déconnexion -->
+        <div class="p-3 border-t border-slate-800 bg-agl-dark/90 space-y-2">
             <!-- Profil Opérateur & Déconnexion -->
             <div class="flex items-center justify-between pt-1 text-xs">
-                <a href="{% url 'web_ui:profil_password' %}" class="truncate group flex-1 mr-2" title="Modifier mon mot de passe (Profil)">
+                <a href="{% url 'web_ui:profil_password' %}" class="truncate group flex-1 mr-2" title="Modifier mon mot de passe">
                     <span class="block font-bold text-white text-xs truncate group-hover:text-agl-cyan transition">{{ user.get_full_name|default:user.email }}</span>
-                    <span class="text-[10px] text-agl-cyan font-mono font-bold flex items-center space-x-1">
-                        <span>{{ user.get_role_display }}</span>
-                        <span class="text-slate-500">•</span>
-                        <span class="text-slate-400 underline decoration-slate-600 group-hover:text-white">Profil</span>
+                    <span class="text-[10px] text-slate-400 font-mono flex items-center space-x-1.5 mt-0.5">
+                        {% if user.is_admin_role %}
+                        <span class="px-1.5 py-0.2 rounded bg-purple-900/60 text-purple-300 font-bold border border-purple-700/50">ADMIN DSI</span>
+                        {% else %}
+                        <span class="px-1.5 py-0.2 rounded bg-agl-blue text-agl-cyan font-bold border border-agl-cyan/30">FACTURIER</span>
+                        {% endif %}
+                        <span class="text-slate-600">•</span>
+                        <span class="hover:text-white underline decoration-slate-600">Mot de passe</span>
                     </span>
                 </a>
-                <a href="{% url 'web_ui:logout' %}" class="p-1.5 rounded hover:bg-rose-950 text-slate-400 hover:text-rose-300 transition" title="Déconnexion sécurisée">
+                <a href="{% url 'web_ui:logout' %}" class="p-1.5 rounded hover:bg-rose-950 text-slate-400 hover:text-rose-300 transition" title="Déconnexion">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                 </a>
             </div>
@@ -177,18 +171,19 @@
         <!-- Topbar fine informative -->
         {% if user.is_authenticated %}
         <header class="h-14 bg-white border-b border-slate-200/90 px-6 flex items-center justify-between shadow-xs flex-shrink-0 z-20">
-            <div class="flex items-center space-x-2 text-xs font-medium text-slate-500">
-                <span class="font-bold text-agl-blue">Port Autonome de Cotonou</span>
-                <span>/</span>
-                <span class="text-slate-700 font-semibold">Plateforme de Normalisation Fiscale</span>
+            <div class="flex items-center space-x-3 text-xs">
+                <span class="font-bold text-slate-800">Facturation & Normalisation Maritime</span>
+                <span class="text-slate-300">|</span>
+                <span class="text-slate-500 font-mono text-[11px]">IFU : {{ system_prefs.ifu_emetteur|default:"0202430066359" }}</span>
             </div>
 
-            <div class="flex items-center space-x-4 text-xs font-mono">
-                <span class="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded font-bold">
-                    ENVIRONNEMENT : PROD DGI
+            <div class="flex items-center space-x-3 text-xs font-mono">
+                {% if user.is_admin_role %}
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                    CONSOLE DSI
                 </span>
-                <span class="text-slate-400">|</span>
-                <span class="text-slate-600 font-bold">Bénin Logistics AGL</span>
+                {% endif %}
+                <span class="text-slate-500 text-[11px]">{{ user.email }}</span>
             </div>
         </header>
         {% endif %}
