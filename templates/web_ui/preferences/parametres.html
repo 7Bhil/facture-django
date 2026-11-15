@@ -3,40 +3,91 @@
 {% block title %}Configuration du système{% endblock %}
 
 {% block content %}
-<div class="space-y-6 max-w-6xl">
+<div class="space-y-6 max-w-7xl mx-auto">
 
-    <!-- En-tête sobre et clair -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200">
+    <!-- Bannière de notification dynamique -->
+    <div id="testStatusBanner" class="hidden p-4 rounded-xl text-xs font-semibold border transition-all duration-300"></div>
+
+    <!-- En-tête sobre cockpit -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Paramètres du système</h1>
-            <p class="text-xs text-slate-500 mt-0.5">Configuration de la passerelle e-MECeF et maintenance de la base de données.</p>
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">Configuration du système</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Paramétrage e-MECeF DGI Bénin, état de service et intégrité de la base locale.</p>
         </div>
         <div class="flex items-center space-x-2">
-            <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-slate-200/70 text-slate-700">
-                IFU Actif : {{ prefs.ifu_emetteur }}
+            <span class="inline-flex items-center px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                IFU : {{ prefs.ifu_emetteur }}
+            </span>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span> e-MECeF v1.0
             </span>
         </div>
     </div>
 
-    <!-- Bannière de retour diagnostic en direct -->
-    <div id="testStatusBanner" class="hidden p-3.5 rounded-lg text-xs font-medium border transition-all"></div>
+    <!-- 4 Cartes de métriques d'exploitation réelles -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider">Factures en base</span>
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </div>
+            <div class="text-xl font-bold font-mono text-slate-900">{{ stats.total_factures }}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Total dossiers enregistrés</div>
+        </div>
 
-    <!-- Grille Principale 2 Colonnes -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider">Normalisées DGI</span>
+                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <div class="text-xl font-bold font-mono text-emerald-700">{{ stats.total_normalisees }}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Certifiées avec code MECeF</div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider">En attente / Brouillon</span>
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <div class="text-xl font-bold font-mono text-slate-800">{{ stats.total_en_attente }}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Prêtes pour transmission</div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+            <div class="flex items-center justify-between text-slate-400 mb-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider">Taille Base locale</span>
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                </svg>
+            </div>
+            <div class="text-xl font-bold font-mono text-slate-900">{{ db_size }}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">SQLite3 (production)</div>
+        </div>
+    </div>
+
+    <!-- Grille 2 Colonnes : Formulaire Paramètres (2/3) + Diagnostics et Outils (1/3) -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
-        <!-- COLONNE GAUCHE (2/3) : Formulaire Passerelle e-MECeF -->
+        <!-- COLONNE PRINCIPALE : Formulaire e-MECeF (2/3) -->
         <div class="lg:col-span-2 bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
-            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-900">Passerelle Fiscale e-MECeF</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Paramètres d'interfaçage avec les serveurs de la DGI Bénin.</p>
+                    <h2 class="text-sm font-bold text-slate-900">Paramètres API e-MECeF</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Configuration de liaison avec les serveurs de la Direction Générale des Impôts.</p>
                 </div>
+                <!-- Présélections rapides -->
                 <div class="flex items-center space-x-1.5">
-                    <button type="button" onclick="setPreset('prod')" class="px-2 py-1 text-[11px] font-medium rounded border border-slate-200 hover:bg-slate-50 text-slate-600">
-                        Prod DGI
+                    <button type="button" onclick="setPreset('prod')" class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 bg-white transition shadow-2xs">
+                        Preset Production
                     </button>
-                    <button type="button" onclick="setPreset('sandbox')" class="px-2 py-1 text-[11px] font-medium rounded border border-slate-200 hover:bg-slate-50 text-slate-600">
-                        Sandbox Test
+                    <button type="button" onclick="setPreset('sandbox')" class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 bg-white transition shadow-2xs">
+                        Preset Test Sandbox
                     </button>
                 </div>
             </div>
@@ -45,66 +96,74 @@
                 {% csrf_token %}
                 <input type="hidden" name="action_type" value="save_prefs">
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                        URL de l'API e-MECeF
-                    </label>
-                    <div class="relative">
-                        <input type="url" id="apiMecefUrlInput" name="api_mecef_url" value="{{ prefs.api_mecef_url }}" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800">
-                    </div>
-                    <p class="text-[11px] text-slate-400 mt-1">Point d'entrée HTTP pour l'émission des factures (FV) et avoirs (FA).</p>
-                </div>
-
+                <!-- Champ URL -->
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
-                        <label class="block text-xs font-semibold text-slate-700">
-                            Bearer Token d'autorisation
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide">
+                            Point d'accès API (Endpoint e-MECeF)
+                        </label>
+                        <span class="text-[11px] font-mono text-slate-400">HTTPS obligatoire</span>
+                    </div>
+                    <input type="url" id="apiMecefUrlInput" name="api_mecef_url" value="{{ prefs.api_mecef_url }}" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 bg-white">
+                    <p class="text-[11px] text-slate-400 mt-1">URL de base sur laquelle les requêtes de certification (FV) et avoirs (FA) sont émises.</p>
+                </div>
+
+                <!-- Champ Jeton Bearer Token -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide">
+                            Jeton d'autorisation (Bearer Token JWT)
                         </label>
                         {% if prefs.bearer_token %}
-                        <span class="inline-flex items-center text-[10px] font-mono text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            Jeton présent
+                        <span class="inline-flex items-center text-[10px] font-mono text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                            Jeton configuré
                         </span>
                         {% else %}
-                        <span class="inline-flex items-center text-[10px] font-mono text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                            Aucun jeton configuré
+                        <span class="inline-flex items-center text-[10px] font-mono text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            Non configuré
                         </span>
                         {% endif %}
                     </div>
                     <div class="relative">
-                        <input type="password" id="bearerTokenInput" name="bearer_token" value="{{ prefs.bearer_token }}" placeholder="eyJhbGciOi..." class="w-full border border-slate-300 rounded-lg pl-3.5 pr-20 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800">
+                        <input type="password" id="bearerTokenInput" name="bearer_token" value="{{ prefs.bearer_token }}" placeholder="eyJhbGciOi..." class="w-full border border-slate-300 rounded-lg pl-3.5 pr-24 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 bg-white">
                         <div class="absolute inset-y-0 right-1.5 flex items-center space-x-1">
-                            <button type="button" onclick="toggleTokenVisibility()" class="p-1 text-slate-400 hover:text-slate-600 rounded" title="Afficher/Masquer">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            <button type="button" onclick="toggleTokenVisibility()" class="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded transition" id="tokenToggleBtn">
+                                Afficher
                             </button>
                         </div>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-1">Renouvellement possible à chaud sans interruption des opérations.</p>
+                    <p class="text-[11px] text-slate-400 mt-1">Jeton fourni par la DGI. Modifiable à chaud sans redémarrage du serveur.</p>
                 </div>
 
+                <!-- Champs Émetteur & Raison Sociale -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            IFU Émetteur (13 chiffres)
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                            IFU Émetteur AGL (13 chiffres)
                         </label>
-                        <input type="text" name="ifu_emetteur" value="{{ prefs.ifu_emetteur }}" required maxlength="13" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-800">
+                        <input type="text" name="ifu_emetteur" value="{{ prefs.ifu_emetteur }}" required maxlength="13" class="w-full border border-slate-300 rounded-lg px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 bg-white">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                            Raison Sociale
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                            Raison Sociale Enregistrée
                         </label>
-                        <input type="text" disabled value="AFRICA GLOBAL LOGISTICS BÉNIN" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-xs text-slate-500 font-medium cursor-not-allowed">
+                        <input type="text" disabled value="AFRICA GLOBAL LOGISTICS BÉNIN" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-xs text-slate-600 font-medium cursor-not-allowed">
                     </div>
                 </div>
 
-                <div class="pt-4 border-t border-slate-100 flex items-center justify-end">
-                    <button type="submit" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition">
-                        Enregistrer les modifications
+                <!-- Actions du Formulaire -->
+                <div class="pt-4 border-t border-slate-200 flex items-center justify-end">
+                    <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-2">
+                        <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        <span>Enregistrer les paramètres</span>
                     </button>
                 </div>
             </form>
         </div>
 
-        <!-- COLONNE DROITE (1/3) : Diagnostic & Sauvegarde -->
+        <!-- COLONNE LATÉRALE : Diagnostic & Maintenance (1/3) -->
         <div class="space-y-6">
 
             <!-- Carte Diagnostic Passerelle DGI -->
@@ -114,45 +173,51 @@
                     <span id="gatewayDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 </div>
 
-                <div class="space-y-2 text-xs">
+                <div class="space-y-2.5 text-xs">
                     <div class="flex justify-between py-1 border-b border-slate-50">
-                        <span class="text-slate-500">NIM Enregistré :</span>
-                        <span class="font-mono font-semibold text-slate-800" id="diagNim">EM01146951</span>
+                        <span class="text-slate-500">Machine Fiscale (NIM) :</span>
+                        <span class="font-mono font-bold text-slate-800" id="diagNim">EM01146951</span>
                     </div>
                     <div class="flex justify-between py-1 border-b border-slate-50">
-                        <span class="text-slate-500">Statut Passerelle :</span>
-                        <span class="font-semibold text-emerald-700" id="diagStatus">Opérationnel</span>
+                        <span class="text-slate-500">Disponibilité :</span>
+                        <span class="font-bold text-emerald-700" id="diagStatus">Opérationnel</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-50">
+                        <span class="text-slate-500">Dernier contrôle :</span>
+                        <span class="font-mono text-slate-500 text-[11px]" id="diagTime">À l'instant</span>
                     </div>
                     <div class="flex justify-between py-1">
-                        <span class="text-slate-500">Dernière vérification :</span>
-                        <span class="font-mono text-slate-400 text-[11px]" id="diagTime">À l'instant</span>
+                        <span class="text-slate-500">Environnement :</span>
+                        <span class="font-mono text-slate-700 text-[11px]" id="diagEnv">PROD DGI</span>
                     </div>
                 </div>
 
-                <button type="button" onclick="testDgiConnection()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5">
-                    <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Tester la liaison maintenant</span>
+                <button type="button" onclick="testDgiConnection()" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 shadow-2xs">
+                    <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    <span>Tester la liaison DGI</span>
                 </button>
             </div>
 
-            <!-- Carte Sauvegarde Base de Données -->
+            <!-- Carte Maintenance & Sauvegardes de la Base -->
             <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-4">
                 <div class="border-b border-slate-100 pb-3">
-                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Base de données</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Gestion des instantanés de secours.</p>
+                    <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">Maintenance Base de Données</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Export compressé .gz du fichier SQLite local.</p>
                 </div>
 
-                <div class="space-y-2 text-xs">
+                <div class="space-y-2.5 text-xs">
                     <div class="flex justify-between py-1 border-b border-slate-50">
-                        <span class="text-slate-500">Taille de la base :</span>
-                        <span class="font-mono font-semibold text-slate-800">{{ db_size }}</span>
+                        <span class="text-slate-500">Volumétrie active :</span>
+                        <span class="font-mono font-bold text-slate-900">{{ db_size }}</span>
                     </div>
                     <div class="flex justify-between py-1">
-                        <span class="text-slate-500">Dernière archive :</span>
+                        <span class="text-slate-500">Dernier instantané :</span>
                         {% if last_backup %}
                         <span class="font-mono text-slate-700 text-[11px]" title="{{ last_backup.name }}">{{ last_backup.date }}</span>
                         {% else %}
-                        <span class="text-slate-400 text-[11px]">Aucune archive</span>
+                        <span class="text-slate-400 text-[11px]">Aucun instantané</span>
                         {% endif %}
                     </div>
                 </div>
@@ -160,11 +225,30 @@
                 <form method="POST">
                     {% csrf_token %}
                     <input type="hidden" name="action_type" value="backup_db">
-                    <button type="submit" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center justify-center space-x-1.5">
-                        <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                        <span>Créer un instantané (.gz)</span>
+                    <button type="submit" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center justify-center space-x-1.5">
+                        <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                        </svg>
+                        <span>Générer un instantané (.gz)</span>
                     </button>
                 </form>
+            </div>
+
+            <!-- Fiche d'informations système -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-[11px] text-slate-500 space-y-1.5">
+                <div class="font-bold text-slate-700 text-xs mb-1">Architecture & Déploiement</div>
+                <div class="flex justify-between">
+                    <span>Moteur Web :</span>
+                    <span class="font-mono text-slate-800">Django {{ stats.django_version }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>Base de données :</span>
+                    <span class="font-mono text-slate-800">SQLite3 WAL Mode</span>
+                </div>
+                <div class="flex justify-between">
+                    <span>Sécurité Fiscale :</span>
+                    <span class="font-mono text-slate-800">Validation à 2 phases</span>
+                </div>
             </div>
 
         </div>
@@ -187,15 +271,22 @@
 
     function toggleTokenVisibility() {
         const input = document.getElementById('bearerTokenInput');
-        input.type = input.type === 'password' ? 'text' : 'password';
+        const btn = document.getElementById('tokenToggleBtn');
+        if (input.type === 'password') {
+            input.type = 'text';
+            btn.textContent = 'Masquer';
+        } else {
+            input.type = 'password';
+            btn.textContent = 'Afficher';
+        }
     }
 
     function showStatus(msg, isSuccess) {
         const banner = document.getElementById('testStatusBanner');
         banner.textContent = msg;
         banner.className = isSuccess 
-            ? 'p-3.5 rounded-lg text-xs font-medium border bg-emerald-50 text-emerald-800 border-emerald-200 block'
-            : 'p-3.5 rounded-lg text-xs font-medium border bg-rose-50 text-rose-800 border-rose-200 block';
+            ? 'p-4 rounded-xl text-xs font-semibold border bg-emerald-50 text-emerald-900 border-emerald-200 block'
+            : 'p-4 rounded-xl text-xs font-semibold border bg-rose-50 text-rose-900 border-rose-200 block';
     }
 
     async function testDgiConnection() {
@@ -208,19 +299,20 @@
             if (res.ok && data.success) {
                 document.getElementById('diagNim').textContent = data.nim || 'EM01146951';
                 document.getElementById('diagStatus').textContent = 'Connecté (Opérationnel)';
-                document.getElementById('diagStatus').className = 'font-semibold text-emerald-700';
+                document.getElementById('diagStatus').className = 'font-bold text-emerald-700';
                 document.getElementById('gatewayDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
                 document.getElementById('diagTime').textContent = now;
+                document.getElementById('diagEnv').textContent = data.appEnv || 'PROD DGI';
                 showStatus(`Liaison confirmée : passerelle DGI active et joignable (NIM : ${data.nim || 'EM01146951'}).`, true);
             } else {
                 document.getElementById('diagStatus').textContent = 'Injoignable';
-                document.getElementById('diagStatus').className = 'font-semibold text-rose-600';
+                document.getElementById('diagStatus').className = 'font-bold text-rose-600';
                 document.getElementById('gatewayDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
                 showStatus('Erreur de liaison : ' + (data.message || 'Serveur DGI non accessible'), false);
             }
         } catch (e) {
             document.getElementById('diagStatus').textContent = 'Erreur réseau';
-            document.getElementById('diagStatus').className = 'font-semibold text-rose-600';
+            document.getElementById('diagStatus').className = 'font-bold text-rose-600';
             document.getElementById('gatewayDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
             showStatus('Échec de la connexion : ' + e.message, false);
         }

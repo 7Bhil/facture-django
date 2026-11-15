@@ -211,6 +211,7 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
 
     # Récupération de l'état de la base et dernière sauvegarde
     import os
+    import django
     from django.conf import settings
     db_path = getattr(settings, "DB_PATH", str(settings.BASE_DIR / "db.sqlite3"))
     db_size = f"{os.path.getsize(db_path) / 1024:.1f} Ko" if os.path.exists(db_path) else "0 Ko"
@@ -232,6 +233,16 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
                 "date": datetime.fromtimestamp(os.path.getmtime(last_file)).strftime("%d/%m/%Y à %H:%M"),
             }
 
+    # Statistiques d'exploitation pour le cockpit
+    from apps.invoices.models import Facture
+    stats_data = {
+        "total_factures": Facture.objects.count(),
+        "total_normalisees": Facture.objects.filter(statut=Facture.STATUT_NORMALISE).count(),
+        "total_en_attente": Facture.objects.filter(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]).count(),
+        "total_avoirs": Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).count(),
+        "django_version": django.get_version(),
+    }
+
     return render(
         request,
         "web_ui/preferences/parametres.html",
@@ -240,6 +251,7 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
             "prefs": prefs,
             "db_size": db_size,
             "last_backup": last_backup_info,
+            "stats": stats_data,
         },
     )
 
