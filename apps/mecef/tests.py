@@ -173,6 +173,8 @@ class ServerSecurityAndMecefTests(TestCase):
             self.assertEqual(post_call["body"]["aib"], "A")
             self.assertEqual(post_call["body"]["reference"], "COSC11112222333344445555")
             self.assertEqual(post_call["body"]["items"][0]["taxSpecific"], 500)
+            self.assertEqual(post_call["body"]["items"][0]["taxGroup"], "B")
+            self.assertEqual(post_call["body"]["items"][1]["taxGroup"], "F")
 
             # Reemission interdite apres annulation
             res_reemit = self.client.post(

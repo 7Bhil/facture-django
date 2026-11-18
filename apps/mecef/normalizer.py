@@ -371,8 +371,8 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
 
     dgi_items = []
     for it in validated["items"]:
-        # Conformité Section 2.1.1 & 2.6.1 : Les débours exonérés d'AGL Bénin sont transmis en Groupe A (0%)
-        effective_tax_group = "A" if it["tax_group"] in ("A", "F") else it["tax_group"]
+        # Groupe fiscal strict DGI (A: Exonéré, B: Taxable 18%, F: Débours / Réserve e-MECeF)
+        effective_tax_group = it["tax_group"]
         item_payload: dict[str, Any] = {
             "code": it["code"],
             "name": it["name"],
