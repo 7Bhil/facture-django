@@ -56,118 +56,118 @@
 <body class="h-full flex overflow-hidden font-sans text-slate-800 bg-slate-100">
 
     {% if user.is_authenticated %}
-    <!-- 1. DISPOSITION EN SIDEBAR RÉTRACTABLE AU SURVOL (Hover Collapsible) -->
-    <aside id="mainSidebar" class="group/sidebar w-16 hover:w-64 bg-agl-sidebar text-slate-300 flex flex-col flex-shrink-0 border-r border-slate-800 shadow-2xl z-30 select-none transition-all duration-300 ease-in-out overflow-hidden">
+    <!-- Sidebar Métier Maritime AGL : Structure stable, discrète et sobre (Règles Unslop) -->
+    <aside id="mainSidebar" class="group/sidebar w-16 hover:w-64 bg-[#0a111a] text-slate-300 flex flex-col flex-shrink-0 border-r border-slate-800/80 z-30 select-none transition-all duration-200 ease-out overflow-hidden">
         
-        <!-- Logo et Identité AGL Bénin -->
-        <div class="h-16 px-3 flex items-center space-x-3 border-b border-slate-800/80 bg-agl-dark flex-shrink-0">
-            <div class="h-10 w-10 min-w-[2.5rem] bg-white rounded p-1 flex items-center justify-center shadow-md">
+        <!-- Identité AGL Bénin -->
+        <div class="h-14 px-3 flex items-center space-x-3 border-b border-slate-800/80 bg-[#060b11] flex-shrink-0">
+            <div class="h-8 w-8 min-w-[2rem] bg-white rounded flex items-center justify-center p-0.5 shadow-xs">
                 <img src="{% static 'img/agl-logo.png' %}" alt="Logo AGL Bénin" class="h-full w-auto object-contain">
             </div>
-            <div class="flex flex-col opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap overflow-hidden">
-                <span class="text-sm font-black tracking-tight text-white leading-tight">AGL BÉNIN</span>
-                <span class="text-[11px] text-slate-400 font-medium">Facturation Maritime</span>
+            <div class="flex flex-col opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap overflow-hidden">
+                <span class="text-xs font-bold tracking-tight text-white leading-none">AGL BÉNIN</span>
+                <span class="text-[10px] text-slate-400 font-medium mt-0.5">Facturation Maritime</span>
             </div>
         </div>
 
-        <!-- Section Navigation par Onglets Métier (navigation standard fiable) -->
-        <div class="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2.5 space-y-6">
+        <!-- Navigation par sections fonctionnelles -->
+        <div class="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2 space-y-5">
             
-            <!-- Groupe FACTURATION -->
-            <div class="space-y-1">
-                <p class="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Facturation</p>
+            <!-- Section FACTURATION -->
+            <div class="space-y-0.5">
+                <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 font-mono opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Facturation</p>
                 
-                <a href="{% url 'web_ui:factures_import' %}" title="Importer un classeur" class="flex items-center space-x-3 px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'importer' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:factures_import' %}" title="Importer un classeur" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'importer' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'factures' and active_submenu == 'importer' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                     </div>
-                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Importer un classeur</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Importer un classeur</span>
                 </a>
 
-                <a href="{% url 'web_ui:factures_en_attente' %}" title="En attente de transmission" class="flex items-center px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:factures_en_attente' %}" title="En attente de transmission" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'factures' and active_submenu == 'en_attente' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
-                    <span class="ml-3 opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">En attente de transmission</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">En attente DGI</span>
                     {% if sidebar_pending_count > 0 %}
-                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 px-2 py-0.5 rounded text-[10px] font-mono font-semibold {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-sky-950/80 text-sky-300 border border-sky-600{% else %}bg-slate-800 text-slate-300 border border-slate-700{% endif %}">
+                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-sky-950 text-sky-300 border border-sky-800/80{% else %}bg-slate-800/90 text-slate-300 border border-slate-700/80{% endif %}">
                         {{ sidebar_pending_count }}
                     </span>
                     {% endif %}
                 </a>
 
-                <a href="{% url 'web_ui:factures_normalisees' %}" title="Factures normalisées" class="flex items-center space-x-3 px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'normalisees' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:factures_normalisees' %}" title="Factures normalisées" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'normalisees' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'factures' and active_submenu == 'normalisees' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
-                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Factures normalisées</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Factures normalisées</span>
                 </a>
 
-                <a href="{% url 'web_ui:factures_avoirs' %}" title="Avoirs et annulations" class="flex items-center space-x-3 px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'avoirs' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:factures_avoirs' %}" title="Avoirs et annulations" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'avoirs' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'factures' and active_submenu == 'avoirs' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
                     </div>
-                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Avoirs et annulations</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Avoirs et annulations</span>
                 </a>
 
-                <a href="{% url 'web_ui:factures_rejets' %}" title="Factures rejetées / Erreurs" class="flex items-center px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'factures' and active_submenu == 'rejets' %}bg-rose-950/60 text-rose-200 font-semibold border-l-2 border-rose-500 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:factures_rejets' %}" title="Factures rejetées / Erreurs" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'rejets' %}bg-rose-950/40 text-rose-300 font-semibold border-l-2 border-rose-500 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
-                        <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <svg class="w-4 h-4 text-rose-400/90" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                     </div>
-                    <span class="ml-3 opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Factures rejetées / Erreurs</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Rejets et anomalies</span>
                     {% if sidebar_rejected_count > 0 %}
-                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-900/80 text-rose-200 border border-rose-700">
+                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-rose-950 text-rose-300 border border-rose-800/80">
                         {{ sidebar_rejected_count }}
                     </span>
                     {% endif %}
                 </a>
             </div>
 
-            <!-- Groupe ANALYTIQUE & AUDIT -->
-            <div class="space-y-1">
-                <p class="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Rapports & Audit</p>
+            <!-- Section ANALYTIQUE & AUDIT -->
+            <div class="space-y-0.5">
+                <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 font-mono opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Rapports & Audit</p>
                 
-                <a href="{% url 'web_ui:dashboard_stats' %}" title="Tableau de bord" class="flex items-center space-x-3 px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'stats' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:dashboard_stats' %}" title="Tableau de bord" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'stats' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'stats' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                     </div>
-                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Tableau de bord</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Tableau de bord</span>
                 </a>
 
-                <a href="{% url 'web_ui:historique_imports' %}" title="Historique des classeurs" class="flex items-center space-x-3 px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'historiques' and active_submenu == 'imports' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:historique_imports' %}" title="Historique des classeurs" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'historiques' and active_submenu == 'imports' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'historiques' and active_submenu == 'imports' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     </div>
-                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Historique des classeurs</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Historique classeurs</span>
                 </a>
 
-                <a href="{% url 'web_ui:historique_requetes' %}" title="Journal des flux DGI" class="flex items-center space-x-3 px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'historiques' and active_submenu == 'requetes' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:historique_requetes' %}" title="Journal des flux DGI" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'historiques' and active_submenu == 'requetes' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'historiques' and active_submenu == 'requetes' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
-                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Journal des flux DGI</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Journal des flux DGI</span>
                 </a>
             </div>
 
             {% if user.is_admin_role %}
-            <!-- Groupe ADMINISTRATION DSI -->
-            <div class="space-y-1">
-                <p class="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-500 font-mono opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Administration</p>
+            <!-- Section ADMINISTRATION DSI -->
+            <div class="space-y-0.5">
+                <p class="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 font-mono opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Administration</p>
                 
-                <a href="{% url 'web_ui:preferences' %}" title="Configuration Système" class="flex items-center space-x-3 px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'preferences' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:preferences' %}" title="Configuration Système" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'preferences' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'preferences' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     </div>
-                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Configuration Système</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Configuration DGI</span>
                 </a>
 
-                <a href="{% url 'web_ui:utilisateurs_liste' %}" title="Comptes Utilisateurs" class="flex items-center px-2.5 py-2.5 rounded-lg text-xs font-medium transition {% if active_menu == 'utilisateurs' %}bg-sky-600/20 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800 hover:text-slate-200{% endif %}">
+                <a href="{% url 'web_ui:utilisateurs_liste' %}" title="Comptes Utilisateurs" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'utilisateurs' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'utilisateurs' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                     </div>
-                    <span class="ml-3 opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 whitespace-nowrap">Comptes Utilisateurs</span>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Comptes utilisateurs</span>
                     {% if sidebar_users_count > 0 %}
-                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 px-2 py-0.5 rounded text-[10px] font-mono font-semibold {% if active_menu == 'utilisateurs' %}bg-sky-950/80 text-sky-300 border border-sky-600{% else %}bg-slate-800 text-slate-300 border border-slate-700{% endif %}">
+                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium {% if active_menu == 'utilisateurs' %}bg-sky-950 text-sky-300 border border-sky-800/80{% else %}bg-slate-800/90 text-slate-300 border border-slate-700/80{% endif %}">
                         {{ sidebar_users_count }}
                     </span>
                     {% endif %}
@@ -176,22 +176,21 @@
             {% endif %}
         </div>
 
-        <!-- Pied de la Sidebar : Identité Opérateur et Déconnexion -->
-        <div class="p-3 border-t border-slate-800 bg-agl-dark/90 flex-shrink-0">
-            <!-- Profil Opérateur & Déconnexion -->
+        <!-- Pied de la Sidebar : Opérateur & Déconnexion sobre -->
+        <div class="p-2.5 border-t border-slate-800/80 bg-[#060b11] flex-shrink-0">
             <div class="flex items-center justify-between text-xs">
-                <a href="{% url 'web_ui:profil_password' %}" class="flex items-center space-x-3 truncate group flex-1 mr-1" title="Modifier mon mot de passe">
-                    <div class="w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center font-bold text-xs flex-shrink-0 border border-slate-700">
+                <a href="{% url 'web_ui:profil_password' %}" class="flex items-center space-x-2.5 truncate group flex-1 mr-1" title="Modifier mon mot de passe">
+                    <div class="w-7 h-7 rounded bg-slate-800 text-slate-300 flex items-center justify-center font-bold text-xs flex-shrink-0 border border-slate-700/80">
                         {{ user.first_name|default:user.email|slice:":1"|upper }}
                     </div>
-                    <div class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 truncate">
-                        <span class="block font-semibold text-slate-200 text-xs truncate group-hover:text-white transition">{{ user.get_full_name|default:user.email }}</span>
+                    <div class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 truncate">
+                        <span class="block font-medium text-slate-200 text-xs truncate group-hover:text-white transition-colors">{{ user.get_full_name|default:user.email }}</span>
                         <span class="text-[10px] text-slate-400 font-mono block">
                             {{ user.get_role_display|upper }}
                         </span>
                     </div>
                 </a>
-                <a href="{% url 'web_ui:logout' %}" class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-200 p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition" title="Déconnexion">
+                <a href="{% url 'web_ui:logout' %}" class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors" title="Déconnexion">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
                 </a>
             </div>
