@@ -490,7 +490,10 @@
 
     // Détection au chargement de la page (après F5 ou Ctrl+Maj+R)
     window.addEventListener('DOMContentLoaded', () => {
-        switchFilterTab('regular');
+        // Conserver l'onglet serveur actuel issu de l'URL (?tab=...)
+        const urlParams = new URLSearchParams(window.location.search);
+        const serverTab = urlParams.get('tab') || '{{ current_tab|default:"regular" }}';
+        switchFilterTab(serverTab);
         const saved = loadSavedBatchState();
         if (saved && saved.remaining && saved.remaining.length > 0) {
             const banner = document.getElementById('resumeBatchBanner');

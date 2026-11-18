@@ -50,6 +50,27 @@
             background-color: rgba(15, 23, 42, 0.65);
             backdrop-filter: blur(2px);
         }
+
+        /* Barre de recherche avec bouton d'effacement (Clear Button) */
+        .search-clear-btn {
+            position: absolute;
+            right: 0.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 9999px;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: color 0.15s, background-color 0.15s;
+        }
+        .search-clear-btn:hover {
+            color: #0f172a;
+            background-color: #f1f5f9;
+        }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
@@ -242,6 +263,71 @@
             document.querySelectorAll('aside a[href]').forEach(a => {
                 a.addEventListener('mouseenter', () => prefetchLink(a.getAttribute('href')), { passive: true });
                 a.addEventListener('touchstart', () => prefetchLink(a.getAttribute('href')), { passive: true });
+            });
+
+            // Initialisation universelle des barres de recherche (Instantanée + Bouton Effacer)
+            const searchInputs = document.querySelectorAll('input[type="text"][id^="search"], input[type="text"][id^="filter"]');
+            searchInputs.forEach(input => {
+                // Ajouter le padding à droite pour faire de la place au bouton delete
+                input.classList.add('pr-8');
+
+                // Bouton d'effacement
+                const clearBtn = document.createElement('button');
+                clearBtn.type = 'button';
+                clearBtn.className = 'search-clear-btn';
+                clearBtn.title = 'Effacer la recherche';
+                clearBtn.setAttribute('aria-label', 'Effacer la recherche');
+                clearBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>';
+
+                if (input.parentElement) {
+                    input.parentElement.classList.add('relative');
+                    input.parentElement.appendChild(clearBtn);
+                }
+
+                const toggleClearBtn = () => {
+                    if (input.value.trim().length > 0) {
+                        clearBtn.style.display = 'flex';
+                    } else {
+                        clearBtn.style.display = 'none';
+                    }
+                };
+
+                // Écoute de saisie pour afficher/masquer le bouton d'effacement
+                input.addEventListener('input', toggleClearBtn);
+                toggleClearBtn();
+
+                // Clic sur le bouton d'effacement
+                clearBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    input.value = '';
+                    toggleClearBtn();
+                    input.focus();
+                    // Déclenche l'événement input pour mettre à jour instantanément les filtres clients
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+
+                    // Si l'input fait partie d'un formulaire serveur et qu'une recherche serveur était active
+                    const form = input.closest('form');
+                    const urlParams = new URLSearchParams(window.location.search);
+                    if (form && urlParams.has(input.name || 'q')) {
+                        form.submit();
+                    }
+                });
+
+                // Empêcher la soumission involontaire du formulaire avec "Entrée" lorsque le filtrage instantané client est actif
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        // Si le champ est déjà filtré instantanément côté client et qu'il n'y a pas besoin de rechargement serveur
+                        const form = input.closest('form');
+                        if (form) {
+                            // On autorise la soumission classique uniquement si Ctrl+Enter ou si l'utilisateur souhaite explicitement chercher côté serveur
+                            // Sinon on prévient le rechargement brutal qui fait perdre le focus
+                            e.preventDefault();
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                            form.submit();
+                        }
+                    }
+                });
             });
         });
     </script>
