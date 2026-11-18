@@ -8,6 +8,8 @@ from apps.web_ui.views import (
     factures_en_attente_view,
     factures_import_view,
     factures_normalisees_view,
+    factures_rejets_view,
+    factures_supprimer_fichier_view,
     historique_imports_view,
     historique_requetes_view,
     login_view,
@@ -33,8 +35,10 @@ urlpatterns = [
     # FACTURES
     path("importer", factures_import_view, name="importer_alias"),
     path("factures/importer", factures_import_view, name="factures_import"),
+    path("factures/fichiers/supprimer", factures_supprimer_fichier_view, name="factures_supprimer_fichier"),
     path("factures/en-attente", factures_en_attente_view, name="factures_en_attente"),
     path("factures/normalisees", factures_normalisees_view, name="factures_normalisees"),
+    path("factures/rejets", factures_rejets_view, name="factures_rejets"),
     path("factures/avoirs", factures_avoirs_view, name="factures_avoirs"),
 
     # STATISTIQUES ET TABLEAU DE BORD

@@ -58,13 +58,18 @@ def root_redirect(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def factures_import_view(request: HttpRequest) -> HttpResponse:
-    """FACTURES > Importer un classeur RECAP (US-01, Section 2.8.1)."""
+    """FACTURES > Importer un classeur RECAP et gestion des fichiers importés (Section 2.8.1)."""
+    from apps.invoices.models import FichierImporte
+
+    fichiers = FichierImporte.objects.select_related("uploaded_by").order_by("-created_at")
+
     return render(
         request,
         "web_ui/factures/importer.html",
         {
             "active_menu": "factures",
             "active_submenu": "importer",
+            "fichiers_importes": fichiers,
         },
     )
 
@@ -72,16 +77,39 @@ def factures_import_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Liste des factures en attente de certification (Section 2.8.1)."""
-    factures = Facture.objects.filter(
+    factures_qs = Facture.objects.filter(
         statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
     ).prefetch_related("lignes").order_by("-updated_at")
+
+    factures_regulieres = []
+    anomalies = []
+
+    for f in factures_qs:
+        bl = (f.numero_bl or "").strip()
+        ref = (f.reference_dossier or "").strip()
+        is_anomaly = False
+        if not bl or bl == "-" or bl == ref and (ref.startswith("AF") or ref.startswith("CD") or ref.startswith("FF")):
+            is_anomaly = True
+        elif bl.startswith("AF") or bl.startswith("CD") or bl.startswith("FF"):
+            is_anomaly = True
+
+        f.is_anomaly = is_anomaly
+        if is_anomaly:
+            anomalies.append(f)
+        else:
+            factures_regulieres.append(f)
+
     return render(
         request,
         "web_ui/factures/en_attente.html",
         {
             "active_menu": "factures",
             "active_submenu": "en_attente",
-            "factures": factures,
+            "factures": factures_qs,
+            "factures_regulieres": factures_regulieres,
+            "anomalies": anomalies,
+            "count_regulieres": len(factures_regulieres),
+            "count_anomalies": len(anomalies),
         },
     )
 
@@ -97,6 +125,21 @@ def factures_normalisees_view(request: HttpRequest) -> HttpResponse:
             "active_menu": "factures",
             "active_submenu": "normalisees",
             "factures": factures,
+        },
+    )
+
+
+@login_required
+def factures_rejets_view(request: HttpRequest) -> HttpResponse:
+    """FACTURES > Factures rejetées / Erreurs de normalisation DGI."""
+    rejets = Facture.objects.filter(statut=Facture.STATUT_REJETE).prefetch_related("lignes").order_by("-updated_at")
+    return render(
+        request,
+        "web_ui/factures/rejets.html",
+        {
+            "active_menu": "factures",
+            "active_submenu": "rejets",
+            "rejets": rejets,
         },
     )
 
@@ -184,9 +227,28 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
                 messages.error(request, f"Échec de la sauvegarde : {e}")
             return redirect("web_ui:preferences")
 
-        prefs.api_mecef_url = request.POST.get("api_mecef_url", "").strip() or prefs.api_mecef_url
-        prefs.bearer_token = request.POST.get("bearer_token", "").strip()
+        # Modification des paramètres sensibles : vérification obligatoire du mot de passe administrateur
+        confirm_password = request.POST.get("confirm_password", "")
+        if not confirm_password or not request.user.check_password(confirm_password):
+            messages.error(request, "Mot de passe administrateur incorrect. Les modifications sensibles ont été rejetées.")
+            return redirect("web_ui:preferences")
+
+        # Mise à jour de l'environnement (Sandbox vs Production)
+        mode_env = request.POST.get("mode_environnement", "").strip()
+        if mode_env in (SystemPreference.MODE_SANDBOX, SystemPreference.MODE_PROD):
+            prefs.mode_environnement = mode_env
+
+        # Mise à jour AGL
+        new_token_agl = request.POST.get("bearer_token", "").strip()
+        if new_token_agl:
+            prefs.set_token_agl(new_token_agl)
         prefs.ifu_emetteur = request.POST.get("ifu_emetteur", "").strip() or prefs.ifu_emetteur
+
+        # Mise à jour COSCO
+        new_token_cosco = request.POST.get("bearer_token_cosco", "").strip()
+        if new_token_cosco:
+            prefs.set_token_cosco(new_token_cosco)
+        prefs.ifu_cosco = request.POST.get("ifu_cosco", "").strip() or prefs.ifu_cosco
 
         # Paramètres SMTP & Notifications (Section 2.2.4 & 2.2.6)
         prefs.smtp_host = request.POST.get("smtp_host", "").strip()
@@ -205,16 +267,31 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
             utilisateur=request.user,
             action="CONFIG_UPDATE",
             ip_address=request.META.get("REMOTE_ADDR"),
-            message="Mise à jour des paramètres e-MECeF et de la configuration SMTP",
+            message="Mise à jour sécurisée des paramètres fiscaux AGL/COSCO et configuration SMTP",
         )
-        messages.success(request, "Paramètres système et serveur SMTP enregistrés avec succès.")
+        messages.success(request, "Paramètres fiscaux (AGL & COSCO) et serveur SMTP enregistrés avec succès.")
+        return redirect("web_ui:preferences")
 
     # Récupération de l'état de la base et dernière sauvegarde
     import os
     import django
     from django.conf import settings
-    db_path = getattr(settings, "DB_PATH", str(settings.BASE_DIR / "db.sqlite3"))
-    db_size = f"{os.path.getsize(db_path) / 1024:.1f} Ko" if os.path.exists(db_path) else "0 Ko"
+    from django.db import connection
+
+    db_vendor = connection.vendor
+    db_engine_name = "PostgreSQL" if db_vendor == "postgresql" else "SQLite3"
+
+    if db_vendor == "postgresql":
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_size_pretty(pg_database_size(current_database()));")
+                row = cursor.fetchone()
+                db_size = row[0] if row else "Inconnue"
+        except Exception:
+            db_size = "Connecté"
+    else:
+        db_path = getattr(settings, "DB_PATH", str(settings.BASE_DIR / "db.sqlite3"))
+        db_size = f"{os.path.getsize(db_path) / 1024:.1f} Ko" if os.path.exists(db_path) else "0 Ko"
 
     backups_dir = settings.BASE_DIR / "backups"
     last_backup_info = None
@@ -241,7 +318,16 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
         "total_en_attente": Facture.objects.filter(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]).count(),
         "total_avoirs": Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).count(),
         "django_version": django.get_version(),
+        "db_engine_name": db_engine_name,
     }
+
+    def mask_token(plain_token: str | None) -> str:
+        if not plain_token:
+            return ""
+        s = plain_token.strip()
+        if len(s) <= 12:
+            return "******"
+        return f"{s[:6]}...{s[-6:]}"
 
     return render(
         request,
@@ -249,6 +335,8 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
         {
             "active_menu": "preferences",
             "prefs": prefs,
+            "masked_token_agl": mask_token(prefs.get_token_agl()),
+            "masked_token_cosco": mask_token(prefs.get_token_cosco()),
             "db_size": db_size,
             "last_backup": last_backup_info,
             "stats": stats_data,
@@ -339,10 +427,12 @@ def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
         first_name = request.POST.get("first_name", "").strip()
         last_name = request.POST.get("last_name", "").strip()
         role = request.POST.get("role", Utilisateur.ROLE_FACTURIER)
+        matricule = request.POST.get("matricule", "").strip()
+        telephone = request.POST.get("telephone", "").strip()
         service = request.POST.get("service", "Facturation Maritime").strip()
         password = request.POST.get("password", "")
 
-        if not email or "@aglgroup.com" not in email and "@" not in email:
+        if not email or ("@aglgroup.com" not in email and "@" not in email):
             messages.error(request, "Veuillez saisir une adresse email professionnelle valide.")
         elif Utilisateur.objects.filter(email=email).exists():
             messages.error(request, f"Un compte avec l'adresse {email} existe déjà.")
@@ -357,6 +447,8 @@ def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
                 first_name=first_name,
                 last_name=last_name,
                 role=role,
+                matricule=matricule or None,
+                telephone=telephone or None,
                 service=service,
                 is_staff=is_staff,
                 is_superuser=is_superuser,
@@ -377,3 +469,74 @@ def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
             "active_menu": "utilisateurs",
         },
     )
+
+
+@login_required
+def factures_supprimer_fichier_view(request: HttpRequest) -> HttpResponse:
+    """
+    Suppression d'un ou plusieurs fichiers importés avec contrôle de mot de passe et permissions.
+    - Vérification obligatoire du mot de passe de l'utilisateur connecté.
+    - Seul l'auteur du document ou un administrateur peut supprimer un fichier.
+    - Supporte la suppression unitaire et la suppression en masse (liste d'identifiants).
+    """
+    if request.method != "POST":
+        return redirect("web_ui:factures_import")
+
+    from apps.invoices.models import FichierImporte
+
+    password = request.POST.get("password", "")
+    if not password or not request.user.check_password(password):
+        messages.error(request, "Mot de passe de confirmation incorrect. Suppression annulée.")
+        return redirect("web_ui:factures_import")
+
+    # Récupérer les identifiants sélectionnés (support unitaire et sélection multiple)
+    file_ids = request.POST.getlist("file_ids")
+    single_id = request.POST.get("file_id")
+    if single_id and single_id not in file_ids:
+        file_ids.append(single_id)
+
+    if not file_ids:
+        messages.warning(request, "Aucun fichier sélectionné pour la suppression.")
+        return redirect("web_ui:factures_import")
+
+    fichiers = FichierImporte.objects.filter(id__in=file_ids).select_related("uploaded_by")
+    deleted_count = 0
+    refused_count = 0
+    deleted_names = []
+
+    is_admin = request.user.is_admin_role
+
+    for f in fichiers:
+        # Contrôle d'accès : auteur ou administrateur
+        if f.uploaded_by_id == request.user.id or is_admin:
+            nom = f.nom_original
+            # Suppression du fichier sur le disque
+            if f.fichier:
+                f.fichier.delete(save=False)
+            f.delete()
+            deleted_count += 1
+            deleted_names.append(nom)
+        else:
+            refused_count += 1
+
+    if deleted_count > 0:
+        names_str = ", ".join(deleted_names[:5])
+        if len(deleted_names) > 5:
+            names_str += f" et {len(deleted_names) - 5} autre(s)"
+
+        AuditLog.objects.create(
+            utilisateur=request.user,
+            action="PURGE_DB",
+            ip_address=request.META.get("REMOTE_ADDR"),
+            message=f"Suppression de {deleted_count} fichier(s) importé(s) ({names_str}).",
+        )
+        messages.success(request, f"{deleted_count} fichier(s) supprimé(s) avec succès.")
+
+    if refused_count > 0:
+        messages.error(
+            request,
+            f"{refused_count} fichier(s) non supprimé(s) : vous n'avez pas les droits pour supprimer les documents déposés par d'autres collaborateurs.",
+        )
+
+    return redirect("web_ui:factures_import")
+

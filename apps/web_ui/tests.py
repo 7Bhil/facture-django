@@ -73,11 +73,82 @@ class WebUiAuthAndRbacTests(TestCase):
         resp_pref = self.client.get("/preferences")
         self.assertEqual(resp_pref.status_code, 200)
         self.assertContains(resp_pref, "Configuration du système")
+        self.assertContains(resp_pref, "IFU émetteur")
+        self.assertContains(resp_pref, "IFU COSCO Bénin")
+        self.assertContains(resp_pref, "disabled")
 
         resp_users = self.client.get("/utilisateurs")
         self.assertEqual(resp_users.status_code, 200)
         self.assertContains(resp_users, "Gestion des comptes utilisateurs")
         self.assertContains(resp_users, "facturier@aglgroup.com")
+
+        resp_add = self.client.get("/utilisateurs/ajouter")
+        self.assertEqual(resp_add.status_code, 200)
+        self.assertContains(resp_add, "Créer un compte collaborateur")
+
+    def test_preferences_save_requires_admin_password(self):
+        """La mise à jour des préférences sensibles requiert le mot de passe administrateur."""
+        from apps.core.models import SystemPreference
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+
+        # 1. Échec avec mauvais mot de passe
+        post_fail = {
+            "action_type": "save_prefs",
+            "ifu_emetteur": "0202430066359",
+            "bearer_token": "nouveau_token_agl",
+            "confirm_password": "mauvais_password",
+        }
+        res_fail = self.client.post("/preferences", data=post_fail, follow=True)
+        self.assertContains(res_fail, "Mot de passe administrateur incorrect")
+
+        # 2. Succès avec bon mot de passe
+        post_ok = {
+            "action_type": "save_prefs",
+            "ifu_emetteur": "0202430066359",
+            "bearer_token": "token_agl_secret_123456789",
+            "ifu_cosco": "3202417552675",
+            "bearer_token_cosco": "token_cosco_secret_987654321",
+            "notification_email": "alerte@aglgroup.com",
+            "confirm_password": "adminpwd",
+        }
+        res_ok = self.client.post("/preferences", data=post_ok, follow=True)
+        self.assertContains(res_ok, "Paramètres fiscaux (AGL &amp; COSCO) et serveur SMTP enregistrés avec succès")
+
+        prefs = SystemPreference.get_solo()
+        # En base de données, les jetons sont chiffrés et non stockés en clair
+        self.assertTrue(prefs.bearer_token.startswith("enc::"))
+        self.assertTrue(prefs.bearer_token_cosco.startswith("enc::"))
+        self.assertEqual(prefs.get_token_agl(), "token_agl_secret_123456789")
+        self.assertEqual(prefs.get_token_cosco(), "token_cosco_secret_987654321")
+
+        # 3. Vérifier que sur la page de consultation le token est masqué (non affiché en clair)
+        res_page = self.client.get("/preferences")
+        self.assertNotContains(res_page, "token_agl_secret_123456789")
+        self.assertNotContains(res_page, "token_cosco_secret_987654321")
+        self.assertContains(res_page, "token_...456789")
+
+
+    def test_admin_can_create_user_with_extra_fields(self):
+        """Création d'un utilisateur avec matricule, téléphone et rôle."""
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+        post_data = {
+            "first_name": "Awa",
+            "last_name": "Toure",
+            "email": "awa.toure@aglgroup.com",
+            "role": "FACTURIER",
+            "matricule": "AGL-1029",
+            "telephone": "+229 97 00 11 22",
+            "service": "Facturation Maritime",
+            "password": "SecuredPassword2026!",
+        }
+        resp = self.client.post("/utilisateurs/ajouter", data=post_data, follow=True)
+        self.assertRedirects(resp, "/utilisateurs")
+        created = Utilisateur.objects.filter(email="awa.toure@aglgroup.com").first()
+        self.assertIsNotNone(created)
+        self.assertEqual(created.matricule, "AGL-1029")
+        self.assertEqual(created.telephone, "+229 97 00 11 22")
+        self.assertEqual(created.service, "Facturation Maritime")
+        self.assertTrue(created.check_password("SecuredPassword2026!"))
 
     def test_navigation_and_stats_dashboard(self):
         """Vérifie le calcul des statistiques et la consultation du registre."""
@@ -100,3 +171,91 @@ class WebUiAuthAndRbacTests(TestCase):
         self.assertContains(response, "Dossier Maritime Hors de Portée", status_code=404)
         self.assertContains(response, "ship-float", status_code=404)
         self.assertTemplateUsed(response, "404.html")
+
+    def test_fichiers_importes_display_and_deletion_security(self):
+        """Vérifie l'affichage et la suppression sécurisée avec mot de passe et permissions."""
+        from django.core.files.base import ContentFile
+        from apps.invoices.models import FichierImporte
+
+        # Créer deux autres utilisateurs
+        autre_facturier = Utilisateur.objects.create_user(
+            email="autre.facturier@aglgroup.com",
+            password="autrepassword",
+            first_name="Autre",
+            last_name="Facturier",
+            role=Utilisateur.ROLE_FACTURIER
+        )
+
+        # Créer un fichier déposé par l'utilisateur connecté (Jean Facturier)
+        f1 = FichierImporte(
+            nom_original="ALIS_FACTURATION_01.xlsx",
+            taille_octets=2048,
+            uploaded_by=self.facturier,
+            nombre_factures=10,
+        )
+        f1.fichier.save("ALIS_FACTURATION_01.xlsx", ContentFile(b"dummy content 1"), save=True)
+
+        # Créer un fichier déposé par un autre utilisateur (Autre Facturier)
+        f2 = FichierImporte(
+            nom_original="ALIS_FACTURATION_AUTRE.xlsx",
+            taille_octets=4096,
+            uploaded_by=autre_facturier,
+            nombre_factures=5,
+        )
+        f2.fichier.save("ALIS_FACTURATION_AUTRE.xlsx", ContentFile(b"dummy content 2"), save=True)
+
+        # 1. Vérification affichage sur la page /factures/importer
+        self.client.login(username="facturier@aglgroup.com", password="pwd123")
+        res_page = self.client.get("/factures/importer")
+        self.assertEqual(res_page.status_code, 200)
+        self.assertContains(res_page, "Fichiers Sources Archivés")
+        self.assertContains(res_page, "ALIS_FACTURATION_01.xlsx")
+        self.assertContains(res_page, "ALIS_FACTURATION_AUTRE.xlsx")
+
+        # 2. Tentative de suppression avec mauvais mot de passe
+        del_fail = self.client.post(
+            "/factures/fichiers/supprimer",
+            {"file_id": str(f1.id), "password": "mauvais_mot_de_passe"},
+            follow=True,
+        )
+        self.assertContains(del_fail, "Mot de passe de confirmation incorrect")
+        self.assertTrue(FichierImporte.objects.filter(id=f1.id).exists())
+
+        # 3. Facturier tente de supprimer le document d'un autre sans droit admin -> refusé
+        del_unauthorized = self.client.post(
+            "/factures/fichiers/supprimer",
+            {"file_id": str(f2.id), "password": "pwd123"},
+            follow=True,
+        )
+        msgs = [m.message for m in del_unauthorized.context["messages"]]
+        self.assertTrue(any("droits" in m for m in msgs), f"Messages trouvés: {msgs}")
+        self.assertTrue(FichierImporte.objects.filter(id=f2.id).exists())
+
+        # 4. Facturier supprime son propre document avec le bon mot de passe -> succès
+        del_success = self.client.post(
+            "/factures/fichiers/supprimer",
+            {"file_id": str(f1.id), "password": "pwd123"},
+            follow=True,
+        )
+        self.assertContains(del_success, "1 fichier(s) supprimé(s) avec succès")
+        self.assertFalse(FichierImporte.objects.filter(id=f1.id).exists())
+
+        # 5. Créer deux fichiers pour le test de suppression en masse par l'administrateur
+        f3 = FichierImporte(
+            nom_original="BULK_01.xlsx",
+            taille_octets=1024,
+            uploaded_by=autre_facturier,
+            nombre_factures=2,
+        )
+        f3.fichier.save("BULK_01.xlsx", ContentFile(b"bulk 1"), save=True)
+
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+        del_admin_bulk = self.client.post(
+            "/factures/fichiers/supprimer",
+            {"file_ids": [str(f2.id), str(f3.id)], "password": "adminpwd"},
+            follow=True,
+        )
+        self.assertContains(del_admin_bulk, "2 fichier(s) supprimé(s) avec succès")
+        self.assertFalse(FichierImporte.objects.filter(id__in=[f2.id, f3.id]).exists())
+
+

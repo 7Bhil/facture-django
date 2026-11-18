@@ -1,104 +1,395 @@
 {% extends 'base.html' %}
 
-{% block title %}Ajouter un utilisateur{% endblock %}
+{% block title %}Création de compte utilisateur{% endblock %}
 
 {% block content %}
-<div class="space-y-6 max-w-2xl">
-    <!-- En-tête sobre -->
-    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5">
-        <h1 class="text-lg font-bold text-slate-900 tracking-tight">
-            Créer un compte utilisateur
-        </h1>
-        <p class="text-xs text-slate-500 mt-0.5">
-            Attribution des droits d'accès pour les facturiers et administrateurs.
-        </p>
+<div class="space-y-6 max-w-5xl mx-auto">
+
+    <!-- En-tête sobre cockpit maritime -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center space-x-2 text-xs text-slate-500 mb-1">
+                <a href="{% url 'web_ui:utilisateurs_liste' %}" class="hover:text-slate-800 transition flex items-center space-x-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+                    </svg>
+                    <span>Utilisateurs</span>
+                </a>
+                <span>/</span>
+                <span class="text-slate-700 font-medium">Nouveau compte</span>
+            </div>
+            <h1 class="text-lg font-bold text-slate-900 tracking-tight">
+                Créer un compte collaborateur
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Provisionnement d'accès, affectation du rôle métier et génération des identifiants sécurisés.
+            </p>
+        </div>
+        <div class="flex items-center space-x-2">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+                Politique DSI AGL
+            </span>
+            <a href="{% url 'web_ui:utilisateurs_liste' %}" class="px-3 py-1.5 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5">
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+                </svg>
+                <span>Annuaire</span>
+            </a>
+        </div>
     </div>
 
-    <!-- Formulaire de Création -->
-    <form method="POST" class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-6 space-y-5">
-        {% csrf_token %}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Prénom
-                </label>
-                <input type="text" name="first_name" required placeholder="Ex: Jean" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+    <!-- Grille 2 Colonnes : Formulaire (2/3) + Carte Récapitulatif / Règles DSI (1/3) -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+
+        <!-- Formulaire de Création Principal (2/3) -->
+        <form method="POST" id="createUserForm" class="lg:col-span-2 space-y-6">
+            {% csrf_token %}
+
+            <!-- Section 1 : Identité & Contact -->
+            <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold font-mono">1</span>
+                        <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Identité Civile & Coordonnées</h2>
+                    </div>
+                    <span class="text-[11px] text-slate-400">Champs obligatoires *</span>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Prénom <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="firstNameInput" name="first_name" required placeholder="Ex: Jean" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Nom de famille <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="lastNameInput" name="last_name" required placeholder="Ex: Dossou" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                Email Professionnel AGL <span class="text-rose-500">*</span>
+                            </label>
+                            <button type="button" onclick="autoSuggestEmail()" class="text-[11px] font-semibold text-slate-600 hover:text-slate-900 flex items-center space-x-1">
+                                <svg class="w-3 h-3 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                </svg>
+                                <span>Générer d'après nom</span>
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <input type="email" id="emailInput" name="email" required placeholder="prenom.nom@aglgroup.com" class="w-full border border-slate-300 rounded-lg pl-9 pr-3.5 py-2.5 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
+                            </svg>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Identifiant unique de connexion sur l'annuaire d'entreprise.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Matricule AGL <span class="text-slate-400 font-normal text-[10px] lowercase">(optionnel)</span>
+                            </label>
+                            <input type="text" id="matriculeInput" name="matricule" placeholder="Ex: AGL-8842" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Téléphone Professionnel <span class="text-slate-400 font-normal text-[10px] lowercase">(optionnel)</span>
+                            </label>
+                            <input type="text" id="telephoneInput" name="telephone" placeholder="Ex: +229 97 00 00 00" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Nom de famille
-                </label>
-                <input type="text" name="last_name" required placeholder="Ex: Dossou" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+            <!-- Section 2 : Rôle Métier & Affectation -->
+            <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold font-mono">2</span>
+                        <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Profil d'Habilitation & Département</h2>
+                    </div>
+                    <span class="text-[11px] text-slate-400">Contrôle d'accès RBAC</span>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Rôle Métier <span class="text-rose-500">*</span>
+                            </label>
+                            <select id="roleSelect" name="role" onchange="updateRolePreview()" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                                <option value="FACTURIER" selected>Facturier (Ingestion, Contrôle, Normalisation)</option>
+                                <option value="ADMIN">Administrateur DSI (Accès Total & Préférences)</option>
+                            </select>
+                            <p id="roleDescription" class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                                Accès complet aux modules d'ingestion RECAP, génération des factures DGI et registre d'exploitation.
+                            </p>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Service / Département <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="serviceInput" name="service" value="Facturation Maritime" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                            <p class="text-[11px] text-slate-400 mt-1.5">Service d'imputation dans les journaux d'audit de sécurité.</p>
+                        </div>
+                    </div>
+                </div>
             </div>
+
+            <!-- Section 3 : Sécurité & Mot de Passe Initial -->
+            <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold font-mono">3</span>
+                        <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Authentification Initiale</h2>
+                    </div>
+                    <span class="text-[11px] text-slate-400">DSI Sécurité</span>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                Mot de Passe Initial <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="flex items-center space-x-3">
+                                <button type="button" onclick="generateRandomPassword()" class="text-xs font-semibold text-slate-900 hover:text-slate-700 flex items-center space-x-1 transition">
+                                    <svg class="w-3.5 h-3.5 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                    </svg>
+                                    <span>Générer un mot de passe fort</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <input type="password" id="userPasswordInput" name="password" required placeholder="Minimum 8 caractères sécurisés" oninput="checkPasswordStrength()" class="w-full border border-slate-300 rounded-lg pl-3.5 pr-20 py-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                            <div class="absolute inset-y-0 right-0 pr-2 flex items-center space-x-1">
+                                <button type="button" onclick="togglePasswordVisibility()" title="Afficher ou masquer" class="p-1.5 text-slate-400 hover:text-slate-600 rounded">
+                                    <svg id="eyeIcon" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                </button>
+                                <button type="button" onclick="copyGeneratedPassword()" title="Copier dans le presse-papier" class="p-1.5 text-slate-400 hover:text-slate-600 rounded">
+                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Jauge visuelle de robustesse -->
+                        <div class="mt-2 space-y-1">
+                            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                <div id="passwordStrengthBar" class="h-1.5 rounded-full transition-all duration-300 bg-slate-300" style="width: 0%"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span id="passwordStrengthText" class="text-slate-400 font-medium">Saisissez au moins 8 caractères</span>
+                                <span id="passwordCopiedNotice" class="hidden text-emerald-700 font-bold">Copié dans le presse-papier</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions du Formulaire -->
+            <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-4 flex items-center justify-between">
+                <a href="{% url 'web_ui:utilisateurs_liste' %}" class="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition">
+                    Annuler
+                </a>
+                <div class="flex items-center space-x-3">
+                    <button type="reset" onclick="resetFormPreview()" class="px-3.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+                        Réinitialiser
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-2">
+                        <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
+                        </svg>
+                        <span>Créer le compte utilisateur</span>
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- COLONNE LATERALE : Aperçu du Badge & Règles de Sécurité (1/3) -->
+        <div class="space-y-6">
+
+            <!-- Carte Badge Collaborateur en Direct -->
+            <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Aperçu du Compte</span>
+                    <span id="previewStatusBadge" class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Actif
+                    </span>
+                </div>
+                <div class="p-5 text-center">
+                    <div id="previewAvatar" class="w-16 h-16 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-lg mx-auto flex items-center justify-center font-mono shadow-xs">
+                        JD
+                    </div>
+                    <div id="previewFullName" class="text-sm font-bold text-slate-900 mt-3">Jean Dossou</div>
+                    <div id="previewEmail" class="text-xs font-mono text-slate-500 break-all mt-0.5">jean.dossou@aglgroup.com</div>
+
+                    <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-center space-x-2">
+                        <span id="previewRoleBadge" class="inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                            Facturier
+                        </span>
+                        <span id="previewServiceBadge" class="inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-medium bg-slate-50 text-slate-600 border border-slate-200 text-[10px]">
+                            Facturation Maritime
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Carte Règles & Bonnes Pratiques DSI -->
+            <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-3">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                    </svg>
+                    <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Politique de Sécurité DSI</h3>
+                </div>
+                <ul class="text-xs text-slate-600 space-y-2 leading-relaxed">
+                    <li class="flex items-start space-x-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 shrink-0"></span>
+                        <span><strong>Nom de domaine</strong> : adresse strictement sous le domaine officiel <code>@aglgroup.com</code>.</span>
+                    </li>
+                    <li class="flex items-start space-x-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 shrink-0"></span>
+                        <span><strong>Mot de passe</strong> : au moins 8 caractères avec majuscules, minuscules, chiffres et caractères spéciaux.</span>
+                    </li>
+                    <li class="flex items-start space-x-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 mt-1.5 shrink-0"></span>
+                        <span><strong>Traçabilité</strong> : toute création est consignée dans le journal d'audit avec horodatage et adresse IP.</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Lien Rapide Rôles & Droits -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 flex items-start space-x-3">
+                <svg class="w-4 h-4 text-slate-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <div class="space-y-1">
+                    <p class="font-semibold text-slate-800">Besoin de modifier des privilèges ?</p>
+                    <p class="text-[11px] text-slate-500">Les droits Administrateur donnent accès à la configuration e-MECeF et aux clés de production.</p>
+                </div>
+            </div>
+
         </div>
 
-        <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Adresse Email Professionnelle
-            </label>
-            <input type="email" name="email" required placeholder="utilisateur@aglgroup.com" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan font-mono">
-            <p class="text-[11px] text-slate-400 mt-1">L'adresse email sert d'identifiant de connexion unique.</p>
-        </div>
+    </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Rôle Métier
-                </label>
-                <select name="role" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan font-semibold text-slate-800">
-                    <option value="FACTURIER" selected>Facturier (Ingestion, Contrôle, Normalisation)</option>
-                    <option value="ADMIN">Administrateur DSI (Accès Total & Préférences)</option>
-                </select>
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Service / Département
-                </label>
-                <input type="text" name="service" value="Facturation Maritime" required class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan">
-            </div>
-        </div>
-
-        <div>
-            <div class="flex items-center justify-between mb-1">
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Mot de Passe Initial
-                </label>
-                <button type="button" onclick="generateRandomPassword()" class="text-xs font-bold text-agl-cyan hover:underline flex items-center space-x-1">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    <span>Générer un mot de passe sécurisé</span>
-                </button>
-            </div>
-            <div class="relative">
-                <input type="text" id="userPasswordInput" name="password" required placeholder="Minimum 8 caractères" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-agl-cyan font-mono">
-                <button type="button" onclick="copyGeneratedPassword()" title="Copier" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                </button>
-            </div>
-            <p id="passwordCopiedNotice" class="hidden text-[10px] text-emerald-600 font-bold mt-1">Mot de passe copié dans le presse-papier !</p>
-        </div>
-
-        <div class="pt-4 border-t border-slate-100 flex items-center justify-end space-x-3">
-            <a href="{% url 'web_ui:utilisateurs_liste' %}" class="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold transition">
-                Annuler
-            </a>
-            <button type="submit" class="px-5 py-2.5 bg-agl-blue hover:bg-agl-navy text-white rounded-lg text-xs font-bold shadow-md hover:shadow-lg transition">
-                Enregistrer l'Utilisateur
-            </button>
-        </div>
-    </form>
 </div>
 
 <script>
-    function generateRandomPassword() {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*';
-        let pwd = '';
-        for (let i = 0; i < 12; i++) {
-            pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+    // Mise à jour de l'aperçu du badge en temps réel
+    function updateBadgePreview() {
+        const first = document.getElementById('firstNameInput').value.trim();
+        const last = document.getElementById('lastNameInput').value.trim();
+        const email = document.getElementById('emailInput').value.trim();
+        const service = document.getElementById('serviceInput').value.trim();
+
+        const fullName = (first || last) ? (first + ' ' + last).trim() : 'Nouveau Collaborateur';
+        document.getElementById('previewFullName').textContent = fullName;
+
+        let initials = '';
+        if (first) initials += first.charAt(0).toUpperCase();
+        if (last) initials += last.charAt(0).toUpperCase();
+        document.getElementById('previewAvatar').textContent = initials || '--';
+
+        document.getElementById('previewEmail').textContent = email || 'adresse@aglgroup.com';
+        document.getElementById('previewServiceBadge').textContent = service || 'Facturation Maritime';
+    }
+
+    document.getElementById('firstNameInput').addEventListener('input', updateBadgePreview);
+    document.getElementById('lastNameInput').addEventListener('input', updateBadgePreview);
+    document.getElementById('emailInput').addEventListener('input', updateBadgePreview);
+    document.getElementById('serviceInput').addEventListener('input', updateBadgePreview);
+
+    function updateRolePreview() {
+        const role = document.getElementById('roleSelect').value;
+        const roleBadge = document.getElementById('previewRoleBadge');
+        const roleDesc = document.getElementById('roleDescription');
+
+        if (role === 'ADMIN') {
+            roleBadge.textContent = 'Administrateur DSI';
+            roleBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold bg-slate-900 text-white border border-slate-900';
+            roleDesc.textContent = 'Accès complet aux modules d\'administration, configuration e-MECeF, gestion des jetons DGI et création de comptes.';
+        } else {
+            roleBadge.textContent = 'Facturier';
+            roleBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200';
+            roleDesc.textContent = 'Accès complet aux modules d\'ingestion RECAP, génération des factures DGI et registre d\'exploitation.';
         }
-        document.getElementById('userPasswordInput').value = pwd;
+    }
+
+    function autoSuggestEmail() {
+        const first = document.getElementById('firstNameInput').value.trim().toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+        const last = document.getElementById('lastNameInput').value.trim().toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+
+        if (first && last) {
+            document.getElementById('emailInput').value = `${first}.${last}@aglgroup.com`;
+        } else if (last) {
+            document.getElementById('emailInput').value = `${last}@aglgroup.com`;
+        }
+        updateBadgePreview();
+    }
+
+    function generateRandomPassword() {
+        const uppercase = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        const lowercase = 'abcdefghijkmnpqrstuvwxyz';
+        const numbers = '23456789';
+        const symbols = '!@#$%&*?';
+        const allChars = uppercase + lowercase + numbers + symbols;
+
+        let pwd = '';
+        pwd += uppercase.charAt(Math.floor(Math.random() * uppercase.length));
+        pwd += lowercase.charAt(Math.floor(Math.random() * lowercase.length));
+        pwd += numbers.charAt(Math.floor(Math.random() * numbers.length));
+        pwd += symbols.charAt(Math.floor(Math.random() * symbols.length));
+
+        for (let i = pwd.length; i < 14; i++) {
+            pwd += allChars.charAt(Math.floor(Math.random() * allChars.length));
+        }
+
+        // Mélange aléatoire
+        pwd = pwd.split('').sort(() => 0.5 - Math.random()).join('');
+
+        const input = document.getElementById('userPasswordInput');
+        input.value = pwd;
+        input.type = 'text';
+        updateEyeIcon(true);
+        checkPasswordStrength();
         copyGeneratedPassword();
+    }
+
+    function togglePasswordVisibility() {
+        const input = document.getElementById('userPasswordInput');
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        updateEyeIcon(isPassword);
+    }
+
+    function updateEyeIcon(isVisible) {
+        const icon = document.getElementById('eyeIcon');
+        if (isVisible) {
+            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />';
+        } else {
+            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />';
+        }
     }
 
     function copyGeneratedPassword() {
@@ -109,6 +400,51 @@
             notice.classList.remove('hidden');
             setTimeout(() => { notice.classList.add('hidden'); }, 2500);
         });
+    }
+
+    function checkPasswordStrength() {
+        const pwd = document.getElementById('userPasswordInput').value;
+        const bar = document.getElementById('passwordStrengthBar');
+        const text = document.getElementById('passwordStrengthText');
+
+        if (!pwd) {
+            bar.style.width = '0%';
+            bar.className = 'h-1.5 rounded-full transition-all duration-300 bg-slate-300';
+            text.textContent = 'Saisissez au moins 8 caractères';
+            text.className = 'text-slate-400 font-medium';
+            return;
+        }
+
+        let score = 0;
+        if (pwd.length >= 8) score += 25;
+        if (pwd.length >= 12) score += 15;
+        if (/[A-Z]/.test(pwd)) score += 20;
+        if (/[0-9]/.test(pwd)) score += 20;
+        if (/[^A-Za-z0-9]/.test(pwd)) score += 20;
+
+        bar.style.width = score + '%';
+
+        if (score < 40) {
+            bar.className = 'h-1.5 rounded-full transition-all duration-300 bg-rose-500';
+            text.textContent = 'Sécurité faible (minimum 8 caractères requis)';
+            text.className = 'text-rose-600 font-semibold';
+        } else if (score < 75) {
+            bar.className = 'h-1.5 rounded-full transition-all duration-300 bg-amber-500';
+            text.textContent = 'Sécurité moyenne (recommandé : ajouter chiffres et symboles)';
+            text.className = 'text-amber-700 font-semibold';
+        } else {
+            bar.className = 'h-1.5 rounded-full transition-all duration-300 bg-emerald-500';
+            text.textContent = 'Sécurité excellente (conforme aux normes DSI)';
+            text.className = 'text-emerald-700 font-semibold';
+        }
+    }
+
+    function resetFormPreview() {
+        setTimeout(() => {
+            updateBadgePreview();
+            updateRolePreview();
+            checkPasswordStrength();
+        }, 50);
     }
 </script>
 {% endblock %}

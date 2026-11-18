@@ -1,9 +1,31 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block title %}Factures en attente{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
+
+    <!-- Bandeau de reprise automatique si un lot interrompu est détecté dans le navigateur -->
+    <div id="resumeBatchBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        <div class="flex items-center space-x-3">
+            <span class="w-3 h-3 rounded-full bg-amber-500 animate-pulse"></span>
+            <div>
+                <p class="text-xs font-bold text-amber-900" id="resumeBannerTitle">Transmission par lot interrompue détectée</p>
+                <p class="text-[11px] text-amber-700 mt-0.5" id="resumeBannerSubtitle">Vous pouvez reprendre directement là où le traitement s'était arrêté.</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button type="button" onclick="cancelSavedBatch()" class="px-3 py-1.5 border border-amber-300 hover:bg-amber-100/70 text-amber-900 rounded-lg text-xs font-semibold transition">
+                Abandonner ce lot
+            </button>
+            <button type="button" onclick="resumeSavedBatch()" class="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Reprendre le lot</span>
+            </button>
+        </div>
+    </div>
+
     <!-- En-tête sobre -->
     <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -11,7 +33,7 @@
                 Dossiers en attente de transmission
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Factures contrôlées localement, prêtes pour certification fiscale.
+                Factures contrôlées localement, prêtes pour certification fiscale auprès de la DGI.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
@@ -21,45 +43,149 @@
             {% if factures %}
             <button type="button" id="batchTransmitBtn" onclick="openBatchUnlockModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-1.5">
                 <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                <span>Transmettre tout le lot</span>
+                <span id="batchBtnText">Transmettre le lot régulier</span>
             </button>
             {% endif %}
         </div>
     </div>
 
-    <!-- Tableau Professionnel -->
+    <!-- Panneau de Progression et Contrôle en Direct du Lot -->
+    <div id="batchProgressBarContainer" class="hidden bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+                <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wide flex items-center space-x-2">
+                    <span id="batchStatusDot" class="w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse"></span>
+                    <span id="batchProgressLabel">Transmission du lot en cours...</span>
+                </h3>
+                <p id="batchProgressDetails" class="text-[11px] text-slate-500 font-mono mt-0.5">Préparation des requêtes...</p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button type="button" id="pauseBatchBtn" onclick="togglePauseBatch()" class="px-3 py-1.5 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5">
+                    <svg id="pauseIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span id="pauseBtnLabel">Mettre en pause</span>
+                </button>
+                <button type="button" id="stopBatchBtn" onclick="stopBatchEarly()" class="px-3 py-1.5 text-rose-600 hover:bg-rose-50 border border-transparent rounded-lg text-xs font-semibold transition">
+                    Arrêter
+                </button>
+            </div>
+        </div>
+
+        <div>
+            <div class="flex justify-between text-xs font-mono font-semibold text-slate-700 mb-1.5">
+                <span id="batchCountStats">0 / 0 traités</span>
+                <span id="batchProgressPercent" class="text-slate-900">0%</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                <div id="batchProgressBar" class="bg-slate-900 h-3 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Journal synthétique des erreurs éventuelles du lot -->
+        <div id="batchErrorLog" class="hidden bg-rose-50 border border-rose-200 rounded-lg p-3 text-xs space-y-1 max-h-32 overflow-y-auto">
+            <span class="font-bold text-rose-800 block">Dossiers rejetés par la DGI :</span>
+            <ul id="batchErrorList" class="space-y-0.5 font-mono text-[11px] text-rose-700"></ul>
+        </div>
+    </div>
+
+    <!-- Tableau Professionnel des Factures en Attente avec Onglets Réguliers / Anomalies -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
+        <div class="px-6 py-3 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <!-- Onglets de filtrage -->
+            <div class="flex items-center space-x-1 border-b md:border-b-0 border-slate-200 pb-2 md:pb-0" id="tabsFilterContainer">
+                <button type="button" onclick="switchFilterTab('regular')" id="tabRegularBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-slate-900 text-white shadow-xs">
+                    <span>Dossiers Maritimes (BL)</span>
+                    <span class="bg-slate-700 text-slate-200 px-2 py-0.5 rounded-full text-[10px] font-mono" id="badgeCountRegular">{{ count_regulieres }}</span>
+                </button>
+                <button type="button" onclick="switchFilterTab('anomaly')" id="tabAnomalyBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60">
+                    <span class="flex items-center space-x-1">
+                        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <span>Anomalies / Sans BL</span>
+                    </span>
+                    <span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" id="badgeCountAnomaly">{{ count_anomalies }}</span>
+                </button>
+                <button type="button" onclick="switchFilterTab('all')" id="tabAllBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-500 hover:text-slate-800 hover:bg-slate-200/60">
+                    <span>Tous ({{ factures|length }})</span>
+                </button>
+            </div>
+            <div class="relative">
+                <input type="text" id="searchPendingInput" placeholder="Rechercher par BL, Client, Dossier..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+        </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs" id="pendingTable">
                 <thead class="bg-slate-100/70 font-semibold text-slate-600">
                     <tr>
                         <th class="px-4 py-3">Réf Dossier</th>
                         <th class="px-4 py-3">Connaissement (BL)</th>
-                        <th class="px-4 py-3">Navire / Voyage</th>
+                        <th class="px-4 py-3">Entité Émettrice</th>
                         <th class="px-4 py-3">Client Donneur d'Ordre</th>
                         <th class="px-4 py-3 text-right">Prestations (HT)</th>
                         <th class="px-4 py-3 text-right">Débours (0%)</th>
                         <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
-                        <th class="px-4 py-3 text-center">Action</th>
+                        <th class="px-4 py-3 text-center">Actions & Contrôle</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for f in factures %}
-                    <tr class="hover:bg-slate-50/80 transition">
-                        <td class="px-4 py-3 font-mono font-bold text-agl-blue">{{ f.reference_dossier }}</td>
-                        <td class="px-4 py-3 font-mono font-medium">{{ f.numero_bl|default:"-" }}</td>
-                        <td class="px-4 py-3 text-slate-600">{{ f.nom_navire|default:"-" }} ({{ f.numero_voyage|default:"-" }})</td>
+                    <tr class="hover:bg-slate-50/80 transition pending-row" id="row-fac-{{ f.id }}" data-ref="{{ f.reference_dossier }}" data-bl="{{ f.numero_bl|default:'' }}" data-category="{% if f.is_anomaly %}anomaly{% else %}regular{% endif %}">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-900">
+                            <div>{{ f.reference_dossier }}</div>
+                            {% if f.is_anomaly %}
+                            <span class="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded mt-0.5">
+                                Sans BL (Facture directe)
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 font-mono font-medium">
+                            {% if f.numero_bl and f.numero_bl != '-' and not f.is_anomaly %}
+                                {{ f.numero_bl }}
+                            {% elif f.is_anomaly %}
+                                <span class="text-amber-800 font-semibold italic text-[11px] bg-amber-50/80 px-2 py-0.5 rounded border border-amber-200">
+                                    Facture: {{ f.numero_bl|default:f.reference_dossier }}
+                                </span>
+                            {% else %}
+                                {{ f.numero_bl|default:f.reference_dossier }}
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if f.entity == 'COSCO' or '-COSCO' in f.reference_dossier %}
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-sky-50 border border-sky-300 px-2.5 py-1 rounded-md">
+                                <span class="w-2 h-2 rounded-full bg-sky-600"></span>COSCO
+                            </span>
+                            {% elif f.entity == 'SOCOPAO' %}
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-md">
+                                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>SOCOPAO
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-md">
+                                <span class="w-2 h-2 rounded-full bg-slate-800"></span>AGL
+                            </span>
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3">
                             <div class="font-medium text-slate-800">{{ f.client_nom }}</div>
-                            <div class="text-[10px] text-slate-400 font-mono">{{ f.client_ifu|default:"Non renseigné" }}</div>
+                            {% if f.client_ifu %}
+                            <div class="text-[10px] text-slate-500 font-mono">IFU: {{ f.client_ifu }}</div>
+                            {% else %}
+                            <div class="text-[10px] text-slate-400 italic">IFU non renseigné</div>
+                            {% endif %}
                         </td>
-                        <td class="px-4 py-3 text-right font-mono">{{ f.montant_ht }} F</td>
-                        <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.montant_debours }} F</td>
-                        <td class="px-4 py-3 text-right font-mono font-black text-slate-900">{{ f.montant_ttc }} F</td>
-                        <td class="px-4 py-3 text-center">
-                            <button onclick="openAttenteUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}')" class="px-3.5 py-1.5 bg-agl-cyan hover:bg-blue-600 text-white rounded-lg text-xs font-bold shadow-xs transition flex items-center space-x-1.5 mx-auto">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                                <span>Transmettre DGI</span>
+                        <td class="px-4 py-3 text-right font-mono font-medium text-slate-800">{{ f.montant_ht|intcomma }} F</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.montant_debours|intcomma }} F</td>
+                        <td class="px-4 py-3 text-right font-mono font-black text-slate-900 text-sm">{{ f.montant_ttc|intcomma }} F</td>
+                        <td class="px-4 py-3 text-center space-x-1.5 whitespace-nowrap" id="action-cell-{{ f.id }}">
+                            <button type="button" onclick="previewInvoice({{ f.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 border border-slate-300 rounded-lg text-xs font-medium transition shadow-2xs" title="Visualiser la facture et ses rubriques">
+                                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                <span>Voir</span>
+                            </button>
+                            <a href="/api/invoices/{{ f.id }}/recap" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg text-xs font-semibold transition shadow-2xs" title="Télécharger le récapitulatif Excel pré-rempli">
+                                <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                <span>Récap Excel</span>
+                            </a>
+                            <button onclick="openAttenteUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}', {{ f.id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre cette facture unitaire à la DGI">
+                                <svg class="w-3 h-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                <span>Transmettre</span>
                             </button>
                         </td>
                     </tr>
@@ -77,58 +203,117 @@
             </table>
         </div>
     </div>
-
-    <!-- Barre de Progression du Lot -->
-    <div id="batchProgressBarContainer" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-3">
-        <div class="flex items-center justify-between text-xs font-bold text-slate-700">
-            <span id="batchProgressLabel">Transmission du lot en cours...</span>
-            <span id="batchProgressPercent" class="font-mono text-agl-blue">0%</span>
-        </div>
-        <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-            <div id="batchProgressBar" class="bg-gradient-to-r from-agl-cyan to-agl-blue h-3 rounded-full transition-all duration-300" style="width: 0%"></div>
-        </div>
-        <p id="batchProgressDetails" class="text-[11px] text-slate-400 font-mono"></p>
-    </div>
 </div>
 
-<!-- Modal Code Déblocage -->
-<div id="attenteUnlockModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
-        <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-            <span class="font-bold text-xs uppercase tracking-wide">Validation Fiscale DGI</span>
-            <button type="button" onclick="closeAttenteModal()" class="text-slate-400 hover:text-white">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
+<!-- Modal Visualisation / Détail Facture avant normalisation -->
+<dialog id="previewModal" class="m-auto w-full max-w-2xl rounded-xl p-0 shadow-2xl border border-slate-300 backdrop:bg-slate-900/60">
+    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
+        <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Aperçu Facture Provisoire</span>
+            <h3 class="text-sm font-bold font-mono text-white" id="pvRef">-</h3>
         </div>
-        <div class="p-6 space-y-4">
-            <p class="text-xs text-slate-600">
-                Transmission de la facture <span id="attenteDossierRef" class="font-bold font-mono text-agl-blue"></span> vers la passerelle fiscale e-MECeF.
-            </p>
+        <button type="button" onclick="document.getElementById('previewModal').close()" class="text-slate-400 hover:text-white p-1">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <div class="p-5 space-y-4 text-xs max-h-[70vh] overflow-y-auto">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
             <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">Code d'autorisation DSI</label>
-                <input type="password" id="attenteCodeInput" placeholder="Code secret" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-agl-cyan">
+                <span class="text-[10px] text-slate-400 block">Connaissement (BL)</span>
+                <span class="font-mono font-bold text-slate-800" id="pvBl">-</span>
             </div>
-            <div id="attenteErrorMsg" class="hidden text-xs text-rose-600 font-semibold"></div>
+            <div>
+                <span class="text-[10px] text-slate-400 block">Entité</span>
+                <span class="font-bold text-slate-800" id="pvEntity">-</span>
+            </div>
+            <div>
+                <span class="text-[10px] text-slate-400 block">Navire / Voyage</span>
+                <span class="text-slate-800" id="pvVessel">-</span>
+            </div>
+            <div>
+                <span class="text-[10px] text-slate-400 block">Client</span>
+                <span class="font-semibold text-slate-800" id="pvClient">-</span>
+            </div>
         </div>
-        <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end space-x-2">
-            <button type="button" onclick="closeAttenteModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100">
-                Annuler
-            </button>
-            <button type="button" id="confirmAttenteBtn" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow transition">
-                Confirmer l'envoi
-            </button>
+
+        <div class="border border-slate-200 rounded-lg overflow-hidden">
+            <div class="bg-slate-100 px-3 py-2 font-semibold text-slate-700 text-xs border-b border-slate-200">
+                Rubriques tarifaires de la facture
+            </div>
+            <table class="min-w-full divide-y divide-slate-200 text-xs">
+                <thead class="bg-slate-50 font-semibold text-slate-600">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Désignation</th>
+                        <th class="px-3 py-2 text-center w-20">Groupe</th>
+                        <th class="px-3 py-2 text-right w-24">Montant HT</th>
+                        <th class="px-3 py-2 text-right w-24">TVA (18%)</th>
+                        <th class="px-3 py-2 text-right w-24">Montant TTC</th>
+                    </tr>
+                </thead>
+                <tbody id="pvItemsTbody" class="divide-y divide-slate-100 bg-white"></tbody>
+                <tfoot class="bg-slate-50 border-t border-slate-200 font-bold">
+                    <tr>
+                        <td colspan="2" class="px-3 py-2 text-right text-slate-600 font-medium">Totaux ventilés :</td>
+                        <td class="px-3 py-2 text-right font-mono text-slate-800" id="pvTotalHt">-</td>
+                        <td class="px-3 py-2 text-right font-mono text-emerald-700" id="pvTotalTva">-</td>
+                        <td class="px-3 py-2 text-right font-mono text-slate-900 font-bold" id="pvTotalTtc">-</td>
+                    </tr>
+                </tfoot>
+            </table>
         </div>
     </div>
-</div>
+    <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+        <a id="pvRecapBtn" href="#" class="px-3 py-1.5 border border-slate-300 hover:bg-white text-slate-700 rounded-lg text-xs font-semibold transition">
+            Télécharger Récap Excel
+        </a>
+        <button type="button" onclick="document.getElementById('previewModal').close()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
+            Fermer
+        </button>
+    </div>
+</dialog>
+
+<!-- Modal Code Déblocage / Autorisation Fiscale -->
+<dialog id="attenteUnlockModal" class="m-auto w-full max-w-md rounded-xl p-0 shadow-2xl border border-slate-300 backdrop:bg-slate-900/60">
+    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <span class="font-bold text-xs uppercase tracking-wide">Validation Fiscale DGI</span>
+        <button type="button" onclick="closeAttenteModal()" class="text-slate-400 hover:text-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <div class="p-6 space-y-4">
+        <p class="text-xs text-slate-600">
+            Transmission sécurisée vers la passerelle fiscale e-MECeF pour : <br>
+            <span id="attenteDossierRef" class="font-bold font-mono text-slate-900 mt-1 block"></span>
+        </p>
+        <div>
+            <label for="attenteCodeInput" class="block text-xs font-bold text-slate-700 mb-1">Mot de passe du compte / Code d'autorisation</label>
+            <input type="password" id="attenteCodeInput" placeholder="Saisissez votre mot de passe de compte" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-slate-900">
+        </div>
+        <div id="attenteErrorMsg" class="hidden text-xs text-rose-600 font-semibold"></div>
+    </div>
+    <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end space-x-2">
+        <button type="button" onclick="closeAttenteModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
+            Annuler
+        </button>
+        <button type="button" id="confirmAttenteBtn" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow transition flex items-center space-x-1.5">
+            <span id="confirmAttenteSpinner" class="hidden w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+            <span id="confirmAttenteBtnText">Confirmer l'envoi</span>
+        </button>
+    </div>
+</dialog>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-    let activeTarget = null;
+    const BATCH_STORAGE_KEY = 'agl_batch_transmission_state';
     let isBatchMode = false;
-    const pendingInvoices = [
+    let activeTarget = null;
+    let batchIsPaused = false;
+    let batchShouldStop = false;
+
+    const allInvoices = [
         {% for f in factures %}
-        { id: {{ f.id }}, entity: "{{ f.entity }}", ref: "{{ f.reference_dossier }}" },
+        { id: {{ f.id }}, entity: "{{ f.entity }}", ref: "{{ f.reference_dossier }}", bl: "{{ f.numero_bl|default:'' }}" },
         {% endfor %}
     ];
 
@@ -147,89 +332,381 @@
         return cookieValue;
     }
 
-    window.openAttenteUnlockModal = function(entity, dossierRef) {
+    let currentTab = 'regular';
+
+    window.switchFilterTab = function(tabName) {
+        currentTab = tabName;
+        const btnReg = document.getElementById('tabRegularBtn');
+        const btnAnom = document.getElementById('tabAnomalyBtn');
+        const btnAll = document.getElementById('tabAllBtn');
+        const batchBtnText = document.getElementById('batchBtnText');
+
+        btnReg.className = tabName === 'regular'
+            ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-slate-900 text-white shadow-xs'
+            : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60';
+        btnAnom.className = tabName === 'anomaly'
+            ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-amber-600 text-white shadow-xs'
+            : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60';
+        btnAll.className = tabName === 'all'
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-white bg-slate-900 shadow-xs'
+            : 'px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-500 hover:text-slate-800 hover:bg-slate-200/60';
+
+        if (batchBtnText) {
+            if (tabName === 'regular') batchBtnText.textContent = "Transmettre le lot régulier ({{ count_regulieres }})";
+            else if (tabName === 'anomaly') batchBtnText.textContent = "Transmettre les anomalies ({{ count_anomalies }})";
+            else batchBtnText.textContent = "Transmettre tout le lot ({{ factures|length }})";
+        }
+
+        applyFilters();
+    };
+
+    function applyFilters() {
+        const q = (searchInput ? searchInput.value : '').toLowerCase().trim();
+        document.querySelectorAll('.pending-row').forEach(row => {
+            const cat = row.getAttribute('data-category');
+            const text = row.textContent.toLowerCase();
+            const matchesSearch = text.includes(q);
+            let matchesTab = true;
+            if (currentTab === 'regular') matchesTab = (cat === 'regular');
+            else if (currentTab === 'anomaly') matchesTab = (cat === 'anomaly');
+            row.style.display = (matchesTab && matchesSearch) ? '' : 'none';
+        });
+    }
+
+    /* ---------- Recherche en Temps Réel ---------- */
+    const searchInput = document.getElementById('searchPendingInput');
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+    }
+
+    /* ---------- Visualisation Pré-certification ---------- */
+    window.previewInvoice = async function(invId) {
+        try {
+            const res = await fetch(`/api/invoices/${invId}`);
+            const data = await res.json();
+            if (res.ok && data.success && data.data) {
+                const inv = data.data;
+                document.getElementById('pvRef').textContent = inv.reference_dossier || inv.dossier_ref || '-';
+                document.getElementById('pvBl').textContent = inv.numero_bl || inv.bl_number || '-';
+                document.getElementById('pvEntity').textContent = inv.entity || 'AGL';
+                document.getElementById('pvVessel').textContent = `${inv.nom_navire || inv.vessel_name || '-'} (${inv.numero_voyage || inv.voyage || '-'})`;
+                document.getElementById('pvClient').textContent = `${inv.client_nom || inv.client_name || '-'} (IFU: ${inv.client_ifu || 'Non renseigné'})`;
+
+                const tbody = document.getElementById('pvItemsTbody');
+                tbody.innerHTML = '';
+                let sumHt = 0;
+                let sumTva = 0;
+                let sumTtc = 0;
+
+                (inv.items || []).forEach(it => {
+                    const tg = (it.groupe_taxe || it.tax_group || 'B').toUpperCase();
+                    const lineTtc = Number(it.total_ligne_ttc || it.line_total_ttc || 0);
+                    let lineHt = lineTtc;
+                    let lineTva = 0;
+                    if (tg === 'B') {
+                        lineHt = Math.round((lineTtc / 1.18) * 100) / 100;
+                        lineTva = Math.round((lineTtc - lineHt) * 100) / 100;
+                    }
+                    sumHt += lineHt;
+                    sumTva += lineTva;
+                    sumTtc += lineTtc;
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50';
+                    tr.innerHTML = `
+                        <td class="px-3 py-2 text-slate-800 font-medium">${it.designation || it.name || 'Prestation'}</td>
+                        <td class="px-3 py-2 text-center font-mono font-bold text-slate-700">Groupe ${tg}</td>
+                        <td class="px-3 py-2 text-right font-mono text-slate-700">${lineHt.toLocaleString('fr-FR')} F</td>
+                        <td class="px-3 py-2 text-right font-mono ${lineTva > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-400'}">${lineTva > 0 ? lineTva.toLocaleString('fr-FR') + ' F' : '-'}</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold text-slate-900">${lineTtc.toLocaleString('fr-FR')} F</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                const totalHtDisplay = inv.montant_ht ? Number(inv.montant_ht) : sumHt;
+                const totalTvaDisplay = inv.montant_tva ? Number(inv.montant_tva) : sumTva;
+                const totalTtcDisplay = inv.montant_ttc ? Number(inv.montant_ttc) : sumTtc;
+
+                document.getElementById('pvTotalHt').textContent = `${totalHtDisplay.toLocaleString('fr-FR')} F`;
+                document.getElementById('pvTotalTva').textContent = `${totalTvaDisplay.toLocaleString('fr-FR')} F`;
+                document.getElementById('pvTotalTtc').textContent = `${totalTtcDisplay.toLocaleString('fr-FR')} F`;
+                document.getElementById('pvRecapBtn').href = `/api/invoices/${inv.id}/recap`;
+                document.getElementById('previewModal').showModal();
+            }
+        } catch (e) {
+            alert('Impossible de charger les détails : ' + e.message);
+        }
+    };
+
+    /* ---------- Modale Autorisation Fiscale ---------- */
+    window.openAttenteUnlockModal = function(entity, dossierRef, invoiceId) {
         isBatchMode = false;
-        activeTarget = { entity, dossierRef };
+        activeTarget = { entity, dossierRef, id: invoiceId };
         document.getElementById('attenteDossierRef').textContent = dossierRef;
         document.getElementById('attenteCodeInput').value = '';
         document.getElementById('attenteErrorMsg').classList.add('hidden');
-        document.getElementById('attenteUnlockModal').classList.remove('hidden');
+        document.getElementById('attenteUnlockModal').showModal();
+        document.getElementById('attenteCodeInput').focus();
     };
 
     window.openBatchUnlockModal = function() {
-        if (pendingInvoices.length === 0) return;
+        if (allInvoices.length === 0) return;
         isBatchMode = true;
-        document.getElementById('attenteDossierRef').textContent = `Lot complet (${pendingInvoices.length} factures)`;
+        document.getElementById('attenteDossierRef').textContent = `Lot complet (${allInvoices.length} factures)`;
         document.getElementById('attenteCodeInput').value = '';
         document.getElementById('attenteErrorMsg').classList.add('hidden');
-        document.getElementById('attenteUnlockModal').classList.remove('hidden');
+        document.getElementById('attenteUnlockModal').showModal();
+        document.getElementById('attenteCodeInput').focus();
     };
 
     window.closeAttenteModal = function() {
-        document.getElementById('attenteUnlockModal').classList.add('hidden');
+        document.getElementById('attenteUnlockModal').close();
         activeTarget = null;
-        isBatchMode = false;
     };
+
+    /* ---------- Moteur de Transmission Résilient ---------- */
+    function loadSavedBatchState() {
+        try {
+            const raw = localStorage.getItem(BATCH_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function saveBatchState(state) {
+        try {
+            localStorage.setItem(BATCH_STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+    }
+
+    function clearBatchState() {
+        try {
+            localStorage.removeItem(BATCH_STORAGE_KEY);
+        } catch (e) {}
+    }
+
+    // Détection au chargement de la page (après F5 ou Ctrl+Maj+R)
+    window.addEventListener('DOMContentLoaded', () => {
+        switchFilterTab('regular');
+        const saved = loadSavedBatchState();
+        if (saved && saved.remaining && saved.remaining.length > 0) {
+            const banner = document.getElementById('resumeBatchBanner');
+            document.getElementById('resumeBannerSubtitle').textContent =
+                `${saved.completed || 0} normalisée(s), ${saved.remaining.length} restante(s). Cliquez pour reprendre.`;
+            banner.classList.remove('hidden');
+        }
+    });
+
+    window.cancelSavedBatch = function() {
+        clearBatchState();
+        document.getElementById('resumeBatchBanner').classList.add('hidden');
+    };
+
+    window.resumeSavedBatch = function() {
+        const saved = loadSavedBatchState();
+        if (!saved) return;
+        document.getElementById('resumeBatchBanner').classList.add('hidden');
+        isBatchMode = true;
+        document.getElementById('attenteDossierRef').textContent = `Reprise du lot (${saved.remaining.length} restantes)`;
+        document.getElementById('attenteCodeInput').value = '';
+        document.getElementById('attenteErrorMsg').classList.add('hidden');
+        document.getElementById('attenteUnlockModal').showModal();
+        document.getElementById('attenteCodeInput').focus();
+    };
+
+    window.togglePauseBatch = function() {
+        batchIsPaused = !batchIsPaused;
+        const btn = document.getElementById('pauseBtnLabel');
+        const dot = document.getElementById('batchStatusDot');
+        const icon = document.getElementById('pauseIcon');
+        if (batchIsPaused) {
+            btn.textContent = 'Reprendre le lot';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+            document.getElementById('batchProgressLabel').textContent = 'Transmission en pause';
+        } else {
+            btn.textContent = 'Mettre en pause';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse';
+            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+            document.getElementById('batchProgressLabel').textContent = 'Transmission du lot en cours...';
+        }
+    };
+
+    window.stopBatchEarly = function() {
+        batchShouldStop = true;
+        batchIsPaused = false;
+    };
+
+    const attenteCodeInput = document.getElementById('attenteCodeInput');
+    if (attenteCodeInput) {
+        attenteCodeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('confirmAttenteBtn').click();
+            }
+        });
+    }
 
     document.getElementById('confirmAttenteBtn').addEventListener('click', async () => {
         const code = document.getElementById('attenteCodeInput').value.trim();
         if (!code) {
             const err = document.getElementById('attenteErrorMsg');
-            err.textContent = "Veuillez saisir votre code d'autorisation.";
+            err.textContent = "Veuillez saisir votre mot de passe de compte pour autoriser l'envoi.";
             err.classList.remove('hidden');
             return;
         }
 
+        const confirmBtn = document.getElementById('confirmAttenteBtn');
+        const confirmBtnText = document.getElementById('confirmAttenteBtnText');
+        const confirmSpinner = document.getElementById('confirmAttenteSpinner');
+
+        if (confirmBtn) confirmBtn.disabled = true;
+        if (confirmSpinner) confirmSpinner.classList.remove('hidden');
+        if (confirmBtnText) confirmBtnText.textContent = "Transmission...";
+
         const csrftoken = getCookie('csrftoken') || '';
 
-        if (!isBatchMode) {
-            try {
-                const res = await fetch('/api/normalize', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': csrftoken,
-                        'X-Unlock-Code': code
-                    },
-                    body: JSON.stringify({
-                        entity: activeTarget.entity || 'AGL',
-                        dossier_ref: activeTarget.dossierRef
-                    })
-                });
+    /* ---------- Animation et Décrémentation Fluide ---------- */
+    function markRowCertified(invoiceId, mecefCode) {
+        const row = document.getElementById(`row-fac-${invoiceId}`);
+        if (!row) return;
 
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    closeAttenteModal();
-                    alert('Certification validee avec succes ! Code MECeF: ' + (data.data?.code_mecef || data.code_mecef));
-                    window.location.href = "{% url 'web_ui:factures_normalisees' %}";
+        // 1. Badge de statut instantané avec liens PDF et Excel dans la cellule action
+        const actionCell = document.getElementById(`action-cell-${invoiceId}`) || row.querySelector('td:last-child');
+        if (actionCell) {
+            actionCell.innerHTML = `
+                <div class="inline-flex items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1 px-2 py-1 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded text-xs font-bold shadow-2xs">
+                        <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        <span>Certifié</span>
+                    </span>
+                    <a href="/api/invoices/${invoiceId}/pdf" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-medium transition shadow-2xs" title="Télécharger la facture normalisée A4 certifiée">
+                        <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <span>PDF A4</span>
+                    </a>
+                </div>
+            `;
+        }
+
+        // 2. Animation verte
+        row.style.transition = 'all 0.5s ease';
+        row.classList.remove('hover:bg-slate-50/80');
+        row.classList.add('bg-emerald-50');
+
+        // 3. Décrémentation dynamique des compteurs d'onglets
+        const cat = row.getAttribute('data-category') || 'regular';
+        const badgeReg = document.getElementById('badgeCountRegular');
+        const badgeAnom = document.getElementById('badgeCountAnomaly');
+        const badgeTotal = document.getElementById('pendingCountBadge');
+
+        if (cat === 'regular' && badgeReg) {
+            let cr = parseInt(badgeReg.textContent || '0', 10);
+            if (cr > 0) badgeReg.textContent = cr - 1;
+        } else if (cat === 'anomaly' && badgeAnom) {
+            let ca = parseInt(badgeAnom.textContent || '0', 10);
+            if (ca > 0) badgeAnom.textContent = ca - 1;
+        }
+
+        if (badgeTotal) {
+            let cur = parseInt(badgeTotal.textContent || '0', 10);
+            if (cur > 0) badgeTotal.textContent = `${cur - 1} en instance`;
+        }
+
+        // 4. Disparition fluide (Fade-out) après 2.5s pour laisser le temps de voir la réussite et le bouton PDF
+        setTimeout(() => {
+            row.style.opacity = '0';
+            row.style.transform = 'translateX(20px)';
+            setTimeout(() => {
+                row.remove();
+            }, 400);
+        }, 2500);
+    }
+
+    if (!isBatchMode) {
+        // Mode Unitaire
+        try {
+            const targetId = activeTarget.id;
+            const res = await fetch('/api/normalize', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
+                    'X-Unlock-Code': code
+                },
+                body: JSON.stringify({
+                    entity: activeTarget.entity || 'AGL',
+                    dossier_ref: activeTarget.dossierRef
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                closeAttenteModal();
+                const mecef = data.data?.code_mecef || data.code_mecef || 'MECeF-OK';
+                if (targetId) {
+                    markRowCertified(targetId, mecef);
                 } else {
-                    const err = document.getElementById('attenteErrorMsg');
-                    err.textContent = data.message || "Echec de normalisation.";
-                    err.classList.remove('hidden');
+                    const foundRow = document.querySelector(`tr[data-ref="${activeTarget.dossierRef}"]`);
+                    if (foundRow) {
+                        const rowId = foundRow.id.replace('row-fac-', '');
+                        markRowCertified(rowId, mecef);
+                    }
                 }
-            } catch (e) {
+            } else {
                 const err = document.getElementById('attenteErrorMsg');
-                err.textContent = "Erreur reseau : " + e.message;
+                err.textContent = data.message || "Échec de normalisation.";
                 err.classList.remove('hidden');
             }
-        } else {
-            // Traitement par lot avec barre de progression
+        } catch (e) {
+            const err = document.getElementById('attenteErrorMsg');
+            err.textContent = "Erreur réseau : " + e.message;
+            err.classList.remove('hidden');
+        } finally {
+            if (confirmBtn) confirmBtn.disabled = false;
+            if (confirmSpinner) confirmSpinner.classList.add('hidden');
+            if (confirmBtnText) confirmBtnText.textContent = "Confirmer l'envoi";
+        }
+    } else {
+            // Mode Lot avec Persistance, Pause et Reprise
             closeAttenteModal();
+            let saved = loadSavedBatchState();
+            let queue = (saved && saved.remaining && saved.remaining.length > 0) ? saved.remaining : [...allInvoices];
+            const totalInitial = (saved && saved.total) ? saved.total : queue.length;
+            let completedCount = (saved && saved.completed) ? saved.completed : 0;
+            let errorItems = (saved && saved.errors) ? saved.errors : [];
+
             const container = document.getElementById('batchProgressBarContainer');
             const bar = document.getElementById('batchProgressBar');
             const percentText = document.getElementById('batchProgressPercent');
             const detailsText = document.getElementById('batchProgressDetails');
+            const countStats = document.getElementById('batchCountStats');
+            const errLog = document.getElementById('batchErrorLog');
+            const errList = document.getElementById('batchErrorList');
 
             container.classList.remove('hidden');
-            let successCount = 0;
-            let errorCount = 0;
+            batchIsPaused = false;
+            batchShouldStop = false;
 
-            for (let i = 0; i < pendingInvoices.length; i++) {
-                const inv = pendingInvoices[i];
-                const pct = Math.round(((i + 1) / pendingInvoices.length) * 100);
+            while (queue.length > 0) {
+                if (batchShouldStop) {
+                    detailsText.textContent = 'Transmission arrêtée par l\'utilisateur.';
+                    break;
+                }
+
+                while (batchIsPaused) {
+                    await new Promise(r => setTimeout(r, 400));
+                    if (batchShouldStop) break;
+                }
+                if (batchShouldStop) break;
+
+                const inv = queue[0];
+                const currentIndex = totalInitial - queue.length + 1;
+                const pct = Math.round(((totalInitial - queue.length) / totalInitial) * 100);
+
                 bar.style.width = pct + '%';
                 percentText.textContent = pct + '%';
-                detailsText.textContent = `Transmission (${i + 1}/${pendingInvoices.length}) : Dossier ${inv.ref}...`;
+                countStats.textContent = `${completedCount} / ${totalInitial} normalisés`;
+                detailsText.textContent = `Transmission (${currentIndex}/${totalInitial}) : ${inv.ref} (${inv.entity})...`;
 
                 try {
                     const res = await fetch('/api/normalize', {
@@ -245,20 +722,65 @@
                         })
                     });
                     const data = await res.json();
+
                     if (res.ok && data.success) {
-                        successCount++;
+                        completedCount++;
+                        queue.shift(); // Retrait de la file
+                        const mecef = data.data?.code_mecef || data.code_mecef || 'MECeF-OK';
+                        markRowCertified(inv.id, mecef);
                     } else {
-                        errorCount++;
+                        // Diagnostic de l'erreur
+                        if (res.status === 401 || res.status === 403) {
+                            alert("Jeton DGI invalide ou expiré pour l'entité " + (inv.entity || 'AGL') + ". Le lot est suspendu pour vérification des paramètres.");
+                            batchIsPaused = true;
+                            togglePauseBatch();
+                            break;
+                        } else if (res.status >= 500) {
+                            // Erreur serveur DGI / Coupure : pause automatique sécurisée
+                            detailsText.textContent = `Serveur DGI injoignable (${res.status}). Lot suspendu automatiquement.`;
+                            batchIsPaused = true;
+                            togglePauseBatch();
+                            break;
+                        } else {
+                            // Rejet métier 400 (ex: IFU client) : isoler et continuer le lot
+                            errorItems.push({ ref: inv.ref, msg: data.message || 'Rejet métier DGI' });
+                            queue.shift();
+                            errLog.classList.remove('hidden');
+                            const li = document.createElement('li');
+                            li.textContent = `• ${inv.ref} : ${data.message || 'Rejeté'}`;
+                            errList.appendChild(li);
+                        }
                     }
                 } catch (e) {
-                    errorCount++;
+                    detailsText.textContent = "Erreur réseau locale : " + e.message + ". Lot en pause.";
+                    batchIsPaused = true;
+                    togglePauseBatch();
+                    break;
                 }
+
+                // Sauvegarde de l'état persistant dans le navigateur
+                saveBatchState({
+                    total: totalInitial,
+                    completed: completedCount,
+                    remaining: queue,
+                    errors: errorItems
+                });
+
+                // Petit délai pour la fluidité
+                await new Promise(r => setTimeout(r, 250));
             }
 
-            detailsText.textContent = `Termine : ${successCount} reussies, ${errorCount} echecs.`;
-            setTimeout(() => {
-                window.location.href = "{% url 'web_ui:factures_normalisees' %}";
-            }, 1200);
+            // Fin de boucle
+            if (queue.length === 0) {
+                clearBatchState();
+                bar.style.width = '100%';
+                percentText.textContent = '100%';
+                countStats.textContent = `${completedCount} / ${totalInitial} normalisés`;
+                detailsText.textContent = `Traitement terminé : ${completedCount} certifiée(s), ${errorItems.length} rejet(s).`;
+                setTimeout(() => {
+                    window.location.href = "{% url 'web_ui:factures_normalisees' %}";
+                }, 1500);
+            }
         }
     });
 </script>

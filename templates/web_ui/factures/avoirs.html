@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block title %}Factures d'avoir{% endblock %}
 
@@ -23,8 +24,18 @@
 
     <!-- Tableau du Registre des Avoirs -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 overflow-hidden">
+        <div class="px-6 py-3.5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Avoirs Fiscaux Enregistrés</h3>
+            </div>
+            <div class="relative">
+                <input type="text" id="searchAvoirsInput" placeholder="Rechercher par BL, Client, Réf, MECeF..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-purple-500">
+                <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+        </div>
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs" id="avoirsTable">
                 <thead class="bg-slate-100/70 font-semibold text-slate-600">
                     <tr>
                         <th class="px-4 py-3">Réf Avoir</th>
@@ -37,8 +48,13 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for a in avoirs %}
-                    <tr class="hover:bg-slate-50/80 transition">
-                        <td class="px-4 py-3 font-mono font-bold text-agl-blue">{{ a.reference_dossier }}</td>
+                    <tr class="hover:bg-slate-50/80 transition avoir-row">
+                        <td class="px-4 py-3 font-mono font-bold text-agl-blue">
+                            <div>{{ a.reference_dossier }}</div>
+                            {% if a.numero_bl %}
+                            <div class="text-[10px] text-slate-400 font-mono">BL: {{ a.numero_bl }}</div>
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3">
                             {% if a.facture_origine %}
                             <a href="/api/invoices/{{ a.facture_origine.id }}/pdf" target="_blank" title="Voir la facture d'origine" class="inline-flex items-center space-x-1 font-mono text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded text-[11px] font-semibold transition">
@@ -52,7 +68,7 @@
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 font-medium text-slate-800">{{ a.client_nom }}</td>
-                        <td class="px-4 py-3 text-right font-mono font-black text-rose-700">-{{ a.montant_ttc }} F</td>
+                        <td class="px-4 py-3 text-right font-mono font-black text-rose-700 text-sm">-{{ a.montant_ttc|intcomma }} F</td>
                         <td class="px-4 py-3 text-center">
                             <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
                                 {{ a.statut }}
@@ -80,4 +96,20 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const searchInput = document.getElementById('searchAvoirsInput');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            const q = e.target.value.toLowerCase().trim();
+            const rows = document.querySelectorAll('.avoir-row');
+            rows.forEach(r => {
+                const text = r.textContent.toLowerCase();
+                r.style.display = text.includes(q) ? '' : 'none';
+            });
+        });
+    }
+</script>
 {% endblock %}

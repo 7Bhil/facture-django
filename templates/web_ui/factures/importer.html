@@ -176,6 +176,176 @@
             </div>
         </div>
     </div>
+
+    <!-- Répertoire des Fichiers Déposés / Historique des Uploads avec Suppression Sécurisée -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <div class="flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                    </svg>
+                    <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                        Fichiers Sources Archivés ({{ fichiers_importes|length }})
+                    </h2>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                    Dépôts réalisés par les facturiers et administrateurs. Suppression soumise à authentification par mot de passe.
+                </p>
+            </div>
+
+            <!-- Barre d'actions collective -->
+            <div class="flex items-center space-x-2">
+                <button type="button" id="bulkDeleteBtn" onclick="openBulkDeleteModal()" disabled class="px-3.5 py-1.5 bg-rose-600 disabled:bg-slate-200 text-white disabled:text-slate-400 rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-1.5 cursor-not-allowed" title="Sélectionnez au moins un fichier à supprimer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    <span id="bulkDeleteText">Supprimer la sélection</span>
+                </button>
+            </div>
+        </div>
+
+        {% if fichiers_importes %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead class="bg-slate-100/60 font-semibold text-slate-600">
+                    <tr>
+                        <th class="px-4 py-3 w-10 text-center">
+                            <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAllFiles(this)" class="rounded border-slate-300 text-slate-900 focus:ring-slate-900">
+                        </th>
+                        <th class="px-4 py-3">Nom du Fichier</th>
+                        <th class="px-4 py-3">Déposé par</th>
+                        <th class="px-4 py-3">Date & Heure</th>
+                        <th class="px-4 py-3">Taille</th>
+                        <th class="px-4 py-3 text-center">Factures Associées</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 bg-white">
+                    {% for f in fichiers_importes %}
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="px-4 py-3 text-center">
+                            {% if f.uploaded_by_id == user.id or user.is_admin_role %}
+                            <input type="checkbox" name="selected_file_item" value="{{ f.id }}" data-filename="{{ f.nom_original }}" onchange="updateBulkDeleteState()" class="file-item-checkbox rounded border-slate-300 text-slate-900 focus:ring-slate-900">
+                            {% else %}
+                            <span class="inline-block w-4 h-4 text-slate-300" title="Suppression restreinte à l'auteur ou à l'administrateur">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-slate-900 flex items-center space-x-2">
+                            <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                            <span class="font-mono text-xs">{{ f.nom_original }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-700">
+                            <div class="flex items-center space-x-1.5">
+                                <span class="font-medium">{{ f.uploaded_by.get_full_name|default:f.uploaded_by.email }}</span>
+                                {% if f.uploaded_by_id == user.id %}
+                                <span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200">Moi</span>
+                                {% endif %}
+                            </div>
+                            <span class="text-[10px] text-slate-400 font-mono">{{ f.uploaded_by.email }}</span>
+                        </td>
+                        <td class="px-4 py-3 font-mono text-slate-600">{{ f.created_at|date:"d/m/Y H:i" }}</td>
+                        <td class="px-4 py-3 font-mono text-slate-700">{{ f.taille_lisible }}</td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                                {{ f.nombre_factures }} facture(s)
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            <div class="flex items-center justify-end space-x-2">
+                                {% if f.fichier %}
+                                <a href="{{ f.fichier.url }}" download="{{ f.nom_original }}" class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded transition" title="Télécharger le fichier original">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                    </svg>
+                                </a>
+                                {% endif %}
+
+                                {% if f.uploaded_by_id == user.id or user.is_admin_role %}
+                                <button type="button" onclick="openSingleDeleteModal('{{ f.id }}', '{{ f.nom_original|escapejs }}')" class="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition" title="Supprimer ce document">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                </button>
+                                {% else %}
+                                <span class="p-1.5 text-slate-300 cursor-not-allowed" title="Seul l'auteur ou l'administrateur peut supprimer ce document">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                    </svg>
+                                </span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-slate-500">
+            <svg class="w-8 h-8 text-slate-300 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <p class="text-xs font-medium text-slate-700">Aucun classeur archivé pour le moment</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Les fichiers Excel que vous déposez apparaîtront ici pour traçabilité et téléchargement.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Modal Sécurisé de Suppression de Fichier(s) avec Saisie de Mot de Passe -->
+<div id="deleteFilesModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
+        <form method="POST" action="{% url 'web_ui:factures_supprimer_fichier' %}">
+            {% csrf_token %}
+            <div id="deleteModalHiddenInputs"></div>
+
+            <div class="bg-rose-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <svg class="w-4 h-4 text-rose-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                    <span class="font-bold text-xs uppercase tracking-wide">Confirmation de suppression sécurisée</span>
+                </div>
+                <button type="button" onclick="closeDeleteFilesModal()" class="text-rose-200 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <div class="text-xs text-slate-700 leading-relaxed">
+                    <p id="deleteModalTargetDescription">Vous êtes sur le point de supprimer un document importé.</p>
+                    <p class="text-[11px] text-slate-500 mt-1">Cette action détruira définitivement le classeur du serveur et sera tracée dans le journal d'audit de sécurité.</p>
+                </div>
+
+                <div class="pt-2 border-t border-slate-100">
+                    <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1.5">
+                        Confirmez avec votre mot de passe utilisateur <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="password" name="password" required autocomplete="current-password" placeholder="Mot de passe de session" class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-transparent">
+                    <p class="text-[11px] text-slate-400 mt-1">Conformité DSI : vérification d'identité préalable obligatoire.</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex items-center justify-end space-x-2">
+                <button type="button" onclick="closeDeleteFilesModal()" class="px-4 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+                    Annuler
+                </button>
+                <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    <span>Confirmer la suppression</span>
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <!-- Modal Feuille RECAP Interactive -->
@@ -405,7 +575,9 @@
         selectedFiles = [];
         parsedInvoicesList = [];
         excelFilesInput.value = '';
-        sessionStorage.removeItem('agl_parsed_import_data');
+        try {
+            sessionStorage.removeItem('agl_parsed_import_data');
+        } catch (e) {}
         updateFilesDisplay();
         uploadSection.classList.remove('hidden');
         compactUploadBar.classList.add('hidden');
@@ -450,17 +622,6 @@
             if (res.ok && data.success) {
                 parsedInvoicesList = data.invoices || data.dossiers || [];
                 const fileNames = selectedFiles.map(f => f.name).join(', ');
-                const sessionPayload = {
-                    data: data,
-                    fileNames: fileNames,
-                    filesCount: selectedFiles.length,
-                    firstName: selectedFiles[0]?.name || ''
-                };
-                try {
-                    sessionStorage.setItem('agl_parsed_import_data', JSON.stringify(sessionPayload));
-                } catch (e) {
-                    console.warn('SessionStorage quota dépassé ou indisponible:', e);
-                }
                 
                 // Rétractation de la dropzone pour donner toute la place au tableau
                 applyParsedDataToUI(data, fileNames, selectedFiles.length, selectedFiles[0]?.name);
@@ -509,19 +670,11 @@
         renderBatchTable();
     }
 
-    // Restauration automatique au chargement si un import a déjà eu lieu dans cette session
+    // Nettoyage de tout reliquat sessionStorage au chargement
     window.addEventListener('DOMContentLoaded', () => {
         try {
-            const saved = sessionStorage.getItem('agl_parsed_import_data');
-            if (saved) {
-                const sessionObj = JSON.parse(saved);
-                if (sessionObj && sessionObj.data && sessionObj.data.invoices) {
-                    applyParsedDataToUI(sessionObj.data, sessionObj.fileNames, sessionObj.filesCount, sessionObj.firstName);
-                }
-            }
-        } catch (e) {
-            console.warn('Erreur lecture sessionStorage:', e);
-        }
+            sessionStorage.removeItem('agl_parsed_import_data');
+        } catch (e) {}
     });
 
     window.setLineFilter = function(filter) {
@@ -824,5 +977,71 @@
             err.classList.remove('hidden');
         }
     });
+
+    // Gestion de la sélection multiple et suppression de fichiers importés
+    function updateBulkDeleteState() {
+        const checkboxes = document.querySelectorAll('.file-item-checkbox:checked');
+        const count = checkboxes.length;
+        const bulkBtn = document.getElementById('bulkDeleteBtn');
+        const bulkText = document.getElementById('bulkDeleteText');
+
+        if (count > 0) {
+            bulkBtn.disabled = false;
+            bulkBtn.classList.remove('disabled:bg-slate-200', 'disabled:text-slate-400', 'cursor-not-allowed');
+            bulkBtn.classList.add('hover:bg-rose-700', 'cursor-pointer');
+            bulkText.textContent = `Supprimer la sélection (${count})`;
+        } else {
+            bulkBtn.disabled = true;
+            bulkBtn.classList.add('disabled:bg-slate-200', 'disabled:text-slate-400', 'cursor-not-allowed');
+            bulkBtn.classList.remove('hover:bg-rose-700', 'cursor-pointer');
+            bulkText.textContent = 'Supprimer la sélection';
+        }
+
+        // Mettre à jour l'état de la checkbox générale "Tout sélectionner"
+        const allBoxes = document.querySelectorAll('.file-item-checkbox');
+        const selectAll = document.getElementById('selectAllCheckbox');
+        if (selectAll && allBoxes.length > 0) {
+            selectAll.checked = (checkboxes.length === allBoxes.length);
+        }
+    }
+
+    function toggleSelectAllFiles(master) {
+        const checkboxes = document.querySelectorAll('.file-item-checkbox');
+        checkboxes.forEach(cb => {
+            cb.checked = master.checked;
+        });
+        updateBulkDeleteState();
+    }
+
+    function openSingleDeleteModal(fileId, fileName) {
+        const container = document.getElementById('deleteModalHiddenInputs');
+        container.innerHTML = `<input type="hidden" name="file_id" value="${fileId}">`;
+        document.getElementById('deleteModalTargetDescription').innerHTML =
+            `Vous êtes sur le point de supprimer le document <strong class="text-slate-900 font-mono">${fileName}</strong>.`;
+        document.getElementById('deleteFilesModal').classList.remove('hidden');
+    }
+
+    function openBulkDeleteModal() {
+        const checkboxes = document.querySelectorAll('.file-item-checkbox:checked');
+        if (checkboxes.length === 0) return;
+
+        const container = document.getElementById('deleteModalHiddenInputs');
+        container.innerHTML = '';
+        checkboxes.forEach(cb => {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'file_ids';
+            hidden.value = cb.value;
+            container.appendChild(hidden);
+        });
+
+        document.getElementById('deleteModalTargetDescription').innerHTML =
+            `Vous êtes sur le point de supprimer <strong class="text-slate-900">${checkboxes.length} classeur(s)</strong> importé(s) en masse.`;
+        document.getElementById('deleteFilesModal').classList.remove('hidden');
+    }
+
+    function closeDeleteFilesModal() {
+        document.getElementById('deleteFilesModal').classList.add('hidden');
+    }
 </script>
 {% endblock %}
