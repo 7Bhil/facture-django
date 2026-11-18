@@ -82,9 +82,11 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     current_tab = request.GET.get("tab", "regular").strip().lower()
     search_q = request.GET.get("q", "").strip()
 
+    # On exclut les sous-factures -COSCO de la vue liste principale pour consolider par BL
+    # La sous-facture -COSCO sera affichée en regard de sa contrepartie -AGL sur la même ligne
     base_qs = Facture.objects.filter(
         statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
-    ).order_by("-updated_at")
+    ).exclude(reference_dossier__endswith="-COSCO").order_by("-updated_at")
 
     # Définition de la condition d'anomalie au niveau base de données
     q_anomaly = (
@@ -118,12 +120,25 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             | Q(entity__icontains=search_q)
         )
 
-    # Pagination à 50 factures par page
+    # Pagination à 50 dossiers par page
     paginator = Paginator(filtered_qs.prefetch_related("lignes"), 50)
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
 
-    # Déterminer is_anomaly sur les 50 factures de la page courante
+    # Récupérer en une seule requête les sous-factures COSCO associées aux dossiers COSCO de la page
+    cosco_bls = [
+        f.numero_bl
+        for f in page_obj.object_list
+        if f.numero_bl and f.reference_dossier.endswith("-AGL")
+    ]
+    cosco_map = {}
+    if cosco_bls:
+        cosco_factures = Facture.objects.filter(
+            numero_bl__in=cosco_bls, reference_dossier__endswith="-COSCO"
+        ).prefetch_related("lignes")
+        cosco_map = {f.numero_bl: f for f in cosco_factures}
+
+    # Déterminer is_anomaly, is_cosco, montants consolidés et associer sub_cosco / sub_agl
     for f in page_obj.object_list:
         bl = (f.numero_bl or "").strip()
         ref = (f.reference_dossier or "").strip()
@@ -136,8 +151,32 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             or bl.startswith("FF")
         )
 
-    # Liste légère de toutes les factures en instance pour le moteur de lot JS
-    batch_invoices = list(base_qs.values("id", "entity", "reference_dossier", "numero_bl"))
+        # Détection dossier COSCO
+        if ref.endswith("-AGL") and bl in cosco_map:
+            sub_c = cosco_map[bl]
+            f.is_cosco = True
+            f.sub_agl = f
+            f.sub_cosco = sub_c
+            f.display_bl = bl
+            f.display_ref = bl
+            # Montants consolidés du dossier
+            f.display_ht = f.montant_ht + sub_c.montant_ht
+            f.display_debours = f.montant_debours + sub_c.montant_debours
+            f.display_ttc = f.montant_ttc + sub_c.montant_ttc
+        else:
+            f.is_cosco = False
+            f.sub_agl = f
+            f.sub_cosco = None
+            f.display_bl = f.numero_bl or f.reference_dossier
+            f.display_ref = f.reference_dossier
+            f.display_ht = f.montant_ht
+            f.display_debours = f.montant_debours
+            f.display_ttc = f.montant_ttc
+
+    # Liste légère de toutes les factures réelles à certifier pour le moteur de lot JS
+    # Inclut à la fois les dossiers simples et les sous-factures AGL & COSCO
+    raw_pending = Facture.objects.filter(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
+    batch_invoices = list(raw_pending.values("id", "entity", "reference_dossier", "numero_bl"))
 
     return render(
         request,

@@ -129,28 +129,41 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for f in factures %}
-                    <tr class="hover:bg-slate-50/80 transition pending-row" id="row-fac-{{ f.id }}" data-ref="{{ f.reference_dossier }}" data-bl="{{ f.numero_bl|default:'' }}" data-category="{% if f.is_anomaly %}anomaly{% else %}regular{% endif %}">
+                    <tr class="hover:bg-slate-50/80 transition pending-row" id="row-fac-{{ f.id }}" data-ref="{{ f.display_ref }}" data-bl="{{ f.display_bl|default:'' }}" data-category="{% if f.is_anomaly %}anomaly{% else %}regular{% endif %}">
                         <td class="px-4 py-3 font-mono font-bold text-slate-900">
-                            <div>{{ f.reference_dossier }}</div>
+                            <div>{{ f.display_ref }}</div>
                             {% if f.is_anomaly %}
                             <span class="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded mt-0.5">
                                 Sans BL (Facture directe)
                             </span>
+                            {% elif f.is_cosco %}
+                            <span class="inline-flex items-center gap-1 text-[9px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-1.5 py-0.2 rounded mt-0.5">
+                                Scission COSCO / AGL
+                            </span>
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 font-mono font-medium">
-                            {% if f.numero_bl and f.numero_bl != '-' and not f.is_anomaly %}
-                                {{ f.numero_bl }}
+                            {% if f.display_bl and f.display_bl != '-' and not f.is_anomaly %}
+                                {{ f.display_bl }}
                             {% elif f.is_anomaly %}
                                 <span class="text-amber-800 font-semibold italic text-[11px] bg-amber-50/80 px-2 py-0.5 rounded border border-amber-200">
-                                    Facture: {{ f.numero_bl|default:f.reference_dossier }}
+                                    Facture: {{ f.display_bl|default:f.display_ref }}
                                 </span>
                             {% else %}
-                                {{ f.numero_bl|default:f.reference_dossier }}
+                                {{ f.display_bl|default:f.display_ref }}
                             {% endif %}
                         </td>
                         <td class="px-4 py-3">
-                            {% if f.entity == 'COSCO' or '-COSCO' in f.reference_dossier %}
+                            {% if f.is_cosco %}
+                            <div>
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-sky-50 border border-sky-300 px-2.5 py-1 rounded-md">
+                                    <span class="w-2 h-2 rounded-full bg-sky-600"></span>COSCO & AGL
+                                </span>
+                                <div class="text-[10px] text-slate-400 mt-1 font-mono">
+                                    AGL: {{ f.sub_agl.montant_ttc|intcomma }} F • COS: {{ f.sub_cosco.montant_ttc|intcomma }} F
+                                </div>
+                            </div>
+                            {% elif f.entity == 'COSCO' %}
                             <span class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-sky-50 border border-sky-300 px-2.5 py-1 rounded-md">
                                 <span class="w-2 h-2 rounded-full bg-sky-600"></span>COSCO
                             </span>
@@ -172,9 +185,9 @@
                             <div class="text-[10px] text-slate-400 italic">IFU non renseigné</div>
                             {% endif %}
                         </td>
-                        <td class="px-4 py-3 text-right font-mono font-medium text-slate-800">{{ f.montant_ht|intcomma }} F</td>
-                        <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.montant_debours|intcomma }} F</td>
-                        <td class="px-4 py-3 text-right font-mono font-black text-slate-900 text-sm">{{ f.montant_ttc|intcomma }} F</td>
+                        <td class="px-4 py-3 text-right font-mono font-medium text-slate-800">{{ f.display_ht|intcomma }} F</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.display_debours|intcomma }} F</td>
+                        <td class="px-4 py-3 text-right font-mono font-black text-slate-900 text-sm">{{ f.display_ttc|intcomma }} F</td>
                         <td class="px-4 py-3 text-center space-x-1.5 whitespace-nowrap" id="action-cell-{{ f.id }}">
                             <button type="button" onclick="previewInvoice({{ f.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 border border-slate-300 rounded-lg text-xs font-medium transition shadow-2xs" title="Visualiser la facture et ses rubriques">
                                 <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -184,10 +197,19 @@
                                 <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 <span>Récap Excel</span>
                             </a>
-                            <button onclick="openAttenteUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}', {{ f.id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre cette facture unitaire à la DGI">
-                                <svg class="w-3 h-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                                <span>Transmettre</span>
-                            </button>
+                            {% if f.is_cosco %}
+                                <button onclick="openAttenteUnlockModal('AGL', '{{ f.sub_agl.reference_dossier }}', {{ f.sub_agl.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre la part AGL (Prestations + Timbre)">
+                                    <span>Norm. AGL</span>
+                                </button>
+                                <button onclick="openAttenteUnlockModal('COSCO', '{{ f.sub_cosco.reference_dossier }}', {{ f.sub_cosco.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-900 hover:bg-sky-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre la part COSCO (Armateur + ISPS)">
+                                    <span>Norm. COSCO</span>
+                                </button>
+                            {% else %}
+                                <button onclick="openAttenteUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}', {{ f.id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre cette facture unitaire à la DGI">
+                                    <svg class="w-3 h-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                    <span>Transmettre</span>
+                                </button>
+                            {% endif %}
                         </td>
                     </tr>
                     {% empty %}
