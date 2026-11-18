@@ -76,8 +76,13 @@
             </div>
         </div>
 
-        <!-- Section Navigation par Onglets Métier (navigation standard fluide) -->
-        <div class="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2.5 space-y-6">
+        <!-- Section Navigation par Onglets Métier (navigation SPA via HTMX) -->
+        <div class="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2.5 space-y-6"
+             hx-boost="true"
+             hx-target="#mainContent"
+             hx-select="#mainContent"
+             hx-swap="outerHTML show:window:top"
+             hx-indicator="#loadingIndicator">
             
             <!-- Groupe FACTURATION -->
             <div class="space-y-1">
@@ -257,7 +262,67 @@
     <div id="loadingIndicator" class="fixed top-0 left-0 right-0 h-0.5 bg-agl-cyan z-50 transform -translate-x-full transition-transform duration-200"></div>
 
     <script>
+        // Synchronisation instantanée de l'onglet actif lors de la navigation SPA (HTMX)
+        function updateActiveSidebar(targetUrl) {
+            try {
+                const url = new URL(targetUrl, window.location.origin);
+                const path = url.pathname;
+                
+                const links = document.querySelectorAll('#mainSidebar a[href]');
+                links.forEach(link => {
+                    const href = link.getAttribute('href');
+                    if (!href || href === '#' || href.includes('logout')) return;
+                    
+                    const linkUrl = new URL(href, window.location.origin);
+                    const linkPath = linkUrl.pathname;
+                    
+                    const isRejets = linkPath.includes('/rejets');
+                    const isActive = (path === linkPath) || (path.startsWith(linkPath) && linkPath !== '/' && !path.includes('/rejets'));
+                    const isExactlyRejets = isRejets && path.includes('/rejets');
+
+                    const icon = link.querySelector('svg');
+                    const isCurrentLinkActive = isExactlyRejets || (isActive && !isRejets);
+
+                    if (isCurrentLinkActive) {
+                        if (isRejets) {
+                            link.className = 'flex items-center px-2.5 py-2.5 rounded-lg text-xs font-semibold bg-rose-950/60 text-rose-200 border-l-2 border-rose-500 pl-2 transition';
+                            if (icon) icon.className = 'w-4 h-4 text-rose-400';
+                        } else {
+                            link.className = 'flex items-center px-2.5 py-2.5 rounded-lg text-xs font-semibold bg-sky-600/20 text-sky-400 border-l-2 border-sky-400 pl-2 transition';
+                            if (icon) icon.className = 'w-4 h-4 text-sky-400';
+                        }
+                    } else {
+                        link.className = 'flex items-center px-2.5 py-2.5 rounded-lg text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition';
+                        if (icon) {
+                            icon.className = isRejets ? 'w-4 h-4 text-rose-400' : 'w-4 h-4 text-slate-400';
+                        }
+                    }
+                });
+            } catch (e) {
+                // Ignore parsing errors for dynamic hash anchors
+            }
+        }
+
+        // Écoute des événements HTMX de navigation SPA
+        document.addEventListener('htmx:pushedIntoHistory', (evt) => {
+            if (evt.detail && evt.detail.path) {
+                updateActiveSidebar(evt.detail.path);
+            }
+        });
+
+        document.addEventListener('htmx:afterOnLoad', (evt) => {
+            if (window.location.pathname) {
+                updateActiveSidebar(window.location.pathname);
+            }
+        });
+
+        window.addEventListener('popstate', () => {
+            updateActiveSidebar(window.location.pathname);
+        });
+
         document.addEventListener('DOMContentLoaded', () => {
+            updateActiveSidebar(window.location.pathname);
+
             const prefetchCache = new Set();
             const prefetchLink = (url) => {
                 if (!url || prefetchCache.has(url) || url.startsWith('#') || url.includes('logout')) return;
