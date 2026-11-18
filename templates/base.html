@@ -42,7 +42,14 @@
         ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #475569; }
 
-
+        /* Style universel des modales <dialog> */
+        dialog {
+            margin: auto;
+        }
+        dialog::backdrop {
+            background-color: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(2px);
+        }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
