@@ -80,6 +80,66 @@ def parse_alis_view(request: Request) -> Response:
 
             with transaction.atomic():
                 for inv_data in result.get("invoices", []):
+                    # Si c'est un dossier COSCO scindé en 2 sous-factures
+                    if inv_data.get("isCosco") and inv_data.get("factureAgl") and inv_data.get("factureCosco"):
+                        sub_invoices = [
+                            (
+                                f"{inv_data.get('blNumber')}-AGL",
+                                "AGL",
+                                inv_data["factureAgl"].get("totalHt", 0),
+                                inv_data["factureAgl"].get("totalTva", 0),
+                                inv_data["factureAgl"].get("totalDebours", 0),
+                                inv_data["factureAgl"].get("totalTtc", 0),
+                                inv_data["factureAgl"].get("items", []),
+                            ),
+                            (
+                                f"{inv_data.get('blNumber')}-COSCO",
+                                "COSCO",
+                                inv_data["factureCosco"].get("totalHt", 0),
+                                inv_data["factureCosco"].get("totalTva", 0),
+                                inv_data["factureCosco"].get("totalDebours", 0),
+                                inv_data["factureCosco"].get("totalTtc", 0),
+                                inv_data["factureCosco"].get("items", []),
+                            ),
+                        ]
+                        for sub_ref, sub_entity, sub_ht, sub_tva, sub_debours, sub_ttc, sub_items in sub_invoices:
+                            if not sub_ref or sub_ttc <= 0:
+                                continue
+                            existing_sub = Facture.objects.filter(reference_dossier=sub_ref, entity=sub_entity).first()
+                            if not existing_sub:
+                                fac_sub = Facture.objects.create(
+                                    reference_dossier=sub_ref,
+                                    entity=sub_entity,
+                                    type_facture=inv_data.get("invoiceType") or "FV",
+                                    statut=Facture.STATUT_BROUILLON,
+                                    client_nom=inv_data.get("clientName") or "CLIENT MARITIME",
+                                    client_ifu=inv_data.get("clientIfu"),
+                                    client_adresse=inv_data.get("clientAddress"),
+                                    nom_navire=inv_data.get("vesselName"),
+                                    numero_voyage=inv_data.get("voyage"),
+                                    numero_bl=inv_data.get("blNumber"),
+                                    date_arrivee=inv_data.get("invoiceDate"),
+                                    montant_ht=sub_ht,
+                                    montant_debours=sub_debours,
+                                    montant_tva=sub_tva,
+                                    montant_ttc=sub_ttc,
+                                    fichier_source=file_names[:255],
+                                    cree_par=user,
+                                )
+                                for it in sub_items:
+                                    LigneFacture.objects.create(
+                                        facture=fac_sub,
+                                        numero_ligne=it.get("line_number", 1),
+                                        code=it.get("code") or "REC",
+                                        designation=it.get("name") or "Prestation",
+                                        groupe_taxe=it.get("tax_group") or "B",
+                                        prix_unitaire_ttc=it.get("unit_price_ttc", 0),
+                                        quantite=it.get("quantity", 1),
+                                        total_ligne_ttc=it.get("line_total_ttc", 0),
+                                    )
+                        continue
+
+                    # Dossier standard non scindé
                     ref = inv_data.get("dossierRef") or inv_data.get("blNumber")
                     if not ref:
                         continue
@@ -103,7 +163,7 @@ def parse_alis_view(request: Request) -> Response:
                             montant_tva=int(round(inv_data.get("totalTaxable", 0) * 0.18)),
                             montant_ttc=inv_data.get("totalTtc", 0),
                             fichier_source=file_names[:255],
-                            cree_par=user
+                            cree_par=user,
                         )
                         for it in inv_data.get("items", []):
                             LigneFacture.objects.create(
