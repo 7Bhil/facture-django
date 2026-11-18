@@ -74,7 +74,13 @@ def validate_normalization_input(body: dict[str, Any] | None) -> tuple[dict[str,
 
     db_facture = None
     if not client_obj.get("name") or not isinstance(items, list) or len(items) == 0:
-        db_facture = Facture.objects.filter(reference_dossier=dossier_ref).prefetch_related("lignes").first()
+        # Recherche par référence exacte, ou par numéro de BL + entité
+        db_facture = (
+            Facture.objects.filter(reference_dossier=dossier_ref, entity=canonical_entity).prefetch_related("lignes").first()
+            or Facture.objects.filter(reference_dossier=dossier_ref).prefetch_related("lignes").first()
+            or Facture.objects.filter(numero_bl=dossier_ref, entity=canonical_entity).prefetch_related("lignes").first()
+            or Facture.objects.filter(numero_bl=dossier_ref).prefetch_related("lignes").first()
+        )
 
     if db_facture:
         if not client_obj.get("name"):
