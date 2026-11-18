@@ -103,6 +103,8 @@ class ExcelTaxRulesTests(TestCase):
                 self.assertIn(it["tax_group"], ("B", "F"))
             self.assertEqual(inv["totalTtc"], sum_lines)
             self.assertEqual(inv["totalTtc"], inv["totalTaxable"] + inv["totalDebours"])
+            self.assertEqual(inv["totalTaxable"], inv["totalHt"] + inv["totalTva"])
+            self.assertEqual(inv["totalTtc"], inv["totalHt"] + inv["totalTva"] + inv["totalDebours"])
 
     def test_support_multi_fichiers(self) -> None:
         parsed = parse_alis_excel_buffers(

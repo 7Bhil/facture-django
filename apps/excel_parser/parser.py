@@ -545,6 +545,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
 
         total_taxable = sum(it["line_total_ttc"] for it in dgi_items if it["tax_group"] == "B")
         total_debours = sum(it["line_total_ttc"] for it in dgi_items if it["tax_group"] != "B")
+        total_ht = round_std(total_taxable / 1.18) if total_taxable > 0 else 0
+        total_tva = total_taxable - total_ht
         total_ttc = total_taxable + total_debours
 
         bfm_a_reverser_ttc = 0
@@ -812,6 +814,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 )
             agl_taxable = sum(it["line_total_ttc"] for it in agl_items if it["tax_group"] == "B")
             agl_debours = sum(it["line_total_ttc"] for it in agl_items if it["tax_group"] != "B")
+            agl_ht = round_std(agl_taxable / 1.18) if agl_taxable > 0 else 0
+            agl_tva = agl_taxable - agl_ht
 
             cosco_items: list[dict[str, Any]] = []
             for row in cosco_split["detailCosco"]:
@@ -831,6 +835,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 )
             cosco_taxable = sum(it["line_total_ttc"] for it in cosco_items if it["tax_group"] == "B")
             cosco_debours = sum(it["line_total_ttc"] for it in cosco_items if it["tax_group"] != "B")
+            cosco_ht = round_std(cosco_taxable / 1.18) if cosco_taxable > 0 else 0
+            cosco_tva = cosco_taxable - cosco_ht
 
             invoice_agl = {
                 "numFac": f"{grp['blNumber']}-AGL",
@@ -839,6 +845,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 "lineName": "AGL BENIN (COMPTE PROPRE)",
                 "items": agl_items,
                 "totalTaxable": agl_taxable,
+                "totalHt": agl_ht,
+                "totalTva": agl_tva,
                 "totalDebours": agl_debours,
                 "totalTtc": agl_taxable + agl_debours,
             }
@@ -849,6 +857,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 "lineName": "COSCO SHIPPING LINES (P/C ARMATEUR)",
                 "items": cosco_items,
                 "totalTaxable": cosco_taxable,
+                "totalHt": cosco_ht,
+                "totalTva": cosco_tva,
                 "totalDebours": cosco_debours,
                 "totalTtc": cosco_taxable + cosco_debours,
             }
@@ -887,6 +897,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                     "factureCosco": invoice_cosco,
                     "items": [*agl_items, *cosco_items],
                     "totalTaxable": agl_taxable + cosco_taxable,
+                    "totalHt": agl_ht + cosco_ht,
+                    "totalTva": agl_tva + cosco_tva,
                     "totalDebours": agl_debours + cosco_debours,
                     "totalTtc": (agl_taxable + agl_debours) + (cosco_taxable + cosco_debours),
                     "status": "EN_ATTENTE",
@@ -926,6 +938,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 },
                 "items": dgi_items,
                 "totalTaxable": total_taxable,
+                "totalHt": total_ht,
+                "totalTva": total_tva,
                 "totalDebours": total_debours,
                 "totalTtc": total_ttc,
                 "status": "EN_ATTENTE",
