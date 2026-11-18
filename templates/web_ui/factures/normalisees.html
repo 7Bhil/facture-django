@@ -38,14 +38,15 @@
                 <table class="min-w-full divide-y divide-slate-200 text-left text-xs" id="normaliseesTable">
                     <thead class="bg-slate-100/70 font-semibold text-slate-600">
                         <tr>
-                            <th class="px-4 py-3">Ref Dossier</th>
+                            <th class="px-4 py-3">Réf Dossier</th>
+                            <th class="px-4 py-3">Entité</th>
                             <th class="px-4 py-3">Client Donneur d'Ordre</th>
                             <th class="px-4 py-3">Code e-MECeF</th>
                             <th class="px-4 py-3">NIM / Compteurs</th>
                             <th class="px-4 py-3 text-right">Montant HT</th>
                             <th class="px-4 py-3 text-right">TVA (18%)</th>
                             <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
-                            <th class="px-4 py-3 text-center">Edition & Annulation</th>
+                            <th class="px-4 py-3 text-center">Édition & Annulation</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
@@ -53,13 +54,28 @@
                         <tr class="hover:bg-slate-50/80 transition facture-row">
                             <td class="px-4 py-3">
                                 <div class="font-mono font-bold text-agl-blue">{{ f.reference_dossier }}</div>
-                                {% if f.numero_bl %}
+                                {% if f.numero_bl and f.numero_bl != f.reference_dossier %}
                                 <div class="text-[10px] text-slate-400 font-mono">BL: {{ f.numero_bl }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                {% if f.entity == 'COSCO' or '-COSCO' in f.reference_dossier %}
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-sky-50 border border-sky-300 px-2.5 py-1 rounded-md">
+                                    <span class="w-2 h-2 rounded-full bg-sky-600"></span>COSCO
+                                </span>
+                                {% elif f.entity == 'SOCOPAO' %}
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-md">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-600"></span>SOCOPAO
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-md">
+                                    <span class="w-2 h-2 rounded-full bg-slate-800"></span>AGL
+                                </span>
                                 {% endif %}
                             </td>
                             <td class="px-4 py-3">
                                 <div class="font-medium text-slate-900">{{ f.client_nom }}</div>
-                                <div class="text-[10px] text-slate-400 font-mono">{{ f.client_ifu|default:"Non renseigne" }}</div>
+                                <div class="text-[10px] text-slate-400 font-mono">{{ f.client_ifu|default:"Non renseigné" }}</div>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex items-center space-x-1.5">
@@ -97,7 +113,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="8" class="px-4 py-12 text-center text-slate-400">
+                        <td colspan="9" class="px-4 py-12 text-center text-slate-400">
                             <div class="flex flex-col items-center justify-center space-y-2">
                                 <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 <span class="text-xs font-medium">Aucune facture certifiée dans le registre officiel.</span>
