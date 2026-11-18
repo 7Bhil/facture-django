@@ -16,7 +16,7 @@
                 <h1 class="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
                     <span>Factures Rejetées & Dossiers en Erreur</span>
                     <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                        {{ rejets|length }} en échec
+                        {{ total_count }} en échec
                     </span>
                 </h1>
                 <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
@@ -39,10 +39,10 @@
                 <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
                 <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Dossiers Nécessitant Correction</h3>
             </div>
-            <div class="relative">
-                <input type="text" id="searchRejetsInput" placeholder="Filtrer par Dossier, BL, Client, Entité..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-72 focus:outline-none focus:ring-2 focus:ring-rose-500">
+            <form method="GET" class="relative">
+                <input type="text" name="q" value="{{ search_query }}" id="searchRejetsInput" placeholder="Filtrer par Dossier, BL, Client, Entité..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-72 focus:outline-none focus:ring-2 focus:ring-rose-500">
                 <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            </div>
+            </form>
         </div>
 
         <div class="overflow-x-auto">
@@ -121,6 +121,7 @@
                 </tbody>
             </table>
         </div>
+        {% include 'web_ui/components/pagination.html' %}
     </div>
 </div>
 

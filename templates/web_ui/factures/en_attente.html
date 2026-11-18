@@ -38,12 +38,12 @@
         </div>
         <div class="flex flex-wrap items-center gap-3">
             <span class="text-xs font-mono bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold" id="pendingCountBadge">
-                {{ factures|length }} en instance
+                {{ total_pending_count }} en instance
             </span>
-            {% if factures %}
+            {% if total_pending_count > 0 %}
             <button type="button" id="batchTransmitBtn" onclick="openBatchUnlockModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center space-x-1.5">
                 <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                <span id="batchBtnText">Transmettre le lot régulier</span>
+                <span id="batchBtnText">Transmettre le lot régulier ({{ count_regulieres }})</span>
             </button>
             {% endif %}
         </div>
@@ -92,25 +92,26 @@
         <div class="px-6 py-3 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <!-- Onglets de filtrage -->
             <div class="flex items-center space-x-1 border-b md:border-b-0 border-slate-200 pb-2 md:pb-0" id="tabsFilterContainer">
-                <button type="button" onclick="switchFilterTab('regular')" id="tabRegularBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-slate-900 text-white shadow-xs">
+                <a href="?tab=regular{% if search_query %}&q={{ search_query }}{% endif %}" id="tabRegularBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'regular' %}bg-slate-900 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
                     <span>Dossiers Maritimes (BL)</span>
-                    <span class="bg-slate-700 text-slate-200 px-2 py-0.5 rounded-full text-[10px] font-mono" id="badgeCountRegular">{{ count_regulieres }}</span>
-                </button>
-                <button type="button" onclick="switchFilterTab('anomaly')" id="tabAnomalyBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60">
+                    <span class="{% if current_tab == 'regular' %}bg-slate-700 text-slate-200{% else %}bg-slate-200 text-slate-700{% endif %} px-2 py-0.5 rounded-full text-[10px] font-mono" id="badgeCountRegular">{{ count_regulieres }}</span>
+                </a>
+                <a href="?tab=anomaly{% if search_query %}&q={{ search_query }}{% endif %}" id="tabAnomalyBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'anomaly' %}bg-amber-600 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
                     <span class="flex items-center space-x-1">
-                        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <svg class="w-3.5 h-3.5 {% if current_tab == 'anomaly' %}text-white{% else %}text-amber-500{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                         <span>Anomalies / Sans BL</span>
                     </span>
-                    <span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" id="badgeCountAnomaly">{{ count_anomalies }}</span>
-                </button>
-                <button type="button" onclick="switchFilterTab('all')" id="tabAllBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-500 hover:text-slate-800 hover:bg-slate-200/60">
-                    <span>Tous ({{ factures|length }})</span>
-                </button>
+                    <span class="{% if current_tab == 'anomaly' %}bg-amber-700 text-white{% else %}bg-amber-100 text-amber-900 border border-amber-300{% endif %} px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" id="badgeCountAnomaly">{{ count_anomalies }}</span>
+                </a>
+                <a href="?tab=all{% if search_query %}&q={{ search_query }}{% endif %}" id="tabAllBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if current_tab == 'all' %}text-white bg-slate-900 shadow-xs{% else %}text-slate-500 hover:text-slate-800 hover:bg-slate-200/60{% endif %}">
+                    <span>Tous ({{ total_pending_count }})</span>
+                </a>
             </div>
-            <div class="relative">
-                <input type="text" id="searchPendingInput" placeholder="Rechercher par BL, Client, Dossier..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <form method="GET" class="relative">
+                <input type="hidden" name="tab" value="{{ current_tab }}">
+                <input type="text" name="q" value="{{ search_query }}" id="searchPendingInput" placeholder="Rechercher par BL, Client, Dossier..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-slate-900">
                 <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            </div>
+            </form>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-200 text-left text-xs" id="pendingTable">
@@ -202,6 +203,7 @@
                 </tbody>
             </table>
         </div>
+        {% include 'web_ui/components/pagination.html' %}
     </div>
 </div>
 
@@ -312,8 +314,8 @@
     let batchShouldStop = false;
 
     const allInvoices = [
-        {% for f in factures %}
-        { id: {{ f.id }}, entity: "{{ f.entity }}", ref: "{{ f.reference_dossier }}", bl: "{{ f.numero_bl|default:'' }}" },
+        {% for b in batch_invoices %}
+        { id: {{ b.id }}, entity: "{{ b.entity }}", ref: "{{ b.reference_dossier }}", bl: "{{ b.numero_bl|default:'' }}" },
         {% endfor %}
     ];
 

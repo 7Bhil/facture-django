@@ -5,6 +5,8 @@ Conforme aux fonctionnalités et à l'arborescence officielle DSI v2.0 (Section 
 from typing import Any
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
@@ -77,27 +79,65 @@ def factures_import_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Liste des factures en attente de certification (Section 2.8.1)."""
-    factures_qs = Facture.objects.filter(
+    current_tab = request.GET.get("tab", "regular").strip().lower()
+    search_q = request.GET.get("q", "").strip()
+
+    base_qs = Facture.objects.filter(
         statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
-    ).prefetch_related("lignes").order_by("-updated_at")
+    ).order_by("-updated_at")
 
-    factures_regulieres = []
-    anomalies = []
+    # Définition de la condition d'anomalie au niveau base de données
+    q_anomaly = (
+        Q(numero_bl__startswith="AF")
+        | Q(numero_bl__startswith="CD")
+        | Q(numero_bl__startswith="FF")
+        | Q(numero_bl__isnull=True)
+        | Q(numero_bl="")
+        | Q(numero_bl="-")
+    )
 
-    for f in factures_qs:
+    total_pending_count = base_qs.count()
+    count_anomalies = base_qs.filter(q_anomaly).count()
+    count_regulieres = total_pending_count - count_anomalies
+
+    # Filtrage par onglet
+    if current_tab == "anomaly":
+        filtered_qs = base_qs.filter(q_anomaly)
+    elif current_tab == "all":
+        filtered_qs = base_qs
+    else:
+        current_tab = "regular"
+        filtered_qs = base_qs.exclude(q_anomaly)
+
+    # Filtrage par recherche textuelle (Réf, BL, Client, Entité)
+    if search_q:
+        filtered_qs = filtered_qs.filter(
+            Q(reference_dossier__icontains=search_q)
+            | Q(numero_bl__icontains=search_q)
+            | Q(client_nom__icontains=search_q)
+            | Q(entity__icontains=search_q)
+        )
+
+    # Pagination à 50 factures par page
+    paginator = Paginator(filtered_qs.prefetch_related("lignes"), 50)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
+    # Déterminer is_anomaly sur les 50 factures de la page courante
+    for f in page_obj.object_list:
         bl = (f.numero_bl or "").strip()
         ref = (f.reference_dossier or "").strip()
-        is_anomaly = False
-        if not bl or bl == "-" or bl == ref and (ref.startswith("AF") or ref.startswith("CD") or ref.startswith("FF")):
-            is_anomaly = True
-        elif bl.startswith("AF") or bl.startswith("CD") or bl.startswith("FF"):
-            is_anomaly = True
+        f.is_anomaly = bool(
+            not bl
+            or bl == "-"
+            or (bl == ref and (ref.startswith("AF") or ref.startswith("CD") or ref.startswith("FF")))
+            or bl.startswith("AF")
+            or bl.startswith("CD")
+            or bl.startswith("FF")
+        )
 
-        f.is_anomaly = is_anomaly
-        if is_anomaly:
-            anomalies.append(f)
-        else:
-            factures_regulieres.append(f)
+    # Liste légère de toutes les factures en instance pour le moteur de lot JS
+    batch_invoices = list(base_qs.values("id", "entity", "reference_dossier", "numero_bl"))
 
     return render(
         request,
@@ -105,11 +145,15 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
         {
             "active_menu": "factures",
             "active_submenu": "en_attente",
-            "factures": factures_qs,
-            "factures_regulieres": factures_regulieres,
-            "anomalies": anomalies,
-            "count_regulieres": len(factures_regulieres),
-            "count_anomalies": len(anomalies),
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "factures": page_obj.object_list,
+            "batch_invoices": batch_invoices,
+            "current_tab": current_tab,
+            "search_query": search_q,
+            "count_regulieres": count_regulieres,
+            "count_anomalies": count_anomalies,
+            "total_pending_count": total_pending_count,
         },
     )
 
@@ -117,14 +161,33 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def factures_normalisees_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Registre des factures normalisées DGI (Section 2.8.1)."""
-    factures = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).order_by("-updated_at")
+    search_q = request.GET.get("q", "").strip()
+    factures_qs = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).order_by("-updated_at")
+
+    if search_q:
+        factures_qs = factures_qs.filter(
+            Q(reference_dossier__icontains=search_q)
+            | Q(numero_bl__icontains=search_q)
+            | Q(client_nom__icontains=search_q)
+            | Q(code_mecef__icontains=search_q)
+            | Q(nim__icontains=search_q)
+        )
+
+    paginator = Paginator(factures_qs, 50)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
     return render(
         request,
         "web_ui/factures/normalisees.html",
         {
             "active_menu": "factures",
             "active_submenu": "normalisees",
-            "factures": factures,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "factures": page_obj.object_list,
+            "total_count": paginator.count,
+            "search_query": search_q,
         },
     )
 
@@ -132,14 +195,33 @@ def factures_normalisees_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def factures_rejets_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Factures rejetées / Erreurs de normalisation DGI."""
-    rejets = Facture.objects.filter(statut=Facture.STATUT_REJETE).prefetch_related("lignes").order_by("-updated_at")
+    search_q = request.GET.get("q", "").strip()
+    rejets_qs = Facture.objects.filter(statut=Facture.STATUT_REJETE).prefetch_related("lignes").order_by("-updated_at")
+
+    if search_q:
+        rejets_qs = rejets_qs.filter(
+            Q(reference_dossier__icontains=search_q)
+            | Q(numero_bl__icontains=search_q)
+            | Q(client_nom__icontains=search_q)
+            | Q(motif_rejet__icontains=search_q)
+            | Q(entity__icontains=search_q)
+        )
+
+    paginator = Paginator(rejets_qs, 50)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
     return render(
         request,
         "web_ui/factures/rejets.html",
         {
             "active_menu": "factures",
             "active_submenu": "rejets",
-            "rejets": rejets,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "rejets": page_obj.object_list,
+            "total_count": paginator.count,
+            "search_query": search_q,
         },
     )
 
@@ -147,14 +229,32 @@ def factures_rejets_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def factures_avoirs_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Factures d'avoir et annulations fiscales (US-04, Section 2.8.1)."""
-    avoirs = Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).order_by("-created_at")
+    search_q = request.GET.get("q", "").strip()
+    avoirs_qs = Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).order_by("-created_at")
+
+    if search_q:
+        avoirs_qs = avoirs_qs.filter(
+            Q(reference_dossier__icontains=search_q)
+            | Q(numero_bl__icontains=search_q)
+            | Q(client_nom__icontains=search_q)
+            | Q(code_mecef_origine__icontains=search_q)
+        )
+
+    paginator = Paginator(avoirs_qs, 50)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
     return render(
         request,
         "web_ui/factures/avoirs.html",
         {
             "active_menu": "factures",
             "active_submenu": "avoirs",
-            "avoirs": avoirs,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "avoirs": page_obj.object_list,
+            "total_count": paginator.count,
+            "search_query": search_q,
         },
     )
 
@@ -194,14 +294,32 @@ def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def historique_requetes_view(request: HttpRequest) -> HttpResponse:
     """HISTORIQUES > Historique des requêtes et échanges e-MECeF (Section 2.2.3 & 2.8.1)."""
-    logs = AuditLog.objects.all().order_by("-created_at")[:100]
+    search_q = request.GET.get("q", "").strip()
+    logs_qs = AuditLog.objects.all().order_by("-created_at")
+
+    if search_q:
+        logs_qs = logs_qs.filter(
+            Q(action__icontains=search_q)
+            | Q(message__icontains=search_q)
+            | Q(ip_address__icontains=search_q)
+            | Q(utilisateur__email__icontains=search_q)
+        )
+
+    paginator = Paginator(logs_qs, 50)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
     return render(
         request,
         "web_ui/historique/requetes.html",
         {
             "active_menu": "historiques",
             "active_submenu": "requetes",
-            "logs": logs,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "logs": page_obj.object_list,
+            "total_count": paginator.count,
+            "search_query": search_q,
         },
     )
 
@@ -347,14 +465,31 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def historique_imports_view(request: HttpRequest) -> HttpResponse:
     """HISTORIQUES > Historique des imports Excel ALIS (Section 2.2.3 & 2.8.1)."""
-    logs_imports = AuditLog.objects.filter(action="IMPORT_EXCEL").order_by("-created_at")[:100]
+    search_q = request.GET.get("q", "").strip()
+    logs_imports_qs = AuditLog.objects.filter(action="IMPORT_EXCEL").order_by("-created_at")
+
+    if search_q:
+        logs_imports_qs = logs_imports_qs.filter(
+            Q(message__icontains=search_q)
+            | Q(ip_address__icontains=search_q)
+            | Q(utilisateur__email__icontains=search_q)
+        )
+
+    paginator = Paginator(logs_imports_qs, 50)
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
+
     return render(
         request,
         "web_ui/historique/imports.html",
         {
             "active_menu": "historiques",
             "active_submenu": "imports",
-            "logs": logs_imports,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "logs": page_obj.object_list,
+            "total_count": paginator.count,
+            "search_query": search_q,
         },
     )
 
