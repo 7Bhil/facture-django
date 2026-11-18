@@ -1,179 +1,200 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block title %}Statistiques & Indicateurs Financiers{% endblock %}
 
 {% block content %}
 <div class="space-y-6">
-    <!-- En-tête sobre -->
+
+    <!-- En-tête sobre et direct -->
     <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-lg font-bold text-slate-900 tracking-tight">
                 Tableau de bord financier
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-                Indicateurs de facturation et ventilation fiscale en temps réel.
+                Ventilation fiscale, volumétrie des flux et suivi en direct de la conformité DGI.
             </p>
         </div>
-        <div>
+        <div class="flex items-center space-x-2">
             <span class="text-xs font-mono bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold">
-                Exercice en cours
+                {{ total_dossiers }} dossier(s) audité(s)
             </span>
         </div>
     </div>
 
-    <!-- 4 Cartes Métier / Volumétrie -->
+    <!-- 4 Métriques Clés : Volumétrie et Fiabilité Fiscale -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200/90 flex items-center justify-between">
-            <div>
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Factures Certifiées</p>
-                <p class="text-2xl font-black text-emerald-600 mt-1 font-mono">{{ total_normalisees }}</p>
-                <p class="text-[10px] text-slate-500 mt-0.5">Validées par e-MECeF</p>
+        
+        <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between">
+            <div class="space-y-0.5">
+                <p class="text-[11px] font-semibold text-slate-500">Factures Certifiées</p>
+                <p class="text-2xl font-bold font-mono text-emerald-700">{{ total_normalisees }}</p>
+                <p class="text-[10px] text-slate-400">Code e-MECeF délivré</p>
             </div>
-            <div class="h-12 w-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
-        </div>
-
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200/90 flex items-center justify-between">
-            <div>
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">En File d'Attente</p>
-                <p class="text-2xl font-black text-amber-600 mt-1 font-mono">{{ total_en_attente }}</p>
-                <p class="text-[10px] text-slate-500 mt-0.5">Dossiers pré-contrôlés</p>
-            </div>
-            <div class="h-12 w-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-100 flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
         </div>
 
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200/90 flex items-center justify-between">
-            <div>
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Notes d'Avoir</p>
-                <p class="text-2xl font-black text-purple-600 mt-1 font-mono">{{ total_avoirs }}</p>
-                <p class="text-[10px] text-slate-500 mt-0.5">Annulations légales</p>
+        <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between">
+            <div class="space-y-0.5">
+                <p class="text-[11px] font-semibold text-slate-500">En Attente Locale</p>
+                <p class="text-2xl font-bold font-mono text-slate-900">{{ total_en_attente }}</p>
+                <p class="text-[10px] text-slate-400">Prêtes pour signature DGI</p>
             </div>
-            <div class="h-12 w-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+            <div class="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200 flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
         </div>
 
-        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200/90 flex items-center justify-between">
-            <div>
-                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Taux de Réussite</p>
-                <p class="text-2xl font-black text-agl-blue mt-1 font-mono">100%</p>
-                <p class="text-[10px] text-emerald-600 mt-0.5 font-bold">Zéro rejet DGI</p>
+        <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between">
+            <div class="space-y-0.5">
+                <p class="text-[11px] font-semibold text-slate-500">Rejets & Anomalies</p>
+                <p class="text-2xl font-bold font-mono {% if total_rejets > 0 %}text-rose-700{% else %}text-slate-900{% endif %}">{{ total_rejets }}</p>
+                <p class="text-[10px] text-slate-400">À corriger dans le registre</p>
             </div>
-            <div class="h-12 w-12 rounded-xl bg-agl-light text-agl-blue flex items-center justify-center">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+            <div class="w-10 h-10 rounded-lg {% if total_rejets > 0 %}bg-rose-50 text-rose-700 border border-rose-200{% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %} flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between">
+            <div class="space-y-0.5">
+                <p class="text-[11px] font-semibold text-slate-500">Taux de Réussite</p>
+                <p class="text-2xl font-bold font-mono text-slate-900">{{ taux_succes }}%</p>
+                <p class="text-[10px] text-emerald-700 font-semibold">{{ total_avoirs }} note(s) d'avoir émise(s)</p>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center border border-sky-100 flex-shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Consolidation Financière & Rapprochement Comptable -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+                <h2 class="text-sm font-bold text-slate-900">Consolidation des Montants Certifiés</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Cumuls certifiés conformes DGI issus des factures enregistrées.</p>
+            </div>
+            <span class="text-[11px] font-mono text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded">Devise : FCFA (XOF)</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+            <div class="p-5 space-y-1">
+                <span class="text-xs font-semibold text-slate-500 block">Prestations AGL (HT)</span>
+                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_ht }} F</span>
+                <span class="text-[11px] text-slate-400 font-mono block">Taxable à 18% (Groupe B)</span>
+            </div>
+
+            <div class="p-5 space-y-1">
+                <span class="text-xs font-semibold text-slate-500 block">TVA Collectée (18%)</span>
+                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_tva }} F</span>
+                <span class="text-[11px] text-slate-400 font-mono block">Régime Général DGI</span>
+            </div>
+
+            <div class="p-5 space-y-1">
+                <span class="text-xs font-semibold text-slate-500 block">Débours Maritimes</span>
+                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_debours }} F</span>
+                <span class="text-[11px] text-slate-400 font-mono block">Pass-Through à 0% (Groupe A/F)</span>
+            </div>
+
+            <div class="p-5 space-y-1 bg-slate-50/60">
+                <span class="text-xs font-semibold text-slate-700 block">Total Facturé (TTC)</span>
+                <span class="text-2xl font-black font-mono text-slate-900 block">{{ total_ttc }} F</span>
+                <span class="text-[11px] text-emerald-700 font-semibold block">Volume certifié e-MECeF</span>
             </div>
         </div>
     </div>
 
-    <!-- Bilan Financier Consolidé -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-6 space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-                <h3 class="text-base font-bold text-agl-blue">Consolidation Financière des Factures Normalisées</h3>
-                <p class="text-xs text-slate-400">Totalisation rigoureuse en Francs CFA (XOF) selon la ventilation fiscale.</p>
-            </div>
-            <span class="text-xs font-mono font-bold bg-slate-100 px-3 py-1 rounded text-slate-600">Devise : FCFA</span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 pt-2">
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Prestations de Services (HT)</span>
-                <span class="block text-xl font-black font-mono text-slate-900 mt-1">{{ total_ht }} F</span>
-                <span class="block text-[10px] text-blue-600 font-semibold mt-1">Groupe B (Taxable 18%)</span>
-            </div>
-
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider">TVA Collectée (18%)</span>
-                <span class="block text-xl font-black font-mono text-slate-900 mt-1">{{ total_tva }} F</span>
-                <span class="block text-[10px] text-slate-500 font-semibold mt-1">Régime Général DGI</span>
-            </div>
-
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider">Débours Maritimes (0%)</span>
-                <span class="block text-xl font-black font-mono text-slate-600 mt-1">{{ total_debours }} F</span>
-                <span class="block text-[10px] text-slate-500 font-semibold mt-1">Groupe F / A (Non imposable)</span>
-            </div>
-
-            <div class="p-4 rounded-xl bg-agl-light/80 border border-agl-cyan/40">
-                <span class="block text-xs font-bold text-agl-blue uppercase tracking-wider">Chiffre d'Affaires Global (TTC)</span>
-                <span class="block text-2xl font-black font-mono text-agl-blue mt-1">{{ total_ttc }} F</span>
-                <span class="block text-[10px] text-agl-cyan font-bold mt-1">Montant Certifié DGI</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- Visualisations Graphiques SVG Pro & Répartition Fiscale -->
+    <!-- Visualisations Propres & Répartition Fiscale Calme -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Graphique Ventilation Fiscale B (Prestations) vs A (Débours) -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+
+        <!-- Ventilation du Chiffre d'Affaires -->
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Ventilation Fiscale du Volume Facturé</h3>
-                <span class="text-[10px] font-mono text-slate-400">Ratio Débours / Prestations</span>
+                <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wide">Ventilation du Chiffre d'Affaires</h3>
+                <span class="text-[11px] font-mono text-slate-400">Ratios Fiscaux</span>
             </div>
-            <div class="space-y-4 pt-2">
+            
+            <div class="space-y-4">
                 <div>
-                    <div class="flex justify-between text-xs font-medium mb-1">
-                        <span class="text-blue-700 font-bold">Prestations de Services AGL (Groupe B, 18%)</span>
-                        <span class="font-mono font-bold">{{ total_ht }} F</span>
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="font-medium text-slate-700">Prestations HT (Groupe B)</span>
+                        <span class="font-mono font-semibold text-slate-900">{{ total_ht|intcomma }} F <span class="text-slate-400 font-normal">({{ pct_ht }}%)</span></span>
                     </div>
-                    <div class="w-full bg-slate-100 rounded-full h-3">
-                        <div class="bg-agl-blue h-3 rounded-full" style="width: 70%"></div>
+                    <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                        <div class="bg-slate-800 h-2 rounded-full" style="width: {{ pct_ht }}%"></div>
                     </div>
                 </div>
+
                 <div>
-                    <div class="flex justify-between text-xs font-medium mb-1">
-                        <span class="text-slate-600 font-bold">Débours Maritimes Pass-Through (Groupe A, 0%)</span>
-                        <span class="font-mono font-bold">{{ total_debours }} F</span>
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="font-medium text-slate-700">TVA Reversée (18%)</span>
+                        <span class="font-mono font-semibold text-slate-900">{{ total_tva|intcomma }} F <span class="text-slate-400 font-normal">({{ pct_tva }}%)</span></span>
                     </div>
-                    <div class="w-full bg-slate-100 rounded-full h-3">
-                        <div class="bg-slate-400 h-3 rounded-full" style="width: 30%"></div>
+                    <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                        <div class="bg-emerald-600 h-2 rounded-full" style="width: {{ pct_tva }}%"></div>
                     </div>
                 </div>
+
                 <div>
-                    <div class="flex justify-between text-xs font-medium mb-1">
-                        <span class="text-emerald-600 font-bold">TVA Reversée à l'État Béninois</span>
-                        <span class="font-mono font-bold">{{ total_tva }} F</span>
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="font-medium text-slate-700">Débours Douane & Port (0%)</span>
+                        <span class="font-mono font-semibold text-slate-900">{{ total_debours|intcomma }} F <span class="text-slate-400 font-normal">({{ pct_debours }}%)</span></span>
                     </div>
-                    <div class="w-full bg-slate-100 rounded-full h-3">
-                        <div class="bg-emerald-500 h-3 rounded-full" style="width: 18%"></div>
+                    <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                        <div class="bg-slate-400 h-2 rounded-full" style="width: {{ pct_debours }}%"></div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Répartition Statuts des Dossiers -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200/90 p-5 space-y-4">
+        <!-- État d'Avancement des Dossiers -->
+        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">État du Registre des Dossiers</h3>
-                <span class="text-[10px] font-mono text-slate-400">Répartition Statuts</span>
+                <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wide">État du Registre des Dossiers</h3>
+                <span class="text-[11px] font-mono text-slate-400">Total : {{ total_dossiers }}</span>
             </div>
-            <div class="space-y-3 pt-2 text-xs">
-                <div class="flex items-center justify-between p-3 rounded-lg bg-emerald-50 border border-emerald-100">
-                    <div class="flex items-center space-x-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                        <span class="font-bold text-emerald-900">Normalisées avec Code MECeF officiel</span>
+
+            <div class="space-y-2.5 text-xs">
+                <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-600 flex-shrink-0"></span>
+                        <span class="font-medium text-slate-800">Factures Normalisées avec Code e-MECeF</span>
                     </div>
-                    <span class="font-mono font-black text-emerald-800">{{ total_normalisees }}</span>
+                    <span class="font-mono font-bold text-slate-900">{{ total_normalisees }}</span>
                 </div>
-                <div class="flex items-center justify-between p-3 rounded-lg bg-amber-50 border border-amber-100">
-                    <div class="flex items-center space-x-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                        <span class="font-bold text-amber-900">En instance dans la file locale</span>
+
+                <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-2 h-2 rounded-full bg-slate-400 flex-shrink-0"></span>
+                        <span class="font-medium text-slate-800">Factures en File Locale d'Attente</span>
                     </div>
-                    <span class="font-mono font-black text-amber-800">{{ total_en_attente }}</span>
+                    <span class="font-mono font-bold text-slate-900">{{ total_en_attente }}</span>
                 </div>
-                <div class="flex items-center justify-between p-3 rounded-lg bg-purple-50 border border-purple-100">
-                    <div class="flex items-center space-x-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
-                        <span class="font-bold text-purple-900">Notes d'avoir légales certifiées</span>
+
+                <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-2 h-2 rounded-full bg-rose-600 flex-shrink-0"></span>
+                        <span class="font-medium text-slate-800">Dossiers Rejetés nécessitant Correction</span>
                     </div>
-                    <span class="font-mono font-black text-purple-800">{{ total_avoirs }}</span>
+                    <span class="font-mono font-bold {% if total_rejets > 0 %}text-rose-700{% else %}text-slate-900{% endif %}">{{ total_rejets }}</span>
+                </div>
+
+                <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-2 h-2 rounded-full bg-purple-600 flex-shrink-0"></span>
+                        <span class="font-medium text-slate-800">Notes d'Avoir et Annulations Fiscale</span>
+                    </div>
+                    <span class="font-mono font-bold text-slate-900">{{ total_avoirs }}</span>
                 </div>
             </div>
         </div>
+
     </div>
+
 </div>
 {% endblock %}

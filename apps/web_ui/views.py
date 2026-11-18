@@ -262,18 +262,34 @@ def factures_avoirs_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
     """STATISTIQUES ET TABLEAU DE BORD (Section 2.2.5 & 2.8.1)."""
+    from django.db.models import Sum
+
     total_normalisees = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).count()
     total_en_attente = Facture.objects.filter(
         statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
     ).count()
+    total_rejets = Facture.objects.filter(statut=Facture.STATUT_REJETE).count()
     total_avoirs = Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).count()
 
-    # Cumul des montants
-    factures_norm = Facture.objects.filter(statut=Facture.STATUT_NORMALISE)
-    total_ht = sum(f.montant_ht for f in factures_norm)
-    total_tva = sum(f.montant_tva for f in factures_norm)
-    total_debours = sum(f.montant_debours for f in factures_norm)
-    total_ttc = sum(f.montant_ttc for f in factures_norm)
+    total_dossiers = total_normalisees + total_en_attente + total_rejets
+    taux_succes = round((total_normalisees / (total_normalisees + total_rejets) * 100), 1) if (total_normalisees + total_rejets) > 0 else 100.0
+
+    # Agrégation SQL performante et exacte pour les factures normalisées
+    agg_norm = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).aggregate(
+        total_ht=Sum("montant_ht"),
+        total_tva=Sum("montant_tva"),
+        total_debours=Sum("montant_debours"),
+        total_ttc=Sum("montant_ttc"),
+    )
+    total_ht = agg_norm["total_ht"] or 0
+    total_tva = agg_norm["total_tva"] or 0
+    total_debours = agg_norm["total_debours"] or 0
+    total_ttc = agg_norm["total_ttc"] or 0
+
+    # Calcul des ratios pourcentages réels pour les visualisations
+    pct_ht = round((total_ht / total_ttc * 100), 1) if total_ttc > 0 else 0
+    pct_tva = round((total_tva / total_ttc * 100), 1) if total_ttc > 0 else 0
+    pct_debours = round((total_debours / total_ttc * 100), 1) if total_ttc > 0 else 0
 
     return render(
         request,
@@ -282,11 +298,17 @@ def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
             "active_menu": "stats",
             "total_normalisees": total_normalisees,
             "total_en_attente": total_en_attente,
+            "total_rejets": total_rejets,
             "total_avoirs": total_avoirs,
+            "total_dossiers": total_dossiers,
+            "taux_succes": taux_succes,
             "total_ht": total_ht,
             "total_tva": total_tva,
             "total_debours": total_debours,
             "total_ttc": total_ttc,
+            "pct_ht": pct_ht,
+            "pct_tva": pct_tva,
+            "pct_debours": pct_debours,
         },
     )
 
