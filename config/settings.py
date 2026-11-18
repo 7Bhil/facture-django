@@ -34,7 +34,7 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "false" if IS_PROD else "true").lower() =
 
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    for h in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",")
     if h.strip()
 ]
 
@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.humanize",
     "corsheaders",
     "rest_framework",
     "apps.core",
@@ -93,14 +94,44 @@ TEMPLATES = [
     }
 ]
 
-DB_PATH = os.environ.get("DB_PATH", str(BASE_DIR / "db.sqlite3"))
+# Configuration de la base de données (PostgreSQL cible DSI / SQLite fallback dev)
+try:
+    import dj_database_url
+except ImportError:
+    dj_database_url = None
 
-DATABASES: dict[str, dict[str, Any]] = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": DB_PATH,
+DATABASE_URL = os.environ.get("DATABASE_URL")
+POSTGRES_DB = os.environ.get("POSTGRES_DB") or os.environ.get("DB_NAME")
+
+if DATABASE_URL and dj_database_url:
+    DATABASES = {
+        "default": dj_database_url.config(
+            default=DATABASE_URL,
+            conn_max_age=600,
+            conn_health_checks=True,
+        )
     }
-}
+elif POSTGRES_DB:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": POSTGRES_DB,
+            "USER": os.environ.get("POSTGRES_USER", os.environ.get("DB_USER", "postgres")),
+            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", os.environ.get("DB_PASSWORD", "")),
+            "HOST": os.environ.get("POSTGRES_HOST", os.environ.get("DB_HOST", "localhost")),
+            "PORT": os.environ.get("POSTGRES_PORT", os.environ.get("DB_PORT", "5432")),
+            "CONN_MAX_AGE": 600,
+            "CONN_HEALTH_CHECKS": True,
+        }
+    }
+else:
+    DB_PATH = os.environ.get("DB_PATH", str(BASE_DIR / "db.sqlite3"))
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": DB_PATH,
+        }
+    }
 
 from django.db.backends.signals import connection_created
 from django.dispatch import receiver
@@ -108,7 +139,7 @@ from django.dispatch import receiver
 
 @receiver(connection_created)
 def _configure_sqlite_pragmas(sender: Any, connection: Any, **kwargs: Any) -> None:
-    """Active le mode WAL et les cles etrangeres SQLite sur chaque connexion."""
+    """Active le mode WAL et les clés étrangères si SQLite est utilisé en secours local."""
     if connection.vendor == "sqlite":
         with connection.cursor() as cursor:
             cursor.execute("PRAGMA journal_mode = WAL;")
@@ -123,7 +154,9 @@ CACHES = {
 }
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
     "UNAUTHENTICATED_USER": None,
 }
@@ -156,6 +189,21 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 32 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 32 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Configuration SMTP / Notifications DSI
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend"
+)
+EMAIL_HOST = os.environ.get("SMTP_HOST", os.environ.get("EMAIL_HOST", "localhost"))
+EMAIL_PORT = int(os.environ.get("SMTP_PORT", os.environ.get("EMAIL_PORT", 587)))
+EMAIL_HOST_USER = os.environ.get("SMTP_USER", os.environ.get("EMAIL_HOST_USER", ""))
+EMAIL_HOST_PASSWORD = os.environ.get("SMTP_PASSWORD", os.environ.get("EMAIL_HOST_PASSWORD", ""))
+EMAIL_USE_TLS = os.environ.get("SMTP_USE_TLS", os.environ.get("EMAIL_USE_TLS", "True")).lower() in ("true", "1", "yes")
+EMAIL_USE_SSL = os.environ.get("SMTP_USE_SSL", "False").lower() in ("true", "1", "yes")
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "SMTP_FROM_EMAIL", os.environ.get("DEFAULT_FROM_EMAIL", "facturation-dgi@bj.aglgroup.com")
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 RECAP_TEMPLATE_PATH = os.environ.get(
     "RECAP_TEMPLATE_PATH",

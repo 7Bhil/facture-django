@@ -1,0 +1,381 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Factures Rejetées / Erreurs DGI{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- En-tête sobre et clair -->
+    <div class="bg-white rounded-xl shadow-xs border border-rose-200/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-start space-x-3.5">
+            <div class="w-10 h-10 rounded-xl bg-rose-100 border border-rose-200 flex items-center justify-center flex-shrink-0 text-rose-600 mt-0.5">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                    <span>Factures Rejetées & Dossiers en Erreur</span>
+                    <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                        {{ rejets|length }} en échec
+                    </span>
+                </h1>
+                <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    Dossiers refusés par l'API e-MECeF de la DGI ou interrompus. Consultez le motif exact, corrigez l'IFU/les données et relancez la certification.
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'web_ui:factures_en_attente' %}" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span>Retour aux factures en attente</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Tableau des Rejets -->
+    <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Dossiers Nécessitant Correction</h3>
+            </div>
+            <div class="relative">
+                <input type="text" id="searchRejetsInput" placeholder="Filtrer par Dossier, BL, Client, Entité..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-72 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-left text-xs" id="rejetsTable">
+                <thead class="bg-slate-100/70 font-semibold text-slate-600">
+                    <tr>
+                        <th class="px-4 py-3">Dossier / BL</th>
+                        <th class="px-4 py-3">Entité</th>
+                        <th class="px-4 py-3">Client & IFU</th>
+                        <th class="px-4 py-3">Motif de Rejet DGI</th>
+                        <th class="px-4 py-3 text-right">Montant TTC</th>
+                        <th class="px-4 py-3 text-center">Actions Correctives</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200/80 bg-white" id="rejetsTbody">
+                    {% for f in rejets %}
+                    <tr class="hover:bg-rose-50/30 transition group" id="row-rejet-{{ f.id }}" data-ref="{{ f.reference_dossier }}" data-bl="{{ f.numero_bl|default:'' }}" data-client="{{ f.client_nom }}" data-entity="{{ f.entity }}">
+                        <td class="px-4 py-3">
+                            <span class="font-mono font-bold text-slate-900 block">{{ f.reference_dossier }}</span>
+                            {% if f.numero_bl and f.numero_bl != f.reference_dossier %}
+                            <span class="text-[11px] text-slate-500 font-mono block">BL: {{ f.numero_bl }}</span>
+                            {% endif %}
+                            <span class="text-[10px] text-slate-400">{{ f.updated_at|date:"d/m/Y H:i" }}</span>
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            {% if f.entity == 'COSCO' %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">COSCO</span>
+                            {% elif f.entity == 'SOCOPAO' %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">SOCOPAO</span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-300">AGL</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 max-w-xs">
+                            <span class="font-medium text-slate-800 block truncate" title="{{ f.client_nom }}">{{ f.client_nom }}</span>
+                            {% if f.client_ifu %}
+                            <span class="inline-flex items-center gap-1 font-mono text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200 mt-0.5">
+                                IFU: {{ f.client_ifu }}
+                            </span>
+                            {% else %}
+                            <span class="text-[10px] text-amber-700 italic block mt-0.5">IFU non renseigné</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 max-w-md">
+                            <div class="bg-rose-50 border border-rose-200/90 text-rose-900 px-2.5 py-1.5 rounded-lg text-xs leading-relaxed">
+                                <span class="font-semibold block text-[11px] text-rose-800">Échec de certification :</span>
+                                <span class="text-rose-700 font-mono text-[11px] break-words">{{ f.motif_rejet|default:"Rejet lors de la transmission à la passerelle e-MECeF." }}</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap text-sm">
+                            {{ f.montant_ttc|intcomma }} F
+                        </td>
+                        <td class="px-4 py-3 text-center space-x-1.5 whitespace-nowrap" id="action-cell-{{ f.id }}">
+                            <button type="button" onclick="openEditRejetModal({{ f.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition shadow-2xs" title="Modifier le client / IFU avant réessai">
+                                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                <span>Corriger</span>
+                            </button>
+                            <button type="button" onclick="openRetryUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}', {{ f.id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Réessayer la normalisation">
+                                <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                <span>Réessayer</span>
+                            </button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-12 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center space-y-2">
+                                <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                </div>
+                                <span class="text-xs font-medium text-slate-600">Aucune facture en rejet ! Tous les dossiers ont été normalisés sans anomalie.</span>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Correction Données Facture Rejetée -->
+<dialog id="editRejetModal" class="m-auto w-full max-w-lg rounded-xl p-0 shadow-2xl border border-slate-300 backdrop:bg-slate-900/60">
+    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
+        <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Correction Facture Rejetée</span>
+            <h3 class="text-sm font-bold font-mono text-white" id="editModalRef">-</h3>
+        </div>
+        <button type="button" onclick="document.getElementById('editRejetModal').close()" class="text-slate-400 hover:text-white p-1">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <form id="editRejetForm" onsubmit="submitEditRejet(event)" class="p-5 space-y-4 text-xs">
+        <input type="hidden" id="editInvoiceId">
+        <div>
+            <label class="block font-semibold text-slate-700 mb-1">Raison sociale / Nom du Client</label>
+            <input type="text" id="editClientNom" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none">
+        </div>
+        <div>
+            <label class="block font-semibold text-slate-700 mb-1">IFU Client (13 chiffres ou vide)</label>
+            <input type="text" id="editClientIfu" maxlength="13" placeholder="Ex: 0202430066359 (optionnel)" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-slate-900 focus:outline-none">
+            <p class="text-[10px] text-slate-500 mt-1">Si le rejet DGI concernait un IFU invalide, vous pouvez le corriger ici ou le vider.</p>
+        </div>
+        <div>
+            <label class="block font-semibold text-slate-700 mb-1">Adresse Client</label>
+            <input type="text" id="editClientAdresse" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-slate-900 focus:outline-none">
+        </div>
+        <div>
+            <label class="block font-semibold text-slate-700 mb-1">Numéro de Connaissement (BL)</label>
+            <input type="text" id="editNumeroBl" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-slate-900 focus:outline-none">
+        </div>
+        <div id="editErrorAlert" class="hidden bg-rose-50 border border-rose-200 text-rose-800 p-2.5 rounded-lg text-xs"></div>
+        <div class="bg-slate-50 -mx-5 -mb-5 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="document.getElementById('editRejetModal').close()" class="px-3.5 py-1.5 border border-slate-300 hover:bg-white text-slate-700 rounded-lg text-xs font-semibold transition">
+                Annuler
+            </button>
+            <button type="submit" id="saveEditBtn" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
+                Enregistrer les corrections
+            </button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Modal Code Déblocage pour Réessai -->
+<dialog id="retryUnlockModal" class="m-auto w-full max-w-sm rounded-xl p-0 shadow-2xl border border-slate-300 backdrop:bg-slate-900/60">
+    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center space-x-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-200">Certification DGI</span>
+        </div>
+        <button type="button" onclick="document.getElementById('retryUnlockModal').close()" class="text-slate-400 hover:text-white p-1">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+    </div>
+    <form id="retryUnlockForm" onsubmit="submitRetryNormalization(event)" class="p-5 space-y-4">
+        <div class="text-center">
+            <p class="text-xs text-slate-600 font-medium">Réessai de certification du dossier</p>
+            <p class="text-sm font-bold font-mono text-slate-900 mt-0.5" id="retryDossierRef">-</p>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mot de passe du compte</label>
+            <input type="password" id="retryCodeInput" maxlength="64" placeholder="Saisissez votre mot de passe" required class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-center font-mono tracking-widest focus:ring-2 focus:ring-slate-900 focus:outline-none">
+        </div>
+        <div id="retryErrorMsg" class="hidden bg-rose-50 border border-rose-200 text-rose-700 p-2.5 rounded-lg text-xs leading-relaxed"></div>
+        <div class="flex items-center gap-2 pt-2">
+            <button type="button" onclick="document.getElementById('retryUnlockModal').close()" class="flex-1 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition">
+                Annuler
+            </button>
+            <button type="submit" id="retrySubmitBtn" class="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
+                Certifier
+            </button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    const csrftoken = getCookie('csrftoken');
+
+    // Filtre recherche en temps réel
+    const searchInput = document.getElementById('searchRejetsInput');
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('#rejetsTbody tr').forEach(row => {
+                const ref = (row.getAttribute('data-ref') || '').toLowerCase();
+                const bl = (row.getAttribute('data-bl') || '').toLowerCase();
+                const client = (row.getAttribute('data-client') || '').toLowerCase();
+                const entity = (row.getAttribute('data-entity') || '').toLowerCase();
+                if (ref.includes(q) || bl.includes(q) || client.includes(q) || entity.includes(q)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
+
+    // Modal Modification
+    window.openEditRejetModal = async function(invId) {
+        try {
+            const res = await fetch(`/api/invoices/${invId}`);
+            const json = await res.json();
+            if (res.ok && json.success && json.data) {
+                const inv = json.data;
+                document.getElementById('editInvoiceId').value = inv.id;
+                document.getElementById('editModalRef').textContent = inv.reference_dossier || inv.dossier_ref;
+                document.getElementById('editClientNom').value = inv.client_nom || inv.client_name || '';
+                document.getElementById('editClientIfu').value = inv.client_ifu || '';
+                document.getElementById('editClientAdresse').value = inv.client_adresse || inv.client_address || '';
+                document.getElementById('editNumeroBl').value = inv.numero_bl || inv.bl_number || '';
+                document.getElementById('editErrorAlert').classList.add('hidden');
+                document.getElementById('editRejetModal').showModal();
+            } else {
+                alert("Impossible de charger la facture : " + (json.message || "Erreur"));
+            }
+        } catch (e) {
+            alert("Erreur de communication : " + e.message);
+        }
+    };
+
+    window.submitEditRejet = async function(e) {
+        e.preventDefault();
+        const invId = document.getElementById('editInvoiceId').value;
+        const btn = document.getElementById('saveEditBtn');
+        const errDiv = document.getElementById('editErrorAlert');
+        btn.disabled = true;
+        btn.textContent = "Enregistrement...";
+        errDiv.classList.add('hidden');
+
+        try {
+            const res = await fetch(`/api/invoices/${invId}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify({
+                    client_nom: document.getElementById('editClientNom').value,
+                    client_ifu: document.getElementById('editClientIfu').value,
+                    client_adresse: document.getElementById('editClientAdresse').value,
+                    numero_bl: document.getElementById('editNumeroBl').value
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                document.getElementById('editRejetModal').close();
+                // Mise à jour visuelle de la ligne
+                const row = document.getElementById(`row-rejet-${invId}`);
+                if (row) {
+                    row.setAttribute('data-client', document.getElementById('editClientNom').value);
+                    row.setAttribute('data-bl', document.getElementById('editNumeroBl').value);
+                    const clientCell = row.querySelector('td:nth-child(3)');
+                    if (clientCell) {
+                        const ifuVal = document.getElementById('editClientIfu').value;
+                        clientCell.innerHTML = `
+                            <span class="font-medium text-slate-800 block truncate">${document.getElementById('editClientNom').value}</span>
+                            ${ifuVal ? `<span class="inline-flex items-center gap-1 font-mono text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200 mt-0.5">IFU: ${ifuVal}</span>` : '<span class="text-[10px] text-amber-700 italic block mt-0.5">IFU non renseigné</span>'}
+                        `;
+                    }
+                }
+            } else {
+                errDiv.textContent = data.message || "Échec de l'enregistrement.";
+                errDiv.classList.remove('hidden');
+            }
+        } catch (err) {
+            errDiv.textContent = "Erreur réseau : " + err.message;
+            errDiv.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Enregistrer les corrections";
+        }
+    };
+
+    // Modal Réessai
+    let activeRetryTarget = null;
+    window.openRetryUnlockModal = function(entity, dossierRef, invoiceId) {
+        activeRetryTarget = { entity, dossierRef, id: invoiceId };
+        document.getElementById('retryDossierRef').textContent = dossierRef;
+        document.getElementById('retryCodeInput').value = '';
+        document.getElementById('retryErrorMsg').classList.add('hidden');
+        document.getElementById('retryUnlockModal').showModal();
+        document.getElementById('retryCodeInput').focus();
+    };
+
+    window.submitRetryNormalization = async function(e) {
+        e.preventDefault();
+        if (!activeRetryTarget) return;
+        const code = document.getElementById('retryCodeInput').value;
+        const btn = document.getElementById('retrySubmitBtn');
+        const errDiv = document.getElementById('retryErrorMsg');
+        btn.disabled = true;
+        btn.textContent = "Transmission...";
+        errDiv.classList.add('hidden');
+
+        try {
+            const res = await fetch('/api/normalize', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
+                    'X-Unlock-Code': code
+                },
+                body: JSON.stringify({
+                    entity: activeRetryTarget.entity || 'AGL',
+                    dossier_ref: activeRetryTarget.dossierRef
+                })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                document.getElementById('retryUnlockModal').close();
+                const row = document.getElementById(`row-rejet-${activeRetryTarget.id}`);
+                if (row) {
+                    row.style.transition = 'all 0.5s ease';
+                    row.classList.add('bg-emerald-50');
+                    const actionCell = document.getElementById(`action-cell-${activeRetryTarget.id}`);
+                    if (actionCell) {
+                        actionCell.innerHTML = `
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold">
+                                <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                <span>Normalisé</span>
+                            </span>
+                        `;
+                    }
+                    setTimeout(() => {
+                        row.style.opacity = '0';
+                        setTimeout(() => row.remove(), 400);
+                    }, 1200);
+                }
+            } else {
+                errDiv.textContent = data.message || "Échec du réessai de normalisation.";
+                errDiv.classList.remove('hidden');
+            }
+        } catch (err) {
+            errDiv.textContent = "Erreur réseau : " + err.message;
+            errDiv.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Certifier";
+        }
+    };
+</script>
+{% endblock %}

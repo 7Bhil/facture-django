@@ -19,7 +19,77 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
     t1 = recap.get("tableau1") or {}
     cosco_split = recap.get("coscoSplit") or {}
     surestaries = recap.get("surestaries") or {}
-    is_cosco = bool(cosco_split.get("isCosco"))
+
+    # Identification de l'armateur COSCO
+    raw_entity = str(invoice.get("entity") or invoice.get("lineName") or "").upper()
+    raw_ref = str(invoice.get("dossier_ref") or invoice.get("reference_dossier") or invoice.get("bl_number") or "").upper()
+    is_cosco = bool(cosco_split.get("isCosco") or invoice.get("isCosco") or "COSCO" in raw_entity or raw_ref.startswith("COSU") or "COSCO" in raw_ref)
+
+    # Si t1 est vide (par exemple téléchargement direct depuis une facture persistée en base),
+    # reconstituer automatiquement les rubriques de Table 1 à partir des lignes de la facture :
+    items = invoice.get("items") or []
+    if not t1 and items:
+        ech_val = 0.0
+        isps_val = 0.0
+        timbre_val = 0.0
+        lettre_val = 0.0
+        rectif_val = 0.0
+        admin_val = 0.0
+        sydonia_val = 0.0
+        comm_val = 0.0
+
+        for it in items:
+            code = str(it.get("code") or "").upper()
+            name = str(it.get("name") or it.get("designation") or "").upper()
+            amt = float(it.get("line_total_ttc") or it.get("total_ligne_ttc") or it.get("unit_price_ttc") or 0)
+
+            if "ISPS" in code or "ISPS" in name:
+                isps_val += amt
+            elif "STAM" in code or "TIMBRE" in name:
+                timbre_val += amt
+            elif "LET" in code or "GARANTIE" in name:
+                lettre_val += amt
+            elif "RECTIF" in code or "RECTIF" in name:
+                rectif_val += amt
+            elif "ADMIN" in code or "ADMINISTRATIVE" in name:
+                admin_val += amt
+            elif "SYDONIA" in code or "GUP" in name:
+                sydonia_val += amt
+            elif "COMM" in code or "COMMISSION" in name:
+                comm_val += amt
+            elif "ECH" in code or "ECHANGE" in name or "ÉCHANGE" in name:
+                ech_val += amt
+            else:
+                ech_val += amt
+
+        # Pour l'échange connaissement : si adminDocs et Sydonia ne sont pas ventilés,
+        # déduire les forfaits standards pour faire fonctionner les formules exactes du modèle
+        if ech_val > 0:
+            if admin_val == 0:
+                admin_val = 6090.0 if ech_val >= 46690 else 3045.0
+            if sydonia_val == 0:
+                sydonia_val = 1015.0
+            if comm_val == 0:
+                comm_val = 541.0
+            echange_base = max(0.0, ech_val - admin_val - sydonia_val - comm_val)
+            # Rétablir le montant HT avant TVA (18%) pour les formules C7 & C8
+            echange_ht = round(echange_base / 1.18, 2)
+            admin_ht = round(admin_val / 1.18, 2)
+        else:
+            echange_ht = 0.0
+            admin_ht = admin_val
+
+        t1 = {
+            "redevanceIsps": isps_val,
+            "echangeConnaissement": echange_ht,
+            "adminDocsFee": admin_ht,
+            "timbreFiscal": timbre_val,
+            "lettreGarantie": lettre_val,
+            "rectifManifeste": rectif_val,
+            "fraisSydonia": sydonia_val,
+            "commission": 236.0 if comm_val else 0.0,
+            "commissionTimbre": 305.0 if comm_val else 0.0,
+        }
 
     wb = openpyxl.load_workbook(tpl)
     target_sheet_name = "Répartition Cosco" if is_cosco else "GSL - MUO - MOLCC - Tramp"

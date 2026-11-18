@@ -56,12 +56,27 @@ def parse_alis_view(request: Request) -> Response:
 
         result = parse_alis_excel_buffers(buffers)
 
-        # Persistance des dossiers au statut BROUILLON selon Section 2.3.1
+        # Persistance des dossiers au statut BROUILLON et archivage des fichiers importés
         try:
+            from django.core.files.base import ContentFile
             from django.db import transaction
-            from apps.invoices.models import Facture, LigneFacture, Client
+            from apps.invoices.models import Facture, LigneFacture, Client, FichierImporte
             user = request.user if request.user and request.user.is_authenticated else None
             file_names = ", ".join([f.name for f in files if f.name])
+            total_invoices = len(result.get("invoices", []))
+
+            # Enregistrement de chaque fichier uploadé dans FichierImporte si l'utilisateur est authentifié
+            if user:
+                for idx, f in enumerate(files):
+                    f_name = f.name or f"classeur_{idx}.xlsx"
+                    f_buffer = buffers[idx] if idx < len(buffers) else b""
+                    f_imported = FichierImporte(
+                        nom_original=f_name,
+                        taille_octets=len(f_buffer),
+                        uploaded_by=user,
+                        nombre_factures=total_invoices,
+                    )
+                    f_imported.fichier.save(f_name, ContentFile(f_buffer), save=True)
 
             with transaction.atomic():
                 for inv_data in result.get("invoices", []):

@@ -93,7 +93,14 @@ def require_unlock(view_func: Callable[..., Any]) -> Callable[..., Any]:
                 )
 
             provided = request.headers.get("X-Unlock-Code", "")
-            if not provided or not safe_equal(provided, unlock_code):
+            # Validation : accepté s'il correspond soit au mot de passe de l'utilisateur connecté, soit au code de déblocage serveur
+            user_auth_ok = False
+            if request.user and request.user.is_authenticated and provided:
+                user_auth_ok = request.user.check_password(provided)
+
+            server_code_ok = bool(unlock_code and provided and safe_equal(provided, unlock_code))
+
+            if not (user_auth_ok or server_code_ok):
                 if attempt:
                     attempt.count += 1
                     attempt.save(update_fields=["count"])
@@ -103,7 +110,7 @@ def require_unlock(view_func: Callable[..., Any]) -> Callable[..., Any]:
                     {
                         "success": False,
                         "code": "UNLOCK_INVALID",
-                        "message": "Code de deblocage incorrect. Action interrompue.",
+                        "message": "Mot de passe / Code d'autorisation incorrect. Action refusée.",
                     },
                     status=401,
                 )

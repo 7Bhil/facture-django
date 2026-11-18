@@ -93,7 +93,7 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     date_time = str(invoice.get("date_time") or "")
     date_only = date_time.split(" ")[0] if date_time else ""
 
-    if is_test:
+    if is_test and False:  # Désactivé pour rester fidèle au document réel AGL certifié
         c.setStrokeColor(colors.HexColor("#111111"))
         c.setLineWidth(1.2)
         c.rect(start_x, y_pt(y + 22), page_w, 22, stroke=1, fill=0)
@@ -144,41 +144,55 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
         y += 68.0 if is_armateur else 60.0
 
     box_w = (page_w - 15.0) / 2.0
-    box_h = 68.0
+    box_h = 74.0
     c.setStrokeColor(colors.HexColor("#555555"))
     c.setLineWidth(0.6)
     c.rect(start_x, y_pt(y + box_h), box_w, box_h, stroke=1, fill=0)
 
+    # Bloc Emetteur (Adresse, Contact, e-MCF) avec espacement dynamique
     c.setFillColor(colors.HexColor("#444444"))
-    c.setFont("Helvetica-Oblique", 8.5)
-    c.drawString(start_x + 8, y_pt(y + 15), "Adresse")
-    c.drawString(start_x + 8, y_pt(y + 35), "Contact")
-    c.drawString(start_x + 8, y_pt(y + 53), "e-MCF")
+    c.setFont("Helvetica-Oblique", 8.0)
+    c.drawString(start_x + 8, y_pt(y + 13), "Adresse")
 
     c.setFillColor(colors.HexColor("#111111"))
-    _draw_wrapped_text(
+    addr_h = _draw_wrapped_text(
         c,
         str(invoice.get("emitter_address") or default_address),
-        start_x + 65,
-        y_pt(y + 15),
-        box_w - 70,
+        start_x + 55,
+        y_pt(y + 13),
+        box_w - 60,
         font_name="Helvetica",
-        font_size=8.0,
-        leading=9.5,
+        font_size=7.5,
+        leading=9.0,
     )
-    _draw_wrapped_text(
+
+    contact_y = y + 13 + max(addr_h, 10.0) + 3.0
+    c.setFillColor(colors.HexColor("#444444"))
+    c.setFont("Helvetica-Oblique", 8.0)
+    c.drawString(start_x + 8, y_pt(contact_y), "Contact")
+
+    c.setFillColor(colors.HexColor("#111111"))
+    contact_h = _draw_wrapped_text(
         c,
         str(invoice.get("emitter_contact") or default_contact),
-        start_x + 65,
-        y_pt(y + 35),
-        box_w - 70,
+        start_x + 55,
+        y_pt(contact_y),
+        box_w - 60,
         font_name="Helvetica",
-        font_size=8.0,
-        leading=9.5,
+        font_size=7.5,
+        leading=9.0,
     )
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(start_x + 65, y_pt(y + 53), nim or ent_cfg.nim or "TS01020135")
 
+    emcf_y = contact_y + max(contact_h, 10.0) + 3.0
+    c.setFillColor(colors.HexColor("#444444"))
+    c.setFont("Helvetica-Oblique", 8.0)
+    c.drawString(start_x + 8, y_pt(emcf_y), "e-MCF")
+
+    c.setFillColor(colors.HexColor("#111111"))
+    c.setFont("Helvetica-Bold", 8.0)
+    c.drawString(start_x + 55, y_pt(emcf_y), nim or ent_cfg.nim or "TS01020135")
+
+    # Bloc Client (à droite)
     right_box_x = start_x + box_w + 15.0
     c.setStrokeColor(colors.HexColor("#555555"))
     c.rect(right_box_x, y_pt(y + box_h), box_w, box_h, stroke=1, fill=0)
@@ -189,21 +203,21 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     c.drawString(right_box_x + 8, y_pt(y + 11), "CLIENT")
 
     c.setFillColor(colors.HexColor("#444444"))
-    c.setFont("Helvetica-Oblique", 8.5)
+    c.setFont("Helvetica-Oblique", 8.0)
     c.drawString(right_box_x + 8, y_pt(y + 27), "Nom")
     c.drawString(right_box_x + 8, y_pt(y + 39), "IFU")
     c.drawString(right_box_x + 8, y_pt(y + 51), "Adresse")
-    c.drawString(right_box_x + 8, y_pt(y + 62), "Contact")
+    c.drawString(right_box_x + 8, y_pt(y + 63), "Contact")
 
     c.setFillColor(colors.HexColor("#111111"))
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(right_box_x + 60, y_pt(y + 27), str(invoice.get("client_name") or "-")[:36])
-    c.setFont("Helvetica", 8.5)
-    c.drawString(right_box_x + 60, y_pt(y + 39), str(invoice.get("client_ifu") or "-"))
-    c.drawString(right_box_x + 60, y_pt(y + 51), str(invoice.get("client_address") or "-")[:38])
-    c.drawString(right_box_x + 60, y_pt(y + 62), str(invoice.get("client_contact") or "-")[:38])
+    c.setFont("Helvetica-Bold", 8.0)
+    c.drawString(right_box_x + 55, y_pt(y + 27), str(invoice.get("client_name") or "-")[:38])
+    c.setFont("Helvetica", 8.0)
+    c.drawString(right_box_x + 55, y_pt(y + 39), str(invoice.get("client_ifu") or "-"))
+    c.drawString(right_box_x + 55, y_pt(y + 51), str(invoice.get("client_address") or "-")[:40])
+    c.drawString(right_box_x + 55, y_pt(y + 63), str(invoice.get("client_contact") or "-")[:40])
 
-    y += box_h + 12.0
+    y += box_h + 10.0
 
     vessel = invoice.get("vessel_name")
     arrival = invoice.get("arrival_date")
@@ -342,13 +356,13 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     c.drawString(start_x, y_pt(y + 8), "--- ELEMENTS DE SECURITE DE LA FACTURE NORMALISEE ---")
     y += 12.0
 
-    sec_box_h = 130.0 if is_test else 105.0
+    sec_box_h = 105.0
     c.setStrokeColor(colors.HexColor("#333333"))
     c.setLineWidth(0.8)
     c.rect(start_x, y_pt(y + sec_box_h), page_w, sec_box_h, stroke=1, fill=0)
 
     inner_y = y + 8.0
-    if is_test:
+    if is_test and False:  # Désactivé pour rester fidèle au document réel AGL certifié
         c.setStrokeColor(colors.HexColor("#111111"))
         c.rect(start_x + 8, y_pt(inner_y + 18), page_w - 16, 18, stroke=1, fill=0)
         c.setFillColor(colors.HexColor("#111111"))
@@ -382,6 +396,8 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     c.setFont("Helvetica-Bold", 8.5)
     c.drawRightString(info_x + info_w, y_pt(inner_y + 78), date_time)
 
+    # Note: La facture normalisée certifiée DGI / AGL est un document légal unique de 1 page (A4).
+    # La récapitulation maritime du dossier est gérée via l'export Excel dédié (/recap).
     c.showPage()
     c.save()
     return pdf_buf.getvalue()

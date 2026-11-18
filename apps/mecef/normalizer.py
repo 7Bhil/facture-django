@@ -177,6 +177,17 @@ def validate_normalization_input(body: dict[str, Any] | None) -> tuple[dict[str,
             }
         )
 
+    raw_operator = payload.get("operator")
+    operator_dict: dict[str, str] = {}
+    if isinstance(raw_operator, dict):
+        op_id = _str(raw_operator.get("id")) or "OP-01"
+        op_name = _str(raw_operator.get("name")) or f"SFE en ligne ({canonical_entity})"
+        operator_dict = {"id": op_id, "name": op_name}
+    elif isinstance(raw_operator, str) and raw_operator.strip():
+        operator_dict = {"id": "OP-01", "name": raw_operator.strip()}
+    else:
+        operator_dict = {"id": "OP-01", "name": f"SFE en ligne ({canonical_entity})"}
+
     return (
         {
             "entity": canonical_entity,
@@ -187,6 +198,7 @@ def validate_normalization_input(body: dict[str, Any] | None) -> tuple[dict[str,
             "client_ifu": client_ifu,
             "client_address": client_address,
             "client_contact": client_contact,
+            "operator": operator_dict,
             "vessel_name": _str(payload.get("vessel_name")),
             "arrival_date": _str(payload.get("arrival_date")),
             "bl_number": _str(payload.get("bl_number")),
@@ -272,6 +284,7 @@ def mark_invoice_normalized(
         facture.montant_aib = int(post_data.get("aib") or 0)
         facture.montant_ttc = int(post_data.get("total") or fallback_total)
         facture.statut = Facture.STATUT_NORMALISE
+        facture.motif_rejet = None
         facture.save()
 
         NormalisationFiscale.objects.update_or_create(
@@ -381,7 +394,7 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
             "address": validated["client_address"] or "Cotonou, Benin",
             "contact": validated["client_contact"] or None,
         },
-        "operator": {"id": "01", "name": f"SFE en ligne ({validated['entity']})"},
+        "operator": validated.get("operator") or {"id": "OP-01", "name": f"SFE en ligne ({validated['entity']})"},
         "payment": [{"name": validated["payment_type"], "amount": validated["computed_total_ttc"]}],
     }
     if validated["aib_type"]:
@@ -396,15 +409,32 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
         return 502, {"success": False, "message": f"Passerelle DGI injoignable: {exc}"}
 
     if not post_res.ok:
+        if post_res.status_code in (401, 403):
+            try:
+                from apps.core.notifications import send_system_alert
+                send_system_alert(
+                    "Expiration ou Révocation du Bearer Token e-MECeF",
+                    f"La requête vers l'API DGI a été rejetée avec le code HTTP {post_res.status_code}.\n"
+                    f"Veuillez renouveler d'urgence le jeton Bearer sur l'interface d'administration.\n"
+                    f"Détail : {post_res.text}",
+                )
+            except Exception:
+                pass
         return 502, {"success": False, "message": f"Rejet DGI ({post_res.status_code}): {post_res.text}"}
 
     post_data = post_res.data or {}
     if post_data.get("errorCode") or not post_data.get("uid"):
+        err_msg = f"Rejet metier DGI (Code {post_data.get('errorCode')}): {post_data.get('errorDesc') or post_res.text}"
+        Facture.objects.filter(
+            entity=validated["entity"],
+            reference_dossier=validated["dossier_ref"],
+            type_facture=validated["invoice_type"],
+        ).update(statut=Facture.STATUT_REJETE, motif_rejet=err_msg)
         return (
             400,
             {
                 "success": False,
-                "message": f"Rejet metier DGI (Code {post_data.get('errorCode')}): {post_data.get('errorDesc') or post_res.text}",
+                "message": err_msg,
             },
         )
 
@@ -440,8 +470,10 @@ def perform_normalization(body: dict[str, Any] | None) -> tuple[int, dict[str, A
     if confirm_error is not None:
         err_status, err_msg = confirm_error
         cancelled = dgi_client.dgi_cancel_pending(cfg, uid)
-        if cancelled:
-            Facture.objects.filter(pk=saved_id).delete()
+        Facture.objects.filter(pk=saved_id).update(
+            statut=Facture.STATUT_REJETE,
+            motif_rejet=err_msg,
+        )
         suffix = (
             "(requete DGI annulee automatiquement)"
             if cancelled

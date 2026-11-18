@@ -68,16 +68,41 @@ class Utilisateur(AbstractUser):
 class SystemPreference(models.Model):
     """
     Paramètres configurables en base par l'administrateur (Section 2.2.6).
-    Permet de mettre à jour le Bearer Token et l'URL DGI sans redémarrer le serveur.
+    Permet de basculer d'environnement (Sandbox/Production) et de sécuriser les jetons.
     """
 
-    api_mecef_url = models.URLField("URL API e-MECeF", default="https://sygmef.impots.bj/api/invoice")
-    bearer_token = models.TextField("Bearer Token DGI e-MECeF", blank=True, default="")
-    token_expiration_date = models.DateField("Date d'expiration du token", blank=True, null=True)
+    MODE_SANDBOX = "SANDBOX"
+    MODE_PROD = "PRODUCTION"
+    MODE_CHOICES = [
+        (MODE_SANDBOX, "Sandbox (Test / Validation DGI)"),
+        (MODE_PROD, "Production (DGI e-MECeF en direct)"),
+    ]
+
+    URL_SANDBOX = "https://developper.impots.bj/sygmef-emcf"
+    URL_PROD = "https://sygmef.impots.bj/emcf"
+
+    mode_environnement = models.CharField(
+        "Mode d'environnement",
+        max_length=20,
+        choices=MODE_CHOICES,
+        default=MODE_SANDBOX,
+    )
+    api_mecef_url = models.URLField("URL API e-MECeF", default=URL_SANDBOX)
+    bearer_token = models.TextField("Bearer Token DGI AGL (Chiffré)", blank=True, default="")
+    token_expiration_date = models.DateField("Date d'expiration du token AGL", blank=True, null=True)
     ifu_emetteur = models.CharField("IFU AGL Bénin", max_length=13, default="0202430066359")
     nom_emetteur = models.CharField("Raison Sociale Émetteur", max_length=255, default="AFRICA GLOBAL LOGISTICS BÉNIN")
     adresse_emetteur = models.TextField("Adresse Émetteur", default="Zone Portuaire, Boulevard de la Marina, Cotonou")
     contact_emetteur = models.CharField("Contact Émetteur", max_length=128, default="+229 21 31 22 94")
+
+    # Configuration COSCO
+    ifu_cosco = models.CharField("IFU COSCO Bénin", max_length=13, default="3202417552675")
+    bearer_token_cosco = models.TextField("Bearer Token DGI COSCO (Chiffré)", blank=True, default="")
+    nom_cosco = models.CharField(
+        "Raison Sociale COSCO",
+        max_length=255,
+        default="AFRICA GLOBAL LOGISTICS BENIN POUR LE COMPTE DE COSCO SHIPPING LINES",
+    )
 
     # Paramètres de notification SMTP
     smtp_host = models.CharField("Hôte SMTP", max_length=128, blank=True, default="")
@@ -92,6 +117,51 @@ class SystemPreference(models.Model):
         db_table = "system_preferences"
         verbose_name = "Préférences Système"
         verbose_name_plural = "Préférences Système"
+
+    def get_token_agl(self) -> str:
+        """Retourne le token AGL déchiffré."""
+        from apps.core.crypto import decrypt_token
+        return decrypt_token(self.bearer_token)
+
+    def set_token_agl(self, plain_token: str) -> None:
+        """Chiffre et assigne le token AGL."""
+        from apps.core.crypto import encrypt_token
+        self.bearer_token = encrypt_token(plain_token)
+
+    def get_token_cosco(self) -> str:
+        """Retourne le token COSCO déchiffré."""
+        from apps.core.crypto import decrypt_token
+        return decrypt_token(self.bearer_token_cosco)
+
+    def set_token_cosco(self, plain_token: str) -> None:
+        """Chiffre et assigne le token COSCO."""
+        from apps.core.crypto import encrypt_token
+        self.bearer_token_cosco = encrypt_token(plain_token)
+
+    @property
+    def is_sandbox(self) -> bool:
+        return self.mode_environnement == self.MODE_SANDBOX
+
+    @property
+    def is_production(self) -> bool:
+        return self.mode_environnement == self.MODE_PROD
+
+    def save(self, *args, **kwargs):
+        # Synchronise automatiquement l'URL officielle selon le mode
+        if self.mode_environnement == self.MODE_PROD:
+            self.api_mecef_url = self.URL_PROD
+        else:
+            self.mode_environnement = self.MODE_SANDBOX
+            self.api_mecef_url = self.URL_SANDBOX
+
+        # Garantit que les jetons persistés sont systématiquement chiffrés au repos
+        from apps.core.crypto import encrypt_token
+        if self.bearer_token and not self.bearer_token.startswith("enc::"):
+            self.bearer_token = encrypt_token(self.bearer_token)
+        if self.bearer_token_cosco and not self.bearer_token_cosco.startswith("enc::"):
+            self.bearer_token_cosco = encrypt_token(self.bearer_token_cosco)
+
+        super().save(*args, **kwargs)
 
     @classmethod
     def get_solo(cls) -> "SystemPreference":

@@ -95,6 +95,9 @@ class Facture(models.Model):
     # Référence pour facture d'avoir (Code MECeF d'origine)
     code_mecef_origine = models.CharField(max_length=64, blank=True, null=True)
 
+    # Rejet et Erreurs de normalisation DGI
+    motif_rejet = models.TextField(blank=True, null=True, help_text="Dernier motif d'erreur ou de rejet renvoyé par la DGI")
+
     # Totaux financiers
     montant_ht = models.BigIntegerField(default=0)
     montant_tva = models.BigIntegerField(default=0)
@@ -234,6 +237,7 @@ class Facture(models.Model):
             "type_facture": self.type_facture,
             "status": self.statut,
             "statut": self.statut,
+            "motif_rejet": self.motif_rejet,
             "client_name": self.client_nom,
             "client_nom": self.client_nom,
             "client_ifu": self.client_ifu,
@@ -429,3 +433,37 @@ def ensure_default_seed() -> None:
 
 # Alias de rétro-compatibilité
 FactureItem = LigneFacture
+
+
+class FichierImporte(models.Model):
+    """
+    Fichier classeur ALIS/Excel uploadé lors d'une session d'ingestion.
+    Stocke les métadonnées, le fichier physique, l'utilisateur auteur et les liens avec les factures.
+    """
+
+    nom_original = models.CharField(max_length=255)
+    fichier = models.FileField(upload_to="imports_excel/%Y/%m/")
+    taille_octets = models.BigIntegerField(default=0)
+    uploaded_by = models.ForeignKey(
+        Utilisateur,
+        on_delete=models.CASCADE,
+        related_name="fichiers_importes",
+    )
+    nombre_factures = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "fichiers_importes"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.nom_original} ({self.taille_octets} octets) par {self.uploaded_by.email}"
+
+    @property
+    def taille_lisible(self) -> str:
+        if self.taille_octets < 1024:
+            return f"{self.taille_octets} o"
+        elif self.taille_octets < 1024 * 1024:
+            return f"{self.taille_octets / 1024:.1f} Ko"
+        return f"{self.taille_octets / (1024 * 1024):.1f} Mo"
+

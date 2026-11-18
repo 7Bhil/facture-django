@@ -104,7 +104,14 @@ def emcf_pending_cancel_view(request: Request, entity: str) -> Response:
 def normalize_invoice_view(request: Request) -> Response:
     """Endpoint POST /api/normalize."""
     try:
-        payload = request.data if isinstance(request.data, dict) else {}
+        payload = dict(request.data) if isinstance(request.data, dict) else {}
+        # Traçabilité Section 2.6.2 : Identifier l'opérateur connecté
+        if request.user and request.user.is_authenticated:
+            user_fullname = request.user.get_full_name() or request.user.email
+            payload.setdefault(
+                "operator",
+                {"id": f"OP-{request.user.id:02d}", "name": user_fullname},
+            )
         status_code, body = perform_normalization(payload)
         return Response(body, status=status_code)
     except Exception as exc:
