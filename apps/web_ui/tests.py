@@ -128,16 +128,14 @@ class WebUiAuthAndRbacTests(TestCase):
         self.assertContains(res_page, "token_...456789")
 
 
-    def test_admin_can_create_user_with_extra_fields(self):
-        """Création d'un utilisateur avec matricule, téléphone et rôle."""
+    def test_admin_can_create_user(self):
+        """Création d'un collaborateur simplifié (sans matricule ni téléphone)."""
         self.client.login(username="admin@aglgroup.com", password="adminpwd")
         post_data = {
             "first_name": "Awa",
             "last_name": "Toure",
             "email": "awa.toure@aglgroup.com",
             "role": "FACTURIER",
-            "matricule": "AGL-1029",
-            "telephone": "+229 97 00 11 22",
             "service": "Facturation Maritime",
             "password": "SecuredPassword2026!",
         }
@@ -145,10 +143,33 @@ class WebUiAuthAndRbacTests(TestCase):
         self.assertRedirects(resp, "/utilisateurs")
         created = Utilisateur.objects.filter(email="awa.toure@aglgroup.com").first()
         self.assertIsNotNone(created)
-        self.assertEqual(created.matricule, "AGL-1029")
-        self.assertEqual(created.telephone, "+229 97 00 11 22")
+        self.assertEqual(created.first_name, "Awa")
+        self.assertEqual(created.last_name, "Toure")
         self.assertEqual(created.service, "Facturation Maritime")
         self.assertTrue(created.check_password("SecuredPassword2026!"))
+
+    def test_historique_requetes_view_payload_and_dossier_filter(self):
+        """Vérifie l'affichage du journal des requêtes et le filtrage par dossier_ref."""
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+        AuditLog.objects.create(
+            action="SUBMIT_DGI",
+            dossier_ref="COSU6502899980-AGL",
+            statut_http=200,
+            message="Transmission e-MECeF réussie",
+            payload_envoye={"ifu": "0202430066359", "type": "FV"},
+            reponse_recue={"nim": "TS01020135"},
+        )
+        # Test affichage et données JSON
+        resp = self.client.get("/historiques/requetes-mecef")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("audit_logs_json", resp.context)
+        self.assertContains(resp, "COSU6502899980-AGL")
+        self.assertContains(resp, 'id="auditLogsData"')
+
+        # Test recherche par dossier_ref
+        resp_filter = self.client.get("/historiques/requetes-mecef?q=COSU6502899980")
+        self.assertEqual(resp_filter.status_code, 200)
+        self.assertContains(resp_filter, "COSU6502899980-AGL")
 
     def test_navigation_and_stats_dashboard(self):
         """Vérifie le calcul des statistiques et la consultation du registre."""

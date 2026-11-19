@@ -94,51 +94,94 @@
 <div id="jsonModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
     <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-300">
         <div class="bg-slate-900 text-white px-5 py-3 flex items-center justify-between">
-            <span class="font-bold text-xs uppercase tracking-wide">Inspection des échanges JSON DGI</span>
+            <div class="flex items-center space-x-2">
+                <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+                <span class="font-bold text-xs uppercase tracking-wide">Inspection des échanges JSON DGI</span>
+                <span id="jsonModalDossier" class="font-mono text-xs text-sky-300 ml-2"></span>
+            </div>
             <button type="button" onclick="closeJsonModal()" class="text-slate-400 hover:text-white">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
         <div class="p-5 overflow-y-auto space-y-4 text-xs font-mono">
             <div>
-                <h4 class="font-bold text-slate-700 uppercase tracking-wider mb-1">Payload Envoyé à la DGI</h4>
-                <pre id="jsonPayloadSent" class="bg-slate-900 text-emerald-400 p-3 rounded-lg overflow-x-auto max-h-48 text-[11px]"></pre>
+                <div class="flex items-center justify-between mb-1.5">
+                    <h4 class="font-bold text-slate-700 uppercase tracking-wider">Payload Envoyé à la DGI</h4>
+                    <button type="button" onclick="copyModalJson('jsonPayloadSent')" class="text-[11px] font-sans font-semibold text-slate-600 hover:text-slate-900 flex items-center space-x-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        <span>Copier payload</span>
+                    </button>
+                </div>
+                <pre id="jsonPayloadSent" class="bg-slate-900 text-emerald-400 p-3 rounded-lg overflow-x-auto max-h-52 text-[11px] select-all"></pre>
             </div>
             <div>
-                <h4 class="font-bold text-slate-700 uppercase tracking-wider mb-1">Réponse Reçue d'e-MECeF</h4>
-                <pre id="jsonResponseReceived" class="bg-slate-900 text-cyan-300 p-3 rounded-lg overflow-x-auto max-h-48 text-[11px]"></pre>
+                <div class="flex items-center justify-between mb-1.5">
+                    <h4 class="font-bold text-slate-700 uppercase tracking-wider">Réponse Reçue d'e-MECeF</h4>
+                    <button type="button" onclick="copyModalJson('jsonResponseReceived')" class="text-[11px] font-sans font-semibold text-slate-600 hover:text-slate-900 flex items-center space-x-1">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        <span>Copier réponse</span>
+                    </button>
+                </div>
+                <pre id="jsonResponseReceived" class="bg-slate-900 text-cyan-300 p-3 rounded-lg overflow-x-auto max-h-52 text-[11px] select-all"></pre>
             </div>
         </div>
-        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end">
-            <button type="button" onclick="closeJsonModal()" class="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold">
+        <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex items-center justify-between">
+            <span id="copyNotice" class="text-xs text-emerald-700 font-semibold hidden">Copié dans le presse-papier</span>
+            <button type="button" onclick="closeJsonModal()" class="ml-auto px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-bold transition">
                 Fermer
             </button>
         </div>
     </div>
 </div>
 
+{{ audit_logs_json|json_script:"auditLogsData" }}
+
 <script>
-    const auditLogsData = [
-        {% for l in logs %}
-        {
-            action: "{{ l.action }}",
-            dossier: "{{ l.dossier_ref|default:'' }}",
-            payload: {{ l.payload_envoye|default:"{}"|safe }},
-            reponse: {{ l.reponse_recue|default:"{}"|safe }}
-        },
-        {% endfor %}
-    ];
+    let auditLogs = [];
+    try {
+        const rawScript = document.getElementById('auditLogsData');
+        if (rawScript) {
+            auditLogs = JSON.parse(rawScript.textContent);
+        }
+    } catch (e) {
+        console.error("Erreur parsing JSON logs:", e);
+    }
 
     window.inspectPayload = function(index) {
-        const item = auditLogsData[index] || {};
-        document.getElementById('jsonPayloadSent').textContent = JSON.stringify(item.payload, null, 2);
-        document.getElementById('jsonResponseReceived').textContent = JSON.stringify(item.reponse, null, 2);
+        const item = auditLogs[index] || {};
+        const sentEl = document.getElementById('jsonPayloadSent');
+        const recvEl = document.getElementById('jsonResponseReceived');
+        const dossierEl = document.getElementById('jsonModalDossier');
+
+        dossierEl.textContent = item.dossier ? `(${item.dossier})` : '';
+
+        const payloadObj = (item.payload && Object.keys(item.payload).length > 0) ? item.payload : { message: "Aucun payload envoyé pour cet enregistrement" };
+        const reponseObj = (item.reponse && Object.keys(item.reponse).length > 0) ? item.reponse : { message: "Aucune réponse DGI disponible" };
+
+        sentEl.textContent = JSON.stringify(payloadObj, null, 2);
+        recvEl.textContent = JSON.stringify(reponseObj, null, 2);
+
         document.getElementById('jsonModal').classList.remove('hidden');
     };
 
     window.closeJsonModal = function() {
         document.getElementById('jsonModal').classList.add('hidden');
     };
+
+    window.copyModalJson = function(elementId) {
+        const text = document.getElementById(elementId).textContent;
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(() => {
+            const notice = document.getElementById('copyNotice');
+            notice.classList.remove('hidden');
+            setTimeout(() => { notice.classList.add('hidden'); }, 2000);
+        });
+    };
+
+    // Fermeture avec la touche Échap
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeJsonModal();
+    });
 
     const filterLogs = document.getElementById('filterLogsInput');
     if (filterLogs) {

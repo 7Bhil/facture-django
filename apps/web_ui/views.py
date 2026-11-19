@@ -361,6 +361,7 @@ def historique_requetes_view(request: HttpRequest) -> HttpResponse:
     if search_q:
         logs_qs = logs_qs.filter(
             Q(action__icontains=search_q)
+            | Q(dossier_ref__icontains=search_q)
             | Q(message__icontains=search_q)
             | Q(ip_address__icontains=search_q)
             | Q(utilisateur__email__icontains=search_q)
@@ -369,6 +370,18 @@ def historique_requetes_view(request: HttpRequest) -> HttpResponse:
     paginator = Paginator(logs_qs, 50)
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
+
+    # Préparation des données JSON sécurisées pour l'inspection
+    audit_logs_json = [
+        {
+            "id": l.id,
+            "action": l.action,
+            "dossier": l.dossier_ref or "",
+            "payload": l.payload_envoye if isinstance(l.payload_envoye, (dict, list)) else {},
+            "reponse": l.reponse_recue if isinstance(l.reponse_recue, (dict, list)) else {},
+        }
+        for l in page_obj.object_list
+    ]
 
     return render(
         request,
@@ -379,6 +392,7 @@ def historique_requetes_view(request: HttpRequest) -> HttpResponse:
             "page_obj": page_obj,
             "paginator": paginator,
             "logs": page_obj.object_list,
+            "audit_logs_json": audit_logs_json,
             "total_count": paginator.count,
             "search_query": search_q,
         },
@@ -623,8 +637,6 @@ def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
         first_name = request.POST.get("first_name", "").strip()
         last_name = request.POST.get("last_name", "").strip()
         role = request.POST.get("role", Utilisateur.ROLE_FACTURIER)
-        matricule = request.POST.get("matricule", "").strip()
-        telephone = request.POST.get("telephone", "").strip()
         service = request.POST.get("service", "Facturation Maritime").strip()
         password = request.POST.get("password", "")
 
@@ -643,8 +655,6 @@ def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
                 first_name=first_name,
                 last_name=last_name,
                 role=role,
-                matricule=matricule or None,
-                telephone=telephone or None,
                 service=service,
                 is_staff=is_staff,
                 is_superuser=is_superuser,
