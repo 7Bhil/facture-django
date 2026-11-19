@@ -129,7 +129,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     {% for f in factures %}
-                    <tr class="hover:bg-slate-50/80 transition pending-row" id="row-fac-{{ f.id }}" data-ref="{{ f.display_ref }}" data-bl="{{ f.display_bl|default:'' }}" data-category="{% if f.is_anomaly %}anomaly{% else %}regular{% endif %}">
+                    <tr class="hover:bg-slate-50/80 transition pending-row" id="row-fac-{{ f.id }}" data-fac-id="{{ f.id }}" {% if f.is_cosco %}data-sub-cosco-id="{{ f.sub_cosco.id }}"{% endif %} data-ref="{{ f.display_ref }}" data-bl="{{ f.display_bl|default:'' }}" data-category="{% if f.is_anomaly %}anomaly{% else %}regular{% endif %}">
                         <td class="px-4 py-3 font-mono font-bold text-slate-900">
                             <div>{{ f.display_ref }}</div>
                             {% if f.is_anomaly %}
@@ -474,14 +474,34 @@
     };
 
     window.openBatchUnlockModal = function() {
-        if (allInvoices.length === 0) return;
+        const queueForModal = getFilteredBatchQueue();
+        if (queueForModal.length === 0) {
+            alert("Aucune facture à transmettre dans cette sélection.");
+            return;
+        }
         isBatchMode = true;
-        document.getElementById('attenteDossierRef').textContent = `Lot complet (${allInvoices.length} factures)`;
+        const labelLot = currentTab === 'regular' ? 'Lot régulier avec BL' : (currentTab === 'anomaly' ? 'Lot anomalies sans BL' : 'Lot complet');
+        document.getElementById('attenteDossierRef').textContent = `${labelLot} (${queueForModal.length} factures)`;
         document.getElementById('attenteCodeInput').value = '';
         document.getElementById('attenteErrorMsg').classList.add('hidden');
         document.getElementById('attenteUnlockModal').showModal();
         document.getElementById('attenteCodeInput').focus();
     };
+
+    function isAnomalyInvoice(b) {
+        const bl = (b.bl || '').trim();
+        const ref = (b.ref || '').trim();
+        return (!bl || bl === '-' || bl.startsWith('AF') || bl.startsWith('CD') || bl.startsWith('FF'));
+    }
+
+    function getFilteredBatchQueue() {
+        if (currentTab === 'regular') {
+            return allInvoices.filter(b => !isAnomalyInvoice(b));
+        } else if (currentTab === 'anomaly') {
+            return allInvoices.filter(b => isAnomalyInvoice(b));
+        }
+        return [...allInvoices];
+    }
 
     window.closeAttenteModal = function() {
         document.getElementById('attenteUnlockModal').close();
@@ -596,11 +616,21 @@
 
     /* ---------- Animation et Décrémentation Fluide ---------- */
     function markRowCertified(invoiceId, mecefCode) {
-        const row = document.getElementById(`row-fac-${invoiceId}`);
+        // Recherche la ligne soit par son ID direct, soit par son attribut data-sub-cosco-id
+        let row = document.getElementById(`row-fac-${invoiceId}`);
+        if (!row) {
+            row = document.querySelector(`tr[data-sub-cosco-id="${invoiceId}"]`);
+        }
+        if (!row) {
+            // Repli par recherche sur data-fac-id
+            row = document.querySelector(`tr[data-fac-id="${invoiceId}"]`);
+        }
         if (!row) return;
 
+        const mainFacId = row.getAttribute('data-fac-id') || invoiceId;
+
         // 1. Badge de statut instantané avec liens PDF et Excel dans la cellule action
-        const actionCell = document.getElementById(`action-cell-${invoiceId}`) || row.querySelector('td:last-child');
+        const actionCell = document.getElementById(`action-cell-${mainFacId}`) || row.querySelector('td:last-child');
         if (actionCell) {
             actionCell.innerHTML = `
                 <div class="inline-flex items-center gap-1.5">
@@ -640,14 +670,14 @@
             if (cur > 0) badgeTotal.textContent = `${cur - 1} en instance`;
         }
 
-        // 4. Disparition fluide (Fade-out) après 2.5s pour laisser le temps de voir la réussite et le bouton PDF
+        // 4. Disparition fluide (Fade-out) après 1.8s
         setTimeout(() => {
             row.style.opacity = '0';
             row.style.transform = 'translateX(20px)';
             setTimeout(() => {
                 row.remove();
-            }, 400);
-        }, 2500);
+            }, 300);
+        }, 1800);
     }
 
     if (!isBatchMode) {
@@ -697,7 +727,7 @@
             // Mode Lot avec Persistance, Pause et Reprise
             closeAttenteModal();
             let saved = loadSavedBatchState();
-            let queue = (saved && saved.remaining && saved.remaining.length > 0) ? saved.remaining : [...allInvoices];
+            let queue = (saved && saved.remaining && saved.remaining.length > 0) ? saved.remaining : getFilteredBatchQueue();
             const totalInitial = (saved && saved.total) ? saved.total : queue.length;
             let completedCount = (saved && saved.completed) ? saved.completed : 0;
             let errorItems = (saved && saved.errors) ? saved.errors : [];

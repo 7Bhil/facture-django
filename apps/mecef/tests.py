@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from apps.core.entities import get_entity_config, resolve_entity
 from apps.core.security import reset_unlock_failures
 from apps.excel_parser.recap_generator import generate_recap_excel_buffer
-from apps.invoices.models import Facture
+from apps.invoices.models import Facture, LigneFacture
 from apps.mecef.client import DgiHttpResponse
 
 
@@ -236,3 +236,43 @@ class ServerSecurityAndMecefTests(TestCase):
         )
         self.assertTrue(len(buf) > 1000)
         self.assertTrue(buf.startswith(b"PK"))
+
+    def test_normalize_resolves_split_cosco_sub_facture(self) -> None:
+        """Vérifie que la normalisation via le BL nu met bien à jour la sous-facture scindée existante."""
+        f_cos = Facture.objects.create(
+            reference_dossier="COSU999888777-COSCO",
+            numero_bl="COSU999888777",
+            entity="COSCO",
+            type_facture="FV",
+            client_nom="BENIN LOGISTICS CO",
+            statut=Facture.STATUT_BROUILLON,
+            montant_ht=30000,
+            montant_tva=0,
+            montant_debours=5000,
+            montant_ttc=35000,
+        )
+        LigneFacture.objects.create(
+            facture=f_cos,
+            numero_ligne=1,
+            code="SRV-COS",
+            designation="Frais COSCO",
+            groupe_taxe="B",
+            prix_unitaire_ttc=35000,
+            quantite=1,
+            total_ligne_ttc=35000,
+        )
+
+        self.mock_behavior = {"uid": "UID-SPLIT-01", "code_mecef": "SPLI-1111-2222-3333-4444-5555"}
+        payload = {
+            "entity": "COSCO",
+            "dossier_ref": "COSU999888777",  # Appel avec le BL nu
+        }
+
+        with patch("apps.mecef.client.dgi_request", side_effect=self._mock_dgi_request):
+            res = self.client.post("/api/normalize", payload, format="json", HTTP_X_UNLOCK_CODE="secret-test-9999")
+            self.assertEqual(res.status_code, 200)
+
+            f_cos.refresh_from_db()
+            self.assertEqual(f_cos.statut, Facture.STATUT_NORMALISE)
+            self.assertEqual(f_cos.reference_dossier, "COSU999888777-COSCO")
+            self.assertFalse(Facture.objects.filter(reference_dossier="COSU999888777").exists())

@@ -82,6 +82,11 @@ def validate_normalization_input(body: dict[str, Any] | None) -> tuple[dict[str,
             or Facture.objects.filter(numero_bl=dossier_ref).prefetch_related("lignes").first()
         )
 
+    # Si db_facture est une sous-facture scindée (-AGL ou -COSCO), aligner dossier_ref sur sa référence réelle
+    if db_facture and not dossier_ref.endswith(("-AGL", "-COSCO", "-AVOIR")):
+        if db_facture.reference_dossier.endswith(("-AGL", "-COSCO")):
+            dossier_ref = db_facture.reference_dossier
+
     if db_facture:
         if not client_obj.get("name"):
             client_obj = {
