@@ -319,15 +319,59 @@ def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
     """STATISTIQUES ET TABLEAU DE BORD (Section 2.2.5 & 2.8.1)."""
     from django.db.models import Sum
 
+    # 1. Volumétrie des factures unitaires/élémentaires (au sens fiscal DGI)
     total_normalisees = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).count()
     total_en_attente = Facture.objects.filter(
         statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
     ).count()
     total_rejets = Facture.objects.filter(statut=Facture.STATUT_REJETE).count()
     total_avoirs = Facture.objects.filter(type_facture__in=[Facture.TYPE_FA, Facture.TYPE_EA]).count()
-
-    total_dossiers = total_normalisees + total_en_attente + total_rejets
+    total_factures = total_normalisees + total_en_attente + total_rejets
     taux_succes = round((total_normalisees / (total_normalisees + total_rejets) * 100), 1) if (total_normalisees + total_rejets) > 0 else 100.0
+
+    # 2. Volumétrie des dossiers maritimes opérationnels (alignée avec la vue "En attente")
+    cosco_pending_bls = Facture.objects.filter(
+        reference_dossier__endswith="-COSCO",
+        statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON],
+    ).values_list("numero_bl", flat=True)
+
+    q_simples = (
+        Q(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
+        & ~Q(reference_dossier__endswith="-AGL")
+        & ~Q(reference_dossier__endswith="-COSCO")
+    )
+    q_cosco = Q(reference_dossier__endswith="-AGL") & (
+        Q(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
+        | Q(numero_bl__in=cosco_pending_bls)
+    )
+    base_pending_qs = Facture.objects.filter(q_simples | q_cosco)
+    q_anomaly = (
+        Q(numero_bl__startswith="AF")
+        | Q(numero_bl__startswith="CD")
+        | Q(numero_bl__startswith="FF")
+        | Q(numero_bl__isnull=True)
+        | Q(numero_bl="")
+        | Q(numero_bl="-")
+    )
+
+    dossiers_attente_total = base_pending_qs.count()
+    dossiers_attente_reguliers = base_pending_qs.exclude(q_anomaly).count()
+    dossiers_attente_anomalies = base_pending_qs.filter(q_anomaly).count()
+
+    # Dossiers opérationnels entièrement certifiés
+    cosco_all_bls = set(Facture.objects.filter(reference_dossier__endswith="-COSCO").values_list("numero_bl", flat=True))
+    cosco_uncompleted_bls = set(cosco_pending_bls) | set(
+        Facture.objects.filter(
+            reference_dossier__endswith="-AGL",
+            statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON],
+        ).values_list("numero_bl", flat=True)
+    )
+    dossiers_cosco_clos = len(cosco_all_bls - cosco_uncompleted_bls)
+    dossiers_simples_clos = Facture.objects.filter(
+        statut=Facture.STATUT_NORMALISE
+    ).exclude(reference_dossier__endswith="-AGL").exclude(reference_dossier__endswith="-COSCO").count()
+    dossiers_clos_total = dossiers_simples_clos + dossiers_cosco_clos
+    total_dossiers_operationnels = dossiers_clos_total + dossiers_attente_total
 
     # Agrégation SQL performante et exacte pour les factures normalisées
     agg_norm = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).aggregate(
@@ -355,7 +399,12 @@ def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
             "total_en_attente": total_en_attente,
             "total_rejets": total_rejets,
             "total_avoirs": total_avoirs,
-            "total_dossiers": total_dossiers,
+            "total_factures": total_factures,
+            "total_dossiers": total_dossiers_operationnels,
+            "dossiers_attente_total": dossiers_attente_total,
+            "dossiers_attente_reguliers": dossiers_attente_reguliers,
+            "dossiers_attente_anomalies": dossiers_attente_anomalies,
+            "dossiers_clos_total": dossiers_clos_total,
             "taux_succes": taux_succes,
             "total_ht": total_ht,
             "total_tva": total_tva,
