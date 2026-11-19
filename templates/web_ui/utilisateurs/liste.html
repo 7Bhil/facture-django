@@ -85,17 +85,33 @@
                                 {% if u.id != request.user.id %}
                                 <form method="POST" action="{% url 'web_ui:utilisateur_toggle_statut' u.id %}" class="inline">
                                     {% csrf_token %}
-                                    <button type="submit" title="{% if u.is_active %}Désactiver le compte{% else %}Activer le compte{% endif %}" class="px-2 py-1 rounded text-xs font-semibold border transition {% if u.is_active %}border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100{% else %}border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100{% endif %}">
-                                        {% if u.is_active %}Désactiver{% else %}Activer{% endif %}
+                                    <button type="submit" title="{% if u.is_active %}Désactiver le compte{% else %}Activer le compte{% endif %}" class="p-1.5 rounded-lg border transition flex items-center justify-center {% if u.is_active %}border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100{% else %}border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100{% endif %}">
+                                        {% if u.is_active %}
+                                        <!-- Icône Désactiver (Cercle / Interdiction d'accès) -->
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+                                        </svg>
+                                        {% else %}
+                                        <!-- Icône Activer (Checkmark dans cercle / Autoriser) -->
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                        </svg>
+                                        {% endif %}
                                     </button>
                                 </form>
                                 {% endif %}
-                                <button type="button" onclick="openResetPasswordModal({{ u.id }}, '{{ u.email|escapejs }}')" title="Réinitialiser le mot de passe" class="px-2 py-1 rounded text-xs font-semibold border border-slate-300 text-slate-700 bg-slate-50 hover:bg-slate-100 transition">
-                                    Réinit. MDP
+                                <button type="button" onclick="openResetPasswordModal({{ u.id }}, '{{ u.email|escapejs }}')" title="Réinitialiser le mot de passe" class="p-1.5 rounded-lg border border-slate-300 text-slate-700 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition flex items-center justify-center">
+                                    <!-- Icône Réinitialisation Mot de Passe (Clé de sécurité) -->
+                                    <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                                    </svg>
                                 </button>
                                 {% if u.id != request.user.id %}
-                                <button type="button" onclick="openDeleteUserModal({{ u.id }}, '{{ u.email|escapejs }}', '{{ u.get_full_name|default:u.email|escapejs }}')" title="Supprimer définitivement le compte" class="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                <button type="button" onclick="openDeleteUserModal({{ u.id }}, '{{ u.email|escapejs }}', '{{ u.get_full_name|default:u.email|escapejs }}')" title="Supprimer définitivement le compte" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition flex items-center justify-center">
+                                    <!-- Icône Corbeille Suppression -->
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
                                 </button>
                                 {% endif %}
                             </div>
