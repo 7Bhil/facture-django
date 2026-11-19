@@ -344,15 +344,28 @@
 
 {% block extra_scripts %}
 <script>
-    const BATCH_STORAGE_KEY = 'agl_batch_transmission_state';
+    const BATCH_STORAGE_KEY = 'agl_batch_transmission_state_v2';
+    const CONCURRENCY_WORKERS = 6; // 5 à 6 workers simultanés pour haute cadence
     let isBatchMode = false;
     let activeTarget = null;
     let batchIsPaused = false;
     let batchShouldStop = false;
 
-    const allInvoices = [
-        {% for b in batch_invoices %}
-        { id: {{ b.id }}, entity: "{{ b.entity }}", ref: "{{ b.reference_dossier }}", bl: "{{ b.numero_bl|default:'' }}" },
+    // File ordonnée des dossiers (du haut vers le bas de la liste opérationnelle)
+    const allDossiers = [
+        {% for d in batch_dossiers %}
+        {
+            dossier_id: {{ d.dossier_id }},
+            ref: "{{ d.ref }}",
+            bl: "{{ d.bl|default:'' }}",
+            is_cosco: {{ d.is_cosco|yesno:"true,false" }},
+            is_anomaly: {{ d.is_anomaly|yesno:"true,false" }},
+            invoices: [
+                {% for inv in d.invoices %}
+                { id: {{ inv.id }}, entity: "{{ inv.entity }}", ref: "{{ inv.ref }}", part: "{{ inv.part }}" },
+                {% endfor %}
+            ]
+        },
         {% endfor %}
     ];
 
@@ -491,31 +504,25 @@
     window.openBatchUnlockModal = function() {
         const queueForModal = getFilteredBatchQueue();
         if (queueForModal.length === 0) {
-            alert("Aucune facture à transmettre dans cette sélection.");
+            alert("Aucun dossier à transmettre dans cette sélection.");
             return;
         }
         isBatchMode = true;
-        const labelLot = currentTab === 'regular' ? 'Lot régulier avec BL' : (currentTab === 'anomaly' ? 'Lot anomalies sans BL' : 'Lot complet');
-        document.getElementById('attenteDossierRef').textContent = `${labelLot} (${queueForModal.length} factures)`;
+        const labelLot = currentTab === 'regular' ? 'Lot maritime avec BL' : (currentTab === 'anomaly' ? 'Lot anomalies sans BL' : 'Lot complet');
+        document.getElementById('attenteDossierRef').textContent = `${labelLot} (${queueForModal.length} dossiers - 6 workers)`;
         document.getElementById('attenteCodeInput').value = '';
         document.getElementById('attenteErrorMsg').classList.add('hidden');
         document.getElementById('attenteUnlockModal').showModal();
         document.getElementById('attenteCodeInput').focus();
     };
 
-    function isAnomalyInvoice(b) {
-        const bl = (b.bl || '').trim();
-        const ref = (b.ref || '').trim();
-        return (!bl || bl === '-' || bl.startsWith('AF') || bl.startsWith('CD') || bl.startsWith('FF'));
-    }
-
     function getFilteredBatchQueue() {
         if (currentTab === 'regular') {
-            return allInvoices.filter(b => !isAnomalyInvoice(b));
+            return allDossiers.filter(d => !d.is_anomaly);
         } else if (currentTab === 'anomaly') {
-            return allInvoices.filter(b => isAnomalyInvoice(b));
+            return allDossiers.filter(d => d.is_anomaly);
         }
-        return [...allInvoices];
+        return [...allDossiers];
     }
 
     window.closeAttenteModal = function() {
@@ -775,7 +782,7 @@
             if (confirmBtnText) confirmBtnText.textContent = "Confirmer l'envoi";
         }
     } else {
-            // Mode Lot avec Persistance, Pause et Reprise
+            // Mode Lot Concurrent Haut Débit (6 Workers Simultanés par Dossier Complet)
             closeAttenteModal();
             let saved = loadSavedBatchState();
             let queue = (saved && saved.remaining && saved.remaining.length > 0) ? saved.remaining : getFilteredBatchQueue();
@@ -795,96 +802,129 @@
             batchIsPaused = false;
             batchShouldStop = false;
 
-            while (queue.length > 0) {
-                if (batchShouldStop) {
-                    detailsText.textContent = 'Transmission arrêtée par l\'utilisateur.';
-                    break;
-                }
-
-                while (batchIsPaused) {
-                    await new Promise(r => setTimeout(r, 400));
-                    if (batchShouldStop) break;
-                }
-                if (batchShouldStop) break;
-
-                const inv = queue[0];
-                const currentIndex = totalInitial - queue.length + 1;
-                const pct = Math.round(((totalInitial - queue.length) / totalInitial) * 100);
-
+            // Fonction pour mettre à jour l'affichage de progression
+            function updateBatchUI(currentDossierRef) {
+                const pct = Math.min(100, Math.round((completedCount / totalInitial) * 100));
                 bar.style.width = pct + '%';
                 percentText.textContent = pct + '%';
-                countStats.textContent = `${completedCount} / ${totalInitial} normalisés`;
-                detailsText.textContent = `Transmission (${currentIndex}/${totalInitial}) : ${inv.ref} (${inv.entity})...`;
-
-                try {
-                    const res = await fetch('/api/normalize', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRFToken': csrftoken,
-                            'X-Unlock-Code': code
-                        },
-                        body: JSON.stringify({
-                            entity: inv.entity || 'AGL',
-                            dossier_ref: inv.ref
-                        })
-                    });
-                    const data = await res.json();
-
-                    if (res.ok && data.success) {
-                        completedCount++;
-                        queue.shift(); // Retrait de la file
-                        const mecef = data.data?.code_mecef || data.code_mecef || 'MECeF-OK';
-                        markRowCertified(inv.id, mecef);
-                    } else {
-                        // Diagnostic de l'erreur
-                        if (res.status === 401 || res.status === 403) {
-                            alert("Jeton DGI invalide ou expiré pour l'entité " + (inv.entity || 'AGL') + ". Le lot est suspendu pour vérification des paramètres.");
-                            batchIsPaused = true;
-                            togglePauseBatch();
-                            break;
-                        } else if (res.status >= 500) {
-                            // Erreur serveur DGI / Coupure : pause automatique sécurisée
-                            detailsText.textContent = `Serveur DGI injoignable (${res.status}). Lot suspendu automatiquement.`;
-                            batchIsPaused = true;
-                            togglePauseBatch();
-                            break;
-                        } else {
-                            // Rejet métier 400 (ex: IFU client) : isoler et continuer le lot
-                            errorItems.push({ ref: inv.ref, msg: data.message || 'Rejet métier DGI' });
-                            queue.shift();
-                            errLog.classList.remove('hidden');
-                            const li = document.createElement('li');
-                            li.textContent = `• ${inv.ref} : ${data.message || 'Rejeté'}`;
-                            errList.appendChild(li);
-                        }
-                    }
-                } catch (e) {
-                    detailsText.textContent = "Erreur réseau locale : " + e.message + ". Lot en pause.";
-                    batchIsPaused = true;
-                    togglePauseBatch();
-                    break;
+                countStats.textContent = `${completedCount} / ${totalInitial} dossiers traités (${queue.length} restants)`;
+                if (currentDossierRef) {
+                    detailsText.textContent = `Transmission active (6 flux simultanés) • Traitement : ${currentDossierRef}`;
                 }
-
-                // Sauvegarde de l'état persistant dans le navigateur
-                saveBatchState({
-                    total: totalInitial,
-                    completed: completedCount,
-                    remaining: queue,
-                    errors: errorItems
-                });
-
-                // Petit délai pour la fluidité
-                await new Promise(r => setTimeout(r, 250));
             }
 
-            // Fin de boucle
+            // Normalisation unitaire sécurisée
+            async function normalizeInvoiceCall(entity, ref) {
+                const res = await fetch('/api/normalize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrftoken,
+                        'X-Unlock-Code': code
+                    },
+                    body: JSON.stringify({ entity: entity || 'AGL', dossier_ref: ref })
+                });
+                const data = await res.json();
+                return { res, data };
+            }
+
+            // Traitement complet d'un dossier (AGL puis COSCO le cas échéant)
+            async function processOneDossier(dossier) {
+                let dossierSuccess = true;
+
+                for (const inv of dossier.invoices) {
+                    if (batchShouldStop) return false;
+
+                    while (batchIsPaused) {
+                        await new Promise(r => setTimeout(r, 300));
+                        if (batchShouldStop) return false;
+                    }
+
+                    try {
+                        const { res, data } = await normalizeInvoiceCall(inv.entity, inv.ref);
+
+                        if (res.ok && data.success) {
+                            const mecef = data.data?.code_mecef || data.code_mecef || 'MECeF-OK';
+                            markRowCertified(inv.id, mecef);
+                        } else {
+                            if (res.status === 401 || res.status === 403) {
+                                alert("Jeton DGI invalide ou expiré (" + (inv.entity || 'AGL') + "). Suspension du lot.");
+                                batchIsPaused = true;
+                                togglePauseBatch();
+                                return false;
+                            } else if (res.status === 429 || res.status >= 500) {
+                                detailsText.textContent = `Pause automatique temporaire (DGI busy ${res.status})...`;
+                                await new Promise(r => setTimeout(r, 2000));
+                                batchIsPaused = true;
+                                togglePauseBatch();
+                                return false;
+                            } else {
+                                dossierSuccess = false;
+                                errorItems.push({ ref: inv.ref, msg: data.message || 'Rejet métier DGI' });
+                                errLog.classList.remove('hidden');
+                                const li = document.createElement('li');
+                                li.textContent = `• ${inv.ref} : ${data.message || 'Rejeté'}`;
+                                errList.appendChild(li);
+                            }
+                        }
+                    } catch (netErr) {
+                        detailsText.textContent = "Erreur réseau : " + netErr.message;
+                        batchIsPaused = true;
+                        togglePauseBatch();
+                        return false;
+                    }
+
+                    // Espacement doux anti-DDoS DGI
+                    await new Promise(r => setTimeout(r, 120));
+                }
+
+                return dossierSuccess;
+            }
+
+            // Exécuteur de worker autonome consommant la file partagée
+            async function workerLoop(workerId) {
+                while (queue.length > 0 && !batchShouldStop) {
+                    while (batchIsPaused) {
+                        await new Promise(r => setTimeout(r, 300));
+                        if (batchShouldStop) break;
+                    }
+                    if (batchShouldStop) break;
+
+                    const dossier = queue.shift();
+                    if (!dossier) break;
+
+                    updateBatchUI(dossier.ref);
+
+                    await processOneDossier(dossier);
+                    completedCount++;
+
+                    updateBatchUI(dossier.ref);
+
+                    saveBatchState({
+                        total: totalInitial,
+                        completed: completedCount,
+                        remaining: queue,
+                        errors: errorItems
+                    });
+                }
+            }
+
+            // Lancement simultané des 6 workers en parallèle
+            const workersCount = Math.min(CONCURRENCY_WORKERS, queue.length || 1);
+            const workers = [];
+            for (let w = 0; w < workersCount; w++) {
+                workers.push(workerLoop(w + 1));
+            }
+
+            await Promise.all(workers);
+
+            // Fin de lot
             if (queue.length === 0) {
                 clearBatchState();
                 bar.style.width = '100%';
                 percentText.textContent = '100%';
-                countStats.textContent = `${completedCount} / ${totalInitial} normalisés`;
-                detailsText.textContent = `Traitement terminé : ${completedCount} certifiée(s), ${errorItems.length} rejet(s).`;
+                countStats.textContent = `${completedCount} / ${totalInitial} dossiers finalisés`;
+                detailsText.textContent = `Transmission par lot terminée avec succès (${completedCount} dossiers traités, ${errorItems.length} anomalie(s)).`;
                 setTimeout(() => {
                     window.location.href = "{% url 'web_ui:factures_normalisees' %}";
                 }, 1500);

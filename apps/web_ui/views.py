@@ -189,10 +189,56 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             f.display_debours = f.montant_debours
             f.display_ttc = f.montant_ttc
 
-    # Liste légère de toutes les factures réelles à certifier pour le moteur de lot JS
-    # Inclut à la fois les dossiers simples et les sous-factures AGL & COSCO
-    raw_pending = Facture.objects.filter(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
-    batch_invoices = list(raw_pending.values("id", "entity", "reference_dossier", "numero_bl"))
+    # Préparation de la file de transmission par lot (ordonnée exactement comme le tableau à l'écran)
+    # Chaque dossier maritime regroupe ses factures (AGL + COSCO) pour être traité intégralement
+    all_pending_dossiers = list(base_qs.values("id", "entity", "reference_dossier", "numero_bl", "statut"))
+    all_cosco_sub = {
+        f["numero_bl"]: f
+        for f in Facture.objects.filter(reference_dossier__endswith="-COSCO").values(
+            "id", "entity", "reference_dossier", "numero_bl", "statut"
+        )
+    }
+
+    batch_dossiers = []
+    for d in all_pending_dossiers:
+        ref = d["reference_dossier"] or ""
+        bl = d["numero_bl"] or ""
+        is_anomaly = bool(
+            not bl
+            or bl == "-"
+            or (bl == ref and (ref.startswith("AF") or ref.startswith("CD") or ref.startswith("FF")))
+            or bl.startswith("AF")
+            or bl.startswith("CD")
+            or bl.startswith("FF")
+        )
+
+        if ref.endswith("-AGL") and bl in all_cosco_sub:
+            sub_c = all_cosco_sub[bl]
+            sub_invoices = []
+            if d["statut"] in [Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]:
+                sub_invoices.append({"id": d["id"], "entity": "AGL", "ref": d["reference_dossier"], "part": "AGL"})
+            if sub_c["statut"] in [Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]:
+                sub_invoices.append({"id": sub_c["id"], "entity": "COSCO", "ref": sub_c["reference_dossier"], "part": "COSCO"})
+
+            if sub_invoices:
+                batch_dossiers.append({
+                    "dossier_id": d["id"],
+                    "ref": bl,
+                    "bl": bl,
+                    "is_cosco": True,
+                    "is_anomaly": False,
+                    "invoices": sub_invoices,
+                })
+        else:
+            if d["statut"] in [Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]:
+                batch_dossiers.append({
+                    "dossier_id": d["id"],
+                    "ref": ref,
+                    "bl": bl,
+                    "is_cosco": False,
+                    "is_anomaly": is_anomaly,
+                    "invoices": [{"id": d["id"], "entity": d["entity"], "ref": ref, "part": "UNIQUE"}],
+                })
 
     return render(
         request,
@@ -203,7 +249,7 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             "page_obj": page_obj,
             "paginator": paginator,
             "factures": page_obj.object_list,
-            "batch_invoices": batch_invoices,
+            "batch_dossiers": batch_dossiers,
             "current_tab": current_tab,
             "search_query": search_q,
             "count_regulieres": count_regulieres,
