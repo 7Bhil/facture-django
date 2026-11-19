@@ -691,6 +691,42 @@ def utilisateur_reinitialiser_mot_de_passe_view(request: HttpRequest, user_id: i
 
 
 @login_required
+def utilisateur_supprimer_view(request: HttpRequest, user_id: int) -> HttpResponse:
+    """UTILISATEURS > Supprimer définitivement un compte utilisateur (Section 2.2.1)."""
+    if not request.user.is_admin_role:
+        messages.error(request, "Accès réservé aux administrateurs de la DSI.")
+        return redirect("web_ui:factures_import")
+
+    if request.method != "POST":
+        return redirect("web_ui:utilisateurs_liste")
+
+    target_user = get_object_or_404(Utilisateur, id=user_id)
+
+    # Empêcher l'administrateur connecté de se supprimer lui-même
+    if target_user.id == request.user.id:
+        messages.warning(request, "Vous ne pouvez pas supprimer votre propre compte administrateur.")
+        return redirect("web_ui:utilisateurs_liste")
+
+    email_supprime = target_user.email
+    role_supprime = target_user.get_role_display()
+
+    # Si l'utilisateur a des fichiers importés, on les réassigne à l'admin connecté pour éviter une suppression en cascade de l'historique
+    from apps.invoices.models import FichierImporte
+    FichierImporte.objects.filter(uploaded_by=target_user).update(uploaded_by=request.user)
+
+    target_user.delete()
+
+    AuditLog.objects.create(
+        utilisateur=request.user,
+        action="CONFIG_UPDATE",
+        ip_address=request.META.get("REMOTE_ADDR"),
+        message=f"Suppression définitive du compte {email_supprime} ({role_supprime}) par l'administrateur {request.user.email}",
+    )
+    messages.success(request, f"Le compte {email_supprime} a été supprimé définitivement.")
+    return redirect("web_ui:utilisateurs_liste")
+
+
+@login_required
 def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
     """UTILISATEURS > Ajouter un nouveau compte Facturier ou Administrateur (Section 2.2.1)."""
     if not request.user.is_admin_role:

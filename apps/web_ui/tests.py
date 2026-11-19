@@ -177,6 +177,26 @@ class WebUiAuthAndRbacTests(TestCase):
         self.facturier.refresh_from_db()
         self.assertTrue(self.facturier.check_password("NewSecret2026!Password"))
 
+    def test_admin_supprimer_utilisateur(self):
+        """Suppression sécurisée d'un compte utilisateur par un administrateur."""
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+        # Créer un utilisateur temporaire à supprimer
+        user_to_delete = Utilisateur.objects.create_user(
+            email="temp.user@aglgroup.com",
+            password="TempPassword123!",
+            role=Utilisateur.ROLE_FACTURIER,
+        )
+
+        # 1. Empêcher l'administrateur de se supprimer lui-même
+        resp_self = self.client.post(f"/utilisateurs/{self.admin.id}/supprimer", follow=True)
+        self.assertRedirects(resp_self, "/utilisateurs")
+        self.assertTrue(Utilisateur.objects.filter(id=self.admin.id).exists())
+
+        # 2. Supprimer l'utilisateur temporaire
+        resp_del = self.client.post(f"/utilisateurs/{user_to_delete.id}/supprimer", follow=True)
+        self.assertRedirects(resp_del, "/utilisateurs")
+        self.assertFalse(Utilisateur.objects.filter(id=user_to_delete.id).exists())
+
     def test_historique_requetes_view_payload_and_dossier_filter(self):
         """Vérifie l'affichage du journal des requêtes et le filtrage par dossier_ref."""
         self.client.login(username="admin@aglgroup.com", password="adminpwd")

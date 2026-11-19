@@ -19,6 +19,7 @@ from apps.web_ui.views import (
     root_redirect,
     utilisateur_ajouter_view,
     utilisateur_reinitialiser_mot_de_passe_view,
+    utilisateur_supprimer_view,
     utilisateur_toggle_statut_view,
     utilisateurs_liste_view,
 )
@@ -58,4 +59,5 @@ urlpatterns = [
     path("utilisateurs/ajouter", utilisateur_ajouter_view, name="utilisateur_ajouter"),
     path("utilisateurs/<int:user_id>/toggle-statut", utilisateur_toggle_statut_view, name="utilisateur_toggle_statut"),
     path("utilisateurs/<int:user_id>/reinitialiser-mot-de-passe", utilisateur_reinitialiser_mot_de_passe_view, name="utilisateur_reinitialiser_mot_de_passe"),
+    path("utilisateurs/<int:user_id>/supprimer", utilisateur_supprimer_view, name="utilisateur_supprimer"),
 ]
