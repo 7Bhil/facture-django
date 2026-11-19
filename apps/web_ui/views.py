@@ -6,7 +6,7 @@ from typing import Any
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
@@ -614,7 +614,11 @@ def utilisateurs_liste_view(request: HttpRequest) -> HttpResponse:
         messages.error(request, "Accès réservé aux administrateurs de la DSI.")
         return redirect("web_ui:factures_import")
 
-    utilisateurs = Utilisateur.objects.all().order_by("email")
+    utilisateurs = Utilisateur.objects.all().annotate(
+        nb_factures_certifiees=Count("factures_creees", filter=Q(factures_creees__statut="NORMALISEE")),
+        nb_imports=Count("fichiers_importes", distinct=True),
+    ).order_by("email")
+
     return render(
         request,
         "web_ui/utilisateurs/liste.html",
@@ -623,6 +627,67 @@ def utilisateurs_liste_view(request: HttpRequest) -> HttpResponse:
             "utilisateurs": utilisateurs,
         },
     )
+
+
+@login_required
+def utilisateur_toggle_statut_view(request: HttpRequest, user_id: int) -> HttpResponse:
+    """UTILISATEURS > Activer / Désactiver un compte collaborateur."""
+    if not request.user.is_admin_role:
+        messages.error(request, "Accès réservé aux administrateurs de la DSI.")
+        return redirect("web_ui:factures_import")
+
+    if request.method != "POST":
+        return redirect("web_ui:utilisateurs_liste")
+
+    target_user = get_object_or_404(Utilisateur, id=user_id)
+
+    # Empêcher l'administrateur connecté de se désactiver lui-même
+    if target_user.id == request.user.id:
+        messages.warning(request, "Vous ne pouvez pas désactiver votre propre compte administrateur.")
+        return redirect("web_ui:utilisateurs_liste")
+
+    target_user.is_active = not target_user.is_active
+    target_user.save(update_fields=["is_active"])
+
+    etat_str = "activé" if target_user.is_active else "désactivé"
+    AuditLog.objects.create(
+        utilisateur=request.user,
+        action="CONFIG_UPDATE",
+        ip_address=request.META.get("REMOTE_ADDR"),
+        message=f"Compte {target_user.email} {etat_str} par l'administrateur {request.user.email}",
+    )
+    messages.success(request, f"Le compte {target_user.email} a été {etat_str} avec succès.")
+    return redirect("web_ui:utilisateurs_liste")
+
+
+@login_required
+def utilisateur_reinitialiser_mot_de_passe_view(request: HttpRequest, user_id: int) -> HttpResponse:
+    """UTILISATEURS > Réinitialiser le mot de passe d'un utilisateur par l'administrateur."""
+    if not request.user.is_admin_role:
+        messages.error(request, "Accès réservé aux administrateurs de la DSI.")
+        return redirect("web_ui:factures_import")
+
+    if request.method != "POST":
+        return redirect("web_ui:utilisateurs_liste")
+
+    target_user = get_object_or_404(Utilisateur, id=user_id)
+    new_password = request.POST.get("new_password", "").strip()
+
+    if len(new_password) < 6:
+        messages.error(request, "Le mot de passe doit comporter au moins 6 caractères.")
+        return redirect("web_ui:utilisateurs_liste")
+
+    target_user.set_password(new_password)
+    target_user.save()
+
+    AuditLog.objects.create(
+        utilisateur=request.user,
+        action="CONFIG_UPDATE",
+        ip_address=request.META.get("REMOTE_ADDR"),
+        message=f"Réinitialisation administrative du mot de passe pour {target_user.email}",
+    )
+    messages.success(request, f"Le mot de passe de {target_user.email} a été réinitialisé avec succès.")
+    return redirect("web_ui:utilisateurs_liste")
 
 
 @login_required

@@ -148,6 +148,35 @@ class WebUiAuthAndRbacTests(TestCase):
         self.assertEqual(created.service, "Facturation Maritime")
         self.assertTrue(created.check_password("SecuredPassword2026!"))
 
+    def test_admin_toggle_user_status(self):
+        """Activation / désactivation d'un compte utilisateur."""
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+        # Toggle facturier -> Inactif
+        resp = self.client.post(f"/utilisateurs/{self.facturier.id}/toggle-statut", follow=True)
+        self.assertRedirects(resp, "/utilisateurs")
+        self.facturier.refresh_from_db()
+        self.assertFalse(self.facturier.is_active)
+
+        # Toggle facturier -> Réactivé
+        resp2 = self.client.post(f"/utilisateurs/{self.facturier.id}/toggle-statut", follow=True)
+        self.assertRedirects(resp2, "/utilisateurs")
+        self.facturier.refresh_from_db()
+        self.assertTrue(self.facturier.is_active)
+
+        # Empêcher l'admin de se désactiver lui-même
+        resp_self = self.client.post(f"/utilisateurs/{self.admin.id}/toggle-statut", follow=True)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_admin_reinitialiser_mot_de_passe(self):
+        """Réinitialisation de mot de passe d'un utilisateur par un admin."""
+        self.client.login(username="admin@aglgroup.com", password="adminpwd")
+        post_data = {"new_password": "NewSecret2026!Password"}
+        resp = self.client.post(f"/utilisateurs/{self.facturier.id}/reinitialiser-mot-de-passe", data=post_data, follow=True)
+        self.assertRedirects(resp, "/utilisateurs")
+        self.facturier.refresh_from_db()
+        self.assertTrue(self.facturier.check_password("NewSecret2026!Password"))
+
     def test_historique_requetes_view_payload_and_dossier_filter(self):
         """Vérifie l'affichage du journal des requêtes et le filtrage par dossier_ref."""
         self.client.login(username="admin@aglgroup.com", password="adminpwd")
