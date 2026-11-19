@@ -109,6 +109,7 @@ class Facture(models.Model):
     mode_paiement = models.CharField(max_length=32, default="ESPECES")
 
     fichier_source = models.CharField(max_length=255, blank=True, null=True)
+    payload_recap = models.JSONField("Payload RECAP ALIS", blank=True, null=True)
     cree_par = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True, blank=True, related_name="factures_creees")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -266,6 +267,8 @@ class Facture(models.Model):
             "counters": norm.counters if norm else None,
             "qr_code": norm.qr_code if norm else None,
             "date_time": norm.date_time if norm else None,
+            "recap": self.payload_recap or {},
+            "payload_recap": self.payload_recap or {},
         }
         if include_items:
             data["items"] = [ligne.to_dict() for ligne in self.lignes.all()]

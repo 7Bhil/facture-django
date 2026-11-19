@@ -15,10 +15,28 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
     if not os.path.exists(tpl):
         raise FileNotFoundError(f"Fichier modele recap introuvable : {tpl}")
 
-    recap = invoice.get("recap") or {}
+    recap = invoice.get("recap") or invoice.get("payload_recap") or {}
     t1 = recap.get("tableau1") or {}
     cosco_split = recap.get("coscoSplit") or {}
     surestaries = recap.get("surestaries") or {}
+
+    # Si recap est vide mais qu'on a un bl_number / reference_dossier, chercher dans la base Facture
+    if not t1:
+        try:
+            from apps.invoices.models import Facture
+            raw_ref = str(invoice.get("dossier_ref") or invoice.get("reference_dossier") or invoice.get("bl_number") or "").strip()
+            clean_bl = raw_ref.replace("-AGL", "").replace("-COSCO", "")
+            db_f = (
+                Facture.objects.filter(payload_recap__isnull=False, numero_bl=clean_bl).first()
+                or Facture.objects.filter(payload_recap__isnull=False, reference_dossier__startswith=clean_bl).first()
+            )
+            if db_f and db_f.payload_recap:
+                recap = db_f.payload_recap
+                t1 = recap.get("tableau1") or {}
+                cosco_split = recap.get("coscoSplit") or {}
+                surestaries = recap.get("surestaries") or {}
+        except Exception:
+            pass
 
     # Identification de l'armateur COSCO
     raw_entity = str(invoice.get("entity") or invoice.get("lineName") or "").upper()
@@ -204,6 +222,26 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
         else:
             for row_idx in [6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24, 25, 26]:
                 sheet[f"O{row_idx}"] = None
+
+    # Style réglementaire : Surlignage bleu et texte en gras noir pour la ligne 11 (TVA / Prestation)
+    from copy import copy
+    from openpyxl.styles import Font
+    if is_cosco:
+        b10 = sheet["B10"]
+        c10 = sheet["C10"]
+        b11 = sheet["B11"]
+        c11 = sheet["C11"]
+
+        if b10.fill:
+            b11.fill = copy(b10.fill)
+        if c10.fill:
+            c11.fill = copy(c10.fill)
+
+        # Typographie en gras noir
+        font_name = b10.font.name if (b10.font and b10.font.name) else "Aptos Narrow"
+        font_size = b10.font.size if (b10.font and b10.font.size) else 11
+        b11.font = Font(name=font_name, size=font_size, bold=True, color="000000")
+        c11.font = Font(name=font_name, size=font_size, bold=True, color="000000")
 
     output = io.BytesIO()
     wb.save(output)

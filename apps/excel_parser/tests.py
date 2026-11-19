@@ -137,3 +137,52 @@ class ExcelTaxRulesTests(TestCase):
         self.assertTrue(data.get("success"))
         self.assertIn("invoices", data)
         self.assertGreater(len(data["invoices"]), 0)
+
+    def test_recap_fidelity_and_styling_cosu6502899980(self) -> None:
+        """Verifie la fidelite comptable et le style de la ligne TVA sur COSU6502899980."""
+        import io
+        import openpyxl
+        from apps.excel_parser.recap_generator import generate_recap_excel_buffer
+        from apps.invoices.models import Facture
+
+        # Simuler une facture avec payload_recap fidèle issu d'ALIS
+        parsed = parse_alis_excel_buffers([self.file_aout.read_bytes()])
+        inv_data = next((i for i in parsed["invoices"] if i["blNumber"] == "COSU6502899980"), None)
+        self.assertIsNotNone(inv_data)
+        assert inv_data is not None
+
+        # Vérifier que le parser a bien extrait les 7389 F, 47908 F, 7186 F, 17966 F
+        t1 = inv_data["recap"]["tableau1"]
+        self.assertEqual(t1["redevanceIsps"], 7389)
+        self.assertEqual(t1["echangeConnaissement"], 47908)
+        self.assertEqual(t1["adminDocsFee"], 7186)
+        self.assertEqual(t1["lettreGarantie"], 17966)
+        self.assertEqual(t1["montantFactureEchange"], 67319)
+        self.assertEqual(t1["totalGauche"], 85285)
+
+        # Générer le classeur Excel RECAP
+        excel_bytes = generate_recap_excel_buffer(inv_data)
+        wb = openpyxl.load_workbook(io.BytesIO(excel_bytes), data_only=False)
+        ws = wb.active
+
+        # 1. Vérification des cellules de montants injectés
+        self.assertEqual(ws["C6"].value, 7389)
+        self.assertEqual(ws["C7"].value, 47908)
+        self.assertEqual(ws["C8"].value, 7186)
+        self.assertEqual(ws["C9"].value, 3000)
+        self.assertEqual(ws["C25"].value, 17966)
+
+        # 2. Vérification du style de la ligne 11 (TVA / Prestation)
+        b10 = ws["B10"]
+        b11 = ws["B11"]
+        c11 = ws["C11"]
+
+        # Doit être en gras noir
+        self.assertTrue(b11.font.bold, "B11 (TVA / Prestation) doit être en gras")
+        self.assertTrue(c11.font.bold, "C11 doit être en gras")
+
+        # Doit avoir le même remplissage (fill) que la ligne Total B10
+        self.assertEqual(b11.fill.fill_type, b10.fill.fill_type)
+        if b10.fill.start_color:
+            self.assertEqual(b11.fill.start_color.theme, b10.fill.start_color.theme)
+

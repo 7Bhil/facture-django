@@ -124,6 +124,7 @@ def parse_alis_view(request: Request) -> Response:
                                     montant_tva=sub_tva,
                                     montant_ttc=sub_ttc,
                                     fichier_source=file_names[:255],
+                                    payload_recap=inv_data.get("recap"),
                                     cree_par=user,
                                 )
                                 for it in sub_items:
@@ -163,6 +164,7 @@ def parse_alis_view(request: Request) -> Response:
                             montant_tva=int(round(inv_data.get("totalTaxable", 0) * 0.18)),
                             montant_ttc=inv_data.get("totalTtc", 0),
                             fichier_source=file_names[:255],
+                            payload_recap=inv_data.get("recap"),
                             cree_par=user,
                         )
                         for it in inv_data.get("items", []):
