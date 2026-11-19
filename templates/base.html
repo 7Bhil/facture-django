@@ -110,11 +110,9 @@
                         <svg class="w-4 h-4 {% if active_menu == 'factures' and active_submenu == 'en_attente' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
                     <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">En attente DGI</span>
-                    {% if sidebar_pending_count > 0 %}
-                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-sky-950 text-sky-300 border border-sky-800/80{% else %}bg-slate-800/90 text-slate-300 border border-slate-700/80{% endif %}">
-                        {{ sidebar_pending_count }}
+                    <span id="sidebarPendingBadge" class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-sky-950 text-sky-300 border border-sky-800/80{% else %}bg-slate-800/90 text-slate-300 border border-slate-700/80{% endif %} {% if not sidebar_pending_count or sidebar_pending_count == 0 %}hidden{% endif %}">
+                        {{ sidebar_pending_count|default:"0" }}
                     </span>
-                    {% endif %}
                 </a>
 
                 <a href="{% url 'web_ui:factures_normalisees' %}" title="Factures normalisées" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'normalisees' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
@@ -136,11 +134,9 @@
                         <svg class="w-4 h-4 text-rose-400/90" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                     </div>
                     <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Rejets et anomalies</span>
-                    {% if sidebar_rejected_count > 0 %}
-                    <span class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-rose-950 text-rose-300 border border-rose-800/80">
-                        {{ sidebar_rejected_count }}
+                    <span id="sidebarRejectedBadge" class="ml-auto opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-rose-950 text-rose-300 border border-rose-800/80 {% if not sidebar_rejected_count or sidebar_rejected_count == 0 %}hidden{% endif %}">
+                        {{ sidebar_rejected_count|default:"0" }}
                     </span>
-                    {% endif %}
                 </a>
             </div>
 
@@ -330,6 +326,71 @@
                 });
             });
         });
+
+        /* ==========================================================================
+           Synchronisation Temps Réel Globale via WebSockets (Django Channels)
+           ========================================================================== */
+        (function initGlobalWebSocket() {
+            {% if user.is_authenticated %}
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/stats/`;
+            let socket = null;
+            let reconnectTimer = null;
+
+            function connect() {
+                try {
+                    socket = new WebSocket(wsUrl);
+
+                    socket.onopen = function() {
+                        // Connecté au flux temps réel
+                    };
+
+                    socket.onmessage = function(event) {
+                        try {
+                            const payload = JSON.parse(event.data);
+                            if (payload.type === 'metrics_update' && payload.data) {
+                                const d = payload.data;
+
+                                // 1. Mise à jour des badges dans la barre latérale
+                                const sidePending = document.getElementById('sidebarPendingBadge');
+                                if (sidePending) {
+                                    sidePending.textContent = d.total_en_attente;
+                                    if (d.total_en_attente > 0) sidePending.classList.remove('hidden');
+                                    else sidePending.classList.add('hidden');
+                                }
+
+                                const sideRejets = document.getElementById('sidebarRejectedBadge');
+                                if (sideRejets) {
+                                    sideRejets.textContent = d.total_rejets;
+                                    if (d.total_rejets > 0) sideRejets.classList.remove('hidden');
+                                    else sideRejets.classList.add('hidden');
+                                }
+
+                                // 2. Émission d'un événement DOM personnalisé pour que les pages (Dashboard, Attente) se mettent à jour
+                                window.dispatchEvent(new CustomEvent('agl:metrics-updated', { detail: d }));
+                            }
+                        } catch (err) {}
+                    };
+
+                    socket.onclose = function() {
+                        // Reconnexion automatique avec temporisation exponentielle
+                        if (!reconnectTimer) {
+                            reconnectTimer = setTimeout(() => {
+                                reconnectTimer = null;
+                                connect();
+                            }, 3000);
+                        }
+                    };
+
+                    socket.onerror = function() {
+                        try { socket.close(); } catch (e) {}
+                    };
+                } catch (e) {}
+            }
+
+            connect();
+            {% endif %}
+        })();
     </script>
 </body>
 </html>

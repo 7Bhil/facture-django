@@ -17,10 +17,10 @@
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-mono bg-slate-900 text-white px-3 py-1.5 rounded-lg font-bold shadow-2xs">
+            <span id="dashHeaderDossiers" class="text-xs font-mono bg-slate-900 text-white px-3 py-1.5 rounded-lg font-bold shadow-2xs">
                 {{ total_dossiers }} dossiers maritimes
             </span>
-            <span class="text-xs font-mono bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold" title="Total des sous-factures unitaires AGL et COSCO">
+            <span id="dashHeaderFactures" class="text-xs font-mono bg-slate-100 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-lg font-semibold" title="Total des sous-factures unitaires AGL et COSCO">
                 {{ total_factures }} factures DGI
             </span>
         </div>
@@ -33,8 +33,8 @@
             <div class="space-y-0.5">
                 <p class="text-[11px] font-semibold text-slate-500">Factures Certifiées</p>
                 <div class="flex items-baseline space-x-1.5">
-                    <p class="text-2xl font-bold font-mono text-emerald-700">{{ total_normalisees }}</p>
-                    <span class="text-[11px] font-mono text-slate-400 font-semibold">({{ dossiers_clos_total }} dossiers clos)</span>
+                    <p id="dashCardNormalisees" class="text-2xl font-bold font-mono text-emerald-700">{{ total_normalisees }}</p>
+                    <span id="dashCardClos" class="text-[11px] font-mono text-slate-400 font-semibold">({{ dossiers_clos_total }} dossiers clos)</span>
                 </div>
                 <p class="text-[10px] text-slate-400">Code e-MECeF délivré</p>
             </div>
@@ -47,10 +47,10 @@
             <div class="space-y-0.5">
                 <p class="text-[11px] font-semibold text-slate-500">En Attente Locale</p>
                 <div class="flex items-baseline space-x-1.5">
-                    <p class="text-2xl font-bold font-mono text-slate-900">{{ dossiers_attente_total }}</p>
+                    <p id="dashCardPendingDossiers" class="text-2xl font-bold font-mono text-slate-900">{{ dossiers_attente_total }}</p>
                     <span class="text-[11px] font-mono text-slate-400 font-semibold">dossiers</span>
                 </div>
-                <p class="text-[10px] text-slate-500 font-mono">{{ dossiers_attente_reguliers }} BL &bull; {{ dossiers_attente_anomalies }} sans BL</p>
+                <p id="dashCardPendingSub" class="text-[10px] text-slate-500 font-mono">{{ dossiers_attente_reguliers }} BL &bull; {{ dossiers_attente_anomalies }} sans BL</p>
             </div>
             <div class="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200 flex-shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -60,10 +60,10 @@
         <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between">
             <div class="space-y-0.5">
                 <p class="text-[11px] font-semibold text-slate-500">Rejets & Anomalies</p>
-                <p class="text-2xl font-bold font-mono {% if total_rejets > 0 %}text-rose-700{% else %}text-slate-900{% endif %}">{{ total_rejets }}</p>
+                <p id="dashCardRejets" class="text-2xl font-bold font-mono {% if total_rejets > 0 %}text-rose-700{% else %}text-slate-900{% endif %}">{{ total_rejets }}</p>
                 <p class="text-[10px] text-slate-400">À corriger dans le registre</p>
             </div>
-            <div class="w-10 h-10 rounded-lg {% if total_rejets > 0 %}bg-rose-50 text-rose-700 border border-rose-200{% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %} flex items-center justify-center flex-shrink-0">
+            <div class="w-10 h-10 rounded-lg {% if total_rejets > 0 %}bg-rose-50 text-rose-700 border border-rose-200{% else %}bg-slate-100 text-slate-600 border border-slate-200{% endif %} flex items-center justify-center border-slate-200 flex-shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
             </div>
         </div>
@@ -71,8 +71,8 @@
         <div class="bg-white p-4 rounded-xl shadow-xs border border-slate-200 flex items-center justify-between">
             <div class="space-y-0.5">
                 <p class="text-[11px] font-semibold text-slate-500">Taux de Réussite</p>
-                <p class="text-2xl font-bold font-mono text-slate-900">{{ taux_succes }}%</p>
-                <p class="text-[10px] text-emerald-700 font-semibold">{{ total_avoirs }} note(s) d'avoir émise(s)</p>
+                <p id="dashCardTaux" class="text-2xl font-bold font-mono text-slate-900">{{ taux_succes }}%</p>
+                <p id="dashCardAvoirs" class="text-[10px] text-emerald-700 font-semibold">{{ total_avoirs }} note(s) d'avoir émise(s)</p>
             </div>
             <div class="w-10 h-10 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center border border-sky-100 flex-shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -174,10 +174,10 @@
                         <span class="w-2 h-2 rounded-full bg-emerald-600 flex-shrink-0"></span>
                         <div>
                             <span class="font-medium text-slate-800">Factures Normalisées avec Code e-MECeF</span>
-                            <span class="text-[10px] text-slate-400 block font-mono">{{ dossiers_clos_total }} dossier(s) entièrement certifié(s)</span>
+                            <span id="dashRegDossiersClos" class="text-[10px] text-slate-400 block font-mono">{{ dossiers_clos_total }} dossier(s) entièrement certifié(s)</span>
                         </div>
                     </div>
-                    <span class="font-mono font-bold text-emerald-800 text-sm">{{ total_normalisees }}</span>
+                    <span id="dashRegNormalisees" class="font-mono font-bold text-emerald-800 text-sm">{{ total_normalisees }}</span>
                 </div>
 
                 <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
@@ -185,10 +185,10 @@
                         <span class="w-2 h-2 rounded-full bg-slate-400 flex-shrink-0"></span>
                         <div>
                             <span class="font-medium text-slate-800">Dossiers en File Locale d'Attente</span>
-                            <span class="text-[10px] text-slate-500 block font-mono">{{ dossiers_attente_reguliers }} avec BL (maritimes) &bull; {{ dossiers_attente_anomalies }} sans BL</span>
+                            <span id="dashRegPendingSub" class="text-[10px] text-slate-500 block font-mono">{{ dossiers_attente_reguliers }} avec BL (maritimes) &bull; {{ dossiers_attente_anomalies }} sans BL</span>
                         </div>
                     </div>
-                    <span class="font-mono font-bold text-slate-900 text-sm">{{ dossiers_attente_total }} <span class="text-[11px] text-slate-400 font-normal">({{ total_en_attente }} f.)</span></span>
+                    <span id="dashRegPendingDossiers" class="font-mono font-bold text-slate-900 text-sm">{{ dossiers_attente_total }} <span class="text-[11px] text-slate-400 font-normal">({{ total_en_attente }} f.)</span></span>
                 </div>
 
                 <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
@@ -196,7 +196,7 @@
                         <span class="w-2 h-2 rounded-full bg-rose-600 flex-shrink-0"></span>
                         <span class="font-medium text-slate-800">Dossiers Rejetés nécessitant Correction</span>
                     </div>
-                    <span class="font-mono font-bold {% if total_rejets > 0 %}text-rose-700{% else %}text-slate-900{% endif %} text-sm">{{ total_rejets }}</span>
+                    <span id="dashRegRejets" class="font-mono font-bold {% if total_rejets > 0 %}text-rose-700{% else %}text-slate-900{% endif %} text-sm">{{ total_rejets }}</span>
                 </div>
 
                 <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200/80">
@@ -204,7 +204,7 @@
                         <span class="w-2 h-2 rounded-full bg-purple-600 flex-shrink-0"></span>
                         <span class="font-medium text-slate-800">Notes d'Avoir et Annulations Fiscale</span>
                     </div>
-                    <span class="font-mono font-bold text-slate-900 text-sm">{{ total_avoirs }}</span>
+                    <span id="dashRegAvoirs" class="font-mono font-bold text-slate-900 text-sm">{{ total_avoirs }}</span>
                 </div>
             </div>
         </div>
@@ -212,4 +212,62 @@
     </div>
 
 </div>
+
+<script>
+    // Écoute de l'événement global WebSocket diffusé par base.html
+    window.addEventListener('agl:metrics-updated', (e) => {
+        const d = e.detail;
+        if (!d) return;
+
+        // Header
+        const hDos = document.getElementById('dashHeaderDossiers');
+        if (hDos) hDos.textContent = `${d.total_dossiers} dossiers maritimes`;
+        const hFac = document.getElementById('dashHeaderFactures');
+        if (hFac) hFac.textContent = `${d.total_factures} factures DGI`;
+
+        // Cartes
+        const cNorm = document.getElementById('dashCardNormalisees');
+        if (cNorm) cNorm.textContent = d.total_normalisees;
+        const cClos = document.getElementById('dashCardClos');
+        if (cClos) cClos.textContent = `(${d.dossiers_clos_total} dossiers clos)`;
+
+        const cPenDos = document.getElementById('dashCardPendingDossiers');
+        if (cPenDos) cPenDos.textContent = d.dossiers_attente_total;
+        const cPenSub = document.getElementById('dashCardPendingSub');
+        if (cPenSub) cPenSub.textContent = `${d.dossiers_attente_reguliers} BL • ${d.dossiers_attente_anomalies} sans BL`;
+
+        const cRej = document.getElementById('dashCardRejets');
+        if (cRej) {
+            cRej.textContent = d.total_rejets;
+            if (d.total_rejets > 0) {
+                cRej.className = 'text-2xl font-bold font-mono text-rose-700';
+            } else {
+                cRej.className = 'text-2xl font-bold font-mono text-slate-900';
+            }
+        }
+
+        const cTaux = document.getElementById('dashCardTaux');
+        if (cTaux) cTaux.textContent = `${d.taux_succes}%`;
+
+        // Registre
+        const rNorm = document.getElementById('dashRegNormalisees');
+        if (rNorm) rNorm.textContent = d.total_normalisees;
+        const rClos = document.getElementById('dashRegDossiersClos');
+        if (rClos) rClos.textContent = `${d.dossiers_clos_total} dossier(s) entièrement certifié(s)`;
+
+        const rPenDos = document.getElementById('dashRegPendingDossiers');
+        if (rPenDos) rPenDos.innerHTML = `${d.dossiers_attente_total} <span class="text-[11px] text-slate-400 font-normal">(${d.total_en_attente} f.)</span>`;
+        const rPenSub = document.getElementById('dashRegPendingSub');
+        if (rPenSub) rPenSub.textContent = `${d.dossiers_attente_reguliers} avec BL (maritimes) • ${d.dossiers_attente_anomalies} sans BL`;
+
+        const rRej = document.getElementById('dashRegRejets');
+        if (rRej) {
+            rRej.textContent = d.total_rejets;
+            rRej.className = `font-mono font-bold ${d.total_rejets > 0 ? 'text-rose-700' : 'text-slate-900'} text-sm`;
+        }
+
+        const rAvo = document.getElementById('dashRegAvoirs');
+        if (rAvo) rAvo.textContent = d.total_avoirs;
+    });
+</script>
 {% endblock %}
