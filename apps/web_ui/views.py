@@ -82,11 +82,27 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     current_tab = request.GET.get("tab", "regular").strip().lower()
     search_q = request.GET.get("q", "").strip()
 
-    # On exclut les sous-factures -COSCO de la vue liste principale pour consolider par BL
-    # La sous-facture -COSCO sera affichée en regard de sa contrepartie -AGL sur la même ligne
-    base_qs = Facture.objects.filter(
-        statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]
-    ).exclude(reference_dossier__endswith="-COSCO").order_by("-updated_at")
+    # Identification des BL COSCO dont la part -COSCO est encore en attente
+    cosco_pending_bls = Facture.objects.filter(
+        reference_dossier__endswith="-COSCO",
+        statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON],
+    ).values_list("numero_bl", flat=True)
+
+    # 1. Factures simples (non COSCO scindées) qui sont en attente
+    q_simples = (
+        Q(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
+        & ~Q(reference_dossier__endswith="-AGL")
+        & ~Q(reference_dossier__endswith="-COSCO")
+    )
+
+    # 2. Dossiers COSCO scindés : représentés par leur ligne -AGL
+    # Reste visible tant que la part AGL est en attente OU que la part COSCO est en attente
+    q_cosco = Q(reference_dossier__endswith="-AGL") & (
+        Q(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
+        | Q(numero_bl__in=cosco_pending_bls)
+    )
+
+    base_qs = Facture.objects.filter(q_simples | q_cosco).order_by("-updated_at")
 
     # Définition de la condition d'anomalie au niveau base de données
     q_anomaly = (
