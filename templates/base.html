@@ -302,24 +302,58 @@
                     // Déclenche l'événement input pour mettre à jour instantanément les filtres clients
                     input.dispatchEvent(new Event('input', { bubbles: true }));
 
-                    // Si l'input fait partie d'un formulaire serveur et qu'une recherche serveur était active
+                    // Si l'URL contenait un paramètre de recherche serveur (ex: ?q=...), nettoyer l'URL et recharger sans ?q
                     const form = input.closest('form');
                     const urlParams = new URLSearchParams(window.location.search);
-                    if (form && urlParams.has(input.name || 'q')) {
-                        form.submit();
+                    const qParam = input.name || 'q';
+                    if (urlParams.has(qParam)) {
+                        urlParams.delete(qParam);
+                        urlParams.delete('page'); // Revenir à la page 1
+                        const newQuery = urlParams.toString();
+                        const newUrl = window.location.pathname + (newQuery ? '?' + newQuery : '');
+                        window.location.href = newUrl;
                     }
                 });
 
-                // Empêcher la soumission involontaire du formulaire avec "Entrée" lorsque le filtrage instantané client est actif
+                // Debounce automatique pour recherche serveur instantanée (sans avoir à appuyer sur Entrée)
+                let debounceTimer = null;
+                const form = input.closest('form');
+                if (form) {
+                    input.addEventListener('input', () => {
+                        clearTimeout(debounceTimer);
+                        const val = input.value.trim();
+                        const urlParams = new URLSearchParams(window.location.search);
+                        const currentQ = (urlParams.get(input.name || 'q') || '').trim();
+
+                        // Si le champ est vidé et qu'une recherche serveur était active, restauration automatique
+                        if (val === '' && currentQ !== '') {
+                            urlParams.delete(input.name || 'q');
+                            urlParams.delete('page');
+                            const newQuery = urlParams.toString();
+                            window.location.href = window.location.pathname + (newQuery ? '?' + newQuery : '');
+                            return;
+                        }
+
+                        // Déclenchement automatique de la recherche globale après 400ms d'inactivité de frappe
+                        // Uniquement si l'utilisateur a saisi au moins 2 caractères différents de la requête actuelle
+                        if (val.length >= 2 && val !== currentQ) {
+                            debounceTimer = setTimeout(() => {
+                                // Conserver les paramètres d'onglets (tab) et réinitialiser la pagination
+                                const hiddenPage = form.querySelector('input[name="page"]');
+                                if (hiddenPage) hiddenPage.value = '1';
+                                form.submit();
+                            }, 450);
+                        }
+                    });
+                }
+
+                // Empêcher le rechargement brutal avec Entrée si déjà pris en charge
                 input.addEventListener('keydown', (e) => {
                     if (e.key === 'Enter') {
-                        // Si le champ est déjà filtré instantanément côté client et qu'il n'y a pas besoin de rechargement serveur
+                        e.preventDefault();
+                        clearTimeout(debounceTimer);
                         const form = input.closest('form');
                         if (form) {
-                            // On autorise la soumission classique uniquement si Ctrl+Enter ou si l'utilisateur souhaite explicitement chercher côté serveur
-                            // Sinon on prévient le rechargement brutal qui fait perdre le focus
-                            e.preventDefault();
-                            input.dispatchEvent(new Event('input', { bubbles: true }));
                             form.submit();
                         }
                     }
