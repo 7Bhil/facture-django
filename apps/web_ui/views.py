@@ -116,16 +116,30 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
 
     total_pending_count = base_qs.count()
     count_anomalies = base_qs.filter(q_anomaly).count()
-    count_regulieres = total_pending_count - count_anomalies
+
+    # Isolation des Surestaries (Demurrage) : lignes avec code SUR-* ou libellé surestaries
+    demurrage_ids = set(
+        base_qs.filter(
+            Q(lignes__code__startswith="SUR") | Q(lignes__designation__icontains="surestaries")
+        ).values_list("id", flat=True)
+    )
+    # Les anomalies restent prioritaires sur le statut anomalie
+    demurrage_ids_clean = {
+        i for i in demurrage_ids if not base_qs.filter(id=i).filter(q_anomaly).exists()
+    }
+    count_surestaries = len(demurrage_ids_clean)
+    count_regulieres = total_pending_count - count_anomalies - count_surestaries
 
     # Filtrage par onglet
     if current_tab == "anomaly":
         filtered_qs = base_qs.filter(q_anomaly)
+    elif current_tab == "demurrage":
+        filtered_qs = base_qs.filter(id__in=demurrage_ids_clean).exclude(q_anomaly)
     elif current_tab == "all":
         filtered_qs = base_qs
     else:
         current_tab = "regular"
-        filtered_qs = base_qs.exclude(q_anomaly)
+        filtered_qs = base_qs.exclude(q_anomaly).exclude(id__in=demurrage_ids_clean)
 
     # Filtrage par recherche textuelle (Réf, BL, Client, Entité)
     if search_q:
@@ -166,6 +180,8 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             or bl.startswith("CD")
             or bl.startswith("FF")
         )
+
+        f.is_demurrage = f.id in demurrage_ids_clean
 
         # Détection dossier COSCO
         if ref.endswith("-AGL") and bl in cosco_map:
@@ -212,6 +228,8 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             or bl.startswith("FF")
         )
 
+        is_dem = d["id"] in demurrage_ids_clean
+
         if ref.endswith("-AGL") and bl in all_cosco_sub:
             sub_c = all_cosco_sub[bl]
             sub_invoices = []
@@ -227,6 +245,7 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
                     "bl": bl,
                     "is_cosco": True,
                     "is_anomaly": False,
+                    "is_demurrage": is_dem,
                     "invoices": sub_invoices,
                 })
         else:
@@ -237,6 +256,7 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
                     "bl": bl,
                     "is_cosco": False,
                     "is_anomaly": is_anomaly,
+                    "is_demurrage": is_dem,
                     "invoices": [{"id": d["id"], "entity": d["entity"], "ref": ref, "part": "UNIQUE"}],
                 })
 
@@ -253,6 +273,7 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             "current_tab": current_tab,
             "search_query": search_q,
             "count_regulieres": count_regulieres,
+            "count_surestaries": count_surestaries,
             "count_anomalies": count_anomalies,
             "total_pending_count": total_pending_count,
         },
