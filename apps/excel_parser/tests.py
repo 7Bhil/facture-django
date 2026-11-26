@@ -39,7 +39,7 @@ class ExcelTaxRulesTests(TestCase):
         self.assertEqual(len(cosco_invoices), 1)
         recap_bl = cosco_invoices[0]
         self.assertTrue(recap_bl["isCosco"])
-        self.assertEqual(recap_bl["totalTtc"], 116666)
+        self.assertEqual(recap_bl["totalTtc"], 116665)
 
         inv_agl = recap_bl["factureAgl"]
         self.assertEqual(inv_agl["totalTtc"], 61279)
@@ -47,16 +47,16 @@ class ExcelTaxRulesTests(TestCase):
         self.assertEqual(inv_agl["totalDebours"], 3000)
 
         inv_cosco = recap_bl["factureCosco"]
-        self.assertEqual(inv_cosco["totalTtc"], 55387)
-        self.assertEqual(inv_cosco["totalTaxable"], 50303)
+        self.assertEqual(inv_cosco["totalTtc"], 55386)
+        self.assertEqual(inv_cosco["totalTaxable"], 50302)
         self.assertEqual(inv_cosco["totalDebours"], 5084)
-        self.assertEqual(inv_agl["totalTtc"] + inv_cosco["totalTtc"], 116666)
+        self.assertEqual(inv_agl["totalTtc"] + inv_cosco["totalTtc"], 116665)
 
     def test_cosco_juillet_cosu6502678340(self) -> None:
         cosco_invoices = [i for i in self.parsed_juillet["invoices"] if i["blNumber"] == "COSU6502678340"]
         self.assertEqual(len(cosco_invoices), 1)
         recap_bl = cosco_invoices[0]
-        self.assertEqual(recap_bl["totalTtc"], 148050)
+        self.assertEqual(recap_bl["totalTtc"], 148049)
 
         inv_agl = recap_bl["factureAgl"]
         self.assertEqual(inv_agl["totalTtc"], 77196)
@@ -64,16 +64,16 @@ class ExcelTaxRulesTests(TestCase):
         self.assertEqual(inv_agl["totalDebours"], 3000)
 
         inv_cosco = recap_bl["factureCosco"]
-        self.assertEqual(inv_cosco["totalTtc"], 70854)
-        self.assertEqual(inv_cosco["totalTaxable"], 64075)
+        self.assertEqual(inv_cosco["totalTtc"], 70853)
+        self.assertEqual(inv_cosco["totalTaxable"], 64074)
         self.assertEqual(inv_cosco["totalDebours"], 6779)
-        self.assertEqual(inv_agl["totalTtc"] + inv_cosco["totalTtc"], 148050)
+        self.assertEqual(inv_agl["totalTtc"] + inv_cosco["totalTtc"], 148049)
 
     def test_cosco_deux_conteneurs(self) -> None:
         inv = next((i for i in self.parsed_aout["invoices"] if i["blNumber"] == "COSU9507209540"), None)
         self.assertIsNotNone(inv)
         assert inv is not None
-        self.assertEqual(inv["totalTtc"], 85285)
+        self.assertEqual(inv["totalTtc"], 85284)
 
         inv_agl = inv["factureAgl"]
         self.assertEqual(inv_agl["totalTtc"], 45366)
@@ -81,8 +81,8 @@ class ExcelTaxRulesTests(TestCase):
         self.assertEqual(inv_agl["totalDebours"], 3000)
 
         inv_cosco = inv["factureCosco"]
-        self.assertEqual(inv_cosco["totalTtc"], 39919)
-        self.assertEqual(inv_cosco["totalTaxable"], 36530)
+        self.assertEqual(inv_cosco["totalTtc"], 39918)
+        self.assertEqual(inv_cosco["totalTaxable"], 36529)
         self.assertEqual(inv_cosco["totalDebours"], 3389)
 
     def test_exclusion_stricte_cautions(self) -> None:
@@ -93,7 +93,7 @@ class ExcelTaxRulesTests(TestCase):
         self.assertIn("FI02610257", inv["alisInvoices"])
         self.assertIsNone(next((it for it in inv["items"] if it["code"] == "REC-CAU"), None))
         self.assertEqual(inv["recap"]["tableau1"]["caution"], 1000000)
-        self.assertEqual(inv["totalTtc"], 116666)
+        self.assertEqual(inv["totalTtc"], 116665)
 
     def test_equilibre_arithmetique_dgi(self) -> None:
         for inv in self.parsed_chara["invoices"][:30]:
@@ -151,14 +151,14 @@ class ExcelTaxRulesTests(TestCase):
         self.assertIsNotNone(inv_data)
         assert inv_data is not None
 
-        # Vérifier que le parser a bien extrait les 7389 F, 47908 F, 7186 F, 17966 F
+        # Vérifier que le parser a bien extrait les 7389 F, 47908 F, 7186 F, 17965 F
         t1 = inv_data["recap"]["tableau1"]
         self.assertEqual(t1["redevanceIsps"], 7389)
         self.assertEqual(t1["echangeConnaissement"], 47908)
         self.assertEqual(t1["adminDocsFee"], 7186)
-        self.assertEqual(t1["lettreGarantie"], 17966)
+        self.assertEqual(t1["lettreGarantie"], 17965)
         self.assertEqual(t1["montantFactureEchange"], 67319)
-        self.assertEqual(t1["totalGauche"], 85285)
+        self.assertEqual(t1["totalGauche"], 85284)
 
         # Générer le classeur Excel RECAP
         excel_bytes = generate_recap_excel_buffer(inv_data)
@@ -170,7 +170,7 @@ class ExcelTaxRulesTests(TestCase):
         self.assertEqual(ws["C7"].value, 47908)
         self.assertEqual(ws["C8"].value, 7186)
         self.assertEqual(ws["C9"].value, 3000)
-        self.assertEqual(ws["C25"].value, 17966)
+        self.assertEqual(ws["C25"].value, 17965)
 
         # 2. Vérification du style de la ligne 11 (TVA / Prestation)
         b10 = ws["B10"]

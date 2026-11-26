@@ -178,6 +178,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 "date_fac": col("DATE FAC"),
                 "tiers": col("TIERS"),
                 "nom_tiers": col("NOM TIERS"),
+                "client_ifu": col("IFU") if col("IFU") != -1 else col("IFU CLIENT"),
+                "client_ville": col("VILLE") if col("VILLE") != -1 else col("ADRESSE"),
                 "annul": col("ANNUL"),
             }
 
@@ -219,6 +221,17 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
 
                 raw_client_name = _cell_str(get_val(row, "nom_tiers"))
                 client_name = raw_client_name or nom_line or "CLIENT COMPTANT"
+                client_ifu = _cell_str(get_val(row, "client_ifu")) if col_idx["client_ifu"] != -1 else ""
+                raw_ville = _cell_str(get_val(row, "client_ville")).upper() if col_idx["client_ville"] != -1 else ""
+                ville_pays_map = {
+                    "COTONOU": "COTONOU/ BENIN",
+                    "LAGOS": "LAGOS/ NIGERIA",
+                    "NIAMEY": "NIAMEY/ NIGER",
+                    "LOME": "LOME/ TOGO",
+                    "OUAGADOUGOU": "OUAGADOUGOU/ BURKINA FASO",
+                    "BAMAKO": "BAMAKO/ MALI",
+                }
+                client_address = ville_pays_map.get(raw_ville, raw_ville) if raw_ville else "COTONOU/ BENIN"
                 vessel_name = _cell_str(get_val(row, "navire"))
                 voyage = _cell_str(get_val(row, "voyage")) if col_idx["voyage"] != -1 else ""
 
@@ -232,8 +245,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                         "originalMecefRef": annul if is_avoir else "",
                         "clientName": client_name,
                         "clientCode": _cell_str(get_val(row, "tiers")),
-                        "clientIfu": "",
-                        "clientAddress": "Cotonou, Bénin",
+                        "clientIfu": client_ifu,
+                        "clientAddress": client_address,
                         "vesselName": vessel_name,
                         "voyage": voyage,
                         "arrivalDateFr": arrival_date_fr,
@@ -436,8 +449,16 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
             tab1_total1 + r_total_prestations + r_tva2 + r_autre_charge + adj_echange
         )
 
-        r_lettre_garantie = round_std(lettre_garantie)
-        r_rectif = round_std(rectif_manifeste)
+        r_lettre_garantie = (
+            round_std(lettre_garantie_a_reverser_ttc) + round_std(lettre_garantie - lettre_garantie_a_reverser_ttc)
+            if lettre_garantie_a_reverser_ttc > 0
+            else round_std(lettre_garantie)
+        )
+        r_rectif = (
+            round_std(rectif_a_reverser_ttc) + round_std(rectif_manifeste - rectif_a_reverser_ttc)
+            if rectif_a_reverser_ttc > 0
+            else round_std(rectif_manifeste)
+        )
         r_redevance_manifeste = round_std(redevance_manifeste)
         r_cncb = round_std(redevance_cncb)
         r_dtmfl = round_std(redevance_dtmfl)

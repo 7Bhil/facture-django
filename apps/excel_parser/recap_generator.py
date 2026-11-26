@@ -144,23 +144,18 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
 
         has_sur = bool(surestaries and (surestaries.get("surestariesArmateur") or surestaries.get("cisionHt")))
         if has_sur:
-            base_debours = surestaries.get("surestariesArmateur")
-            tva_d = surestaries.get("tvaDebours", 0)
-            if tva_d and tva_d > 0 and base_debours:
-                ht_debours = base_debours - tva_d if base_debours > tva_d else round(base_debours / 1.18, 2)
-            else:
-                ht_debours = base_debours
-
+            # surestariesArmateur et cisionHt sont déjà des montants HT issus du parser ALIS
+            ht_debours = surestaries.get("surestariesArmateur")
             set_num("N6", ht_debours)
             for row_idx in range(7, 13):
                 sheet[f"N{row_idx}"] = None
 
-            base_prest = surestaries.get("cisionHt") or surestaries.get("cisionSurSurestaries")
-            tva_p = surestaries.get("tvaPrestation", 0)
-            if tva_p and tva_p > 0 and base_prest and base_prest > tva_p:
-                ht_prest = base_prest - tva_p
+            if surestaries.get("cisionHt") is not None:
+                ht_prest = surestaries.get("cisionHt")
             else:
-                ht_prest = base_prest
+                base_prest = surestaries.get("cisionSurSurestaries")
+                tva_p = surestaries.get("tvaPrestation", 0)
+                ht_prest = (base_prest - tva_p) if (tva_p and tva_p > 0 and base_prest and base_prest > tva_p) else base_prest
 
             set_num("N20", ht_prest)
             for row_idx in range(21, 27):
@@ -198,23 +193,18 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
 
         has_sur = bool(surestaries and (surestaries.get("surestariesArmateur") or surestaries.get("cisionHt")))
         if has_sur:
-            base_debours = surestaries.get("surestariesArmateur")
-            tva_d = surestaries.get("tvaDebours", 0)
-            if tva_d and tva_d > 0 and base_debours:
-                ht_debours = base_debours - tva_d if base_debours > tva_d else round(base_debours / 1.18, 2)
-            else:
-                ht_debours = base_debours
-
+            # surestariesArmateur et cisionHt sont déjà des montants HT issus du parser ALIS
+            ht_debours = surestaries.get("surestariesArmateur")
             set_num("O6", ht_debours)
             for row_idx in range(7, 13):
                 sheet[f"O{row_idx}"] = None
 
-            base_prest = surestaries.get("cisionHt") or surestaries.get("cisionSurSurestaries")
-            tva_p = surestaries.get("tvaPrestation", 0)
-            if tva_p and tva_p > 0 and base_prest and base_prest > tva_p:
-                ht_prest = base_prest - tva_p
+            if surestaries.get("cisionHt") is not None:
+                ht_prest = surestaries.get("cisionHt")
             else:
-                ht_prest = base_prest
+                base_prest = surestaries.get("cisionSurSurestaries")
+                tva_p = surestaries.get("tvaPrestation", 0)
+                ht_prest = (base_prest - tva_p) if (tva_p and tva_p > 0 and base_prest and base_prest > tva_p) else base_prest
 
             set_num("O20", ht_prest)
             for row_idx in range(21, 27):

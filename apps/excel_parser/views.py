@@ -19,6 +19,142 @@ MAX_FILES = 20
 MAX_FILE_SIZE = 30 * 1024 * 1024
 
 
+def _create_separate_surestaries_drafts(
+    inv_data: dict,
+    file_names: str,
+    user,
+    Facture,
+    LigneFacture,
+) -> None:
+    """Crée les factures séparées de surestaries (BROUILLON) lorsqu'un BL a des frais normaux ET des surestaries."""
+    recap = inv_data.get("recap") or {}
+    surestaries = recap.get("surestaries") or {}
+    if recap.get("includeSurestaries") or (surestaries.get("montantFactureDroite") or 0) <= 0:
+        return
+
+    bl_number = inv_data.get("blNumber") or inv_data.get("dossierRef")
+    if not bl_number:
+        return
+
+    s_total1 = int(round(surestaries.get("sTotal1") or 0))
+    s_total2 = int(round(surestaries.get("sTotal2") or 0))
+    num_fac = surestaries.get("numFac") or ""
+    suf = f" / {num_fac}" if num_fac else ""
+
+    drafts_to_create = []
+    if inv_data.get("isCosco"):
+        if s_total2 > 0:
+            ht = int(round(s_total2 / 1.18))
+            drafts_to_create.append((
+                f"{bl_number}-SUR-AGL",
+                "AGL",
+                ht,
+                s_total2 - ht,
+                0,
+                s_total2,
+                [{
+                    "line_number": 1,
+                    "code": "SUR-AGL",
+                    "name": f"Commission sur Surestaries (Compte AGL){suf}",
+                    "tax_group": "B",
+                    "unit_price_ttc": s_total2,
+                    "quantity": 1,
+                    "line_total_ttc": s_total2,
+                }],
+            ))
+        if s_total1 > 0:
+            ht = int(round(s_total1 / 1.18))
+            drafts_to_create.append((
+                f"{bl_number}-SUR-COSCO",
+                "COSCO",
+                ht,
+                s_total1 - ht,
+                0,
+                s_total1,
+                [{
+                    "line_number": 1,
+                    "code": "SUR-COS",
+                    "name": f"Surestaries (P/C COSCO){suf}",
+                    "tax_group": "B",
+                    "unit_price_ttc": s_total1,
+                    "quantity": 1,
+                    "line_total_ttc": s_total1,
+                }],
+            ))
+    else:
+        items = []
+        if s_total1 > 0:
+            items.append({
+                "line_number": len(items) + 1,
+                "code": "SUR-ARM",
+                "name": f"Surestaries{suf}",
+                "tax_group": "B" if surestaries.get("typeSurestaries") == "TTC" else "F",
+                "unit_price_ttc": s_total1,
+                "quantity": 1,
+                "line_total_ttc": s_total1,
+            })
+        if s_total2 > 0:
+            items.append({
+                "line_number": len(items) + 1,
+                "code": "SUR-AGL",
+                "name": f"Cision sur Surestaries{suf}",
+                "tax_group": "B",
+                "unit_price_ttc": s_total2,
+                "quantity": 1,
+                "line_total_ttc": s_total2,
+            })
+        if items:
+            taxable = sum(it["line_total_ttc"] for it in items if it["tax_group"] == "B")
+            debours = sum(it["line_total_ttc"] for it in items if it["tax_group"] != "B")
+            ht = int(round(taxable / 1.18)) if taxable > 0 else 0
+            tva = taxable - ht
+            drafts_to_create.append((
+                f"{bl_number}-SUR",
+                inv_data.get("entity") or "AGL",
+                ht,
+                tva,
+                debours,
+                taxable + debours,
+                items,
+            ))
+
+    for sub_ref, sub_entity, sub_ht, sub_tva, sub_debours, sub_ttc, sub_items in drafts_to_create:
+        if sub_ttc <= 0:
+            continue
+        if not Facture.objects.filter(reference_dossier=sub_ref, entity=sub_entity).exists():
+            fac_sur = Facture.objects.create(
+                reference_dossier=sub_ref,
+                entity=sub_entity,
+                type_facture=inv_data.get("invoiceType") or "FV",
+                statut=Facture.STATUT_BROUILLON,
+                client_nom=inv_data.get("clientName") or "CLIENT MARITIME",
+                client_ifu=inv_data.get("clientIfu"),
+                client_adresse=inv_data.get("clientAddress"),
+                nom_navire=inv_data.get("vesselName"),
+                numero_voyage=inv_data.get("voyage"),
+                numero_bl=inv_data.get("blNumber"),
+                date_arrivee=inv_data.get("invoiceDate"),
+                montant_ht=sub_ht,
+                montant_debours=sub_debours,
+                montant_tva=sub_tva,
+                montant_ttc=sub_ttc,
+                fichier_source=file_names[:255],
+                payload_recap={**recap, "includeSurestaries": True},
+                cree_par=user,
+            )
+            for it in sub_items:
+                LigneFacture.objects.create(
+                    facture=fac_sur,
+                    numero_ligne=it.get("line_number", 1),
+                    code=it.get("code") or "SUR",
+                    designation=it.get("name") or "Surestaries",
+                    groupe_taxe=it.get("tax_group") or "B",
+                    prix_unitaire_ttc=it.get("unit_price_ttc", 0),
+                    quantite=it.get("quantity", 1),
+                    total_ligne_ttc=it.get("line_total_ttc", 0),
+                )
+
+
 @api_view(["POST"])
 @parser_classes([MultiPartParser])
 def parse_alis_view(request: Request) -> Response:
@@ -138,6 +274,7 @@ def parse_alis_view(request: Request) -> Response:
                                         quantite=it.get("quantity", 1),
                                         total_ligne_ttc=it.get("line_total_ttc", 0),
                                     )
+                        _create_separate_surestaries_drafts(inv_data, file_names, user, Facture, LigneFacture)
                         continue
 
                     # Dossier standard non scindé
@@ -178,6 +315,7 @@ def parse_alis_view(request: Request) -> Response:
                                 quantite=it.get("quantity", 1),
                                 total_ligne_ttc=it.get("line_total_ttc", 0),
                             )
+                    _create_separate_surestaries_drafts(inv_data, file_names, user, Facture, LigneFacture)
         except Exception:
             pass
 

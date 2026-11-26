@@ -1,4 +1,4 @@
-"""Generateur de factures PDF A4 certifiees DGI (ReportLab + qrcode)."""
+"""Generateur de factures PDF A4 certifiees DGI (ReportLab + qrcode), fidele au modele officiel SFE en ligne."""
 from __future__ import annotations
 
 import io
@@ -27,6 +27,68 @@ def _fmt(n: Any) -> str:
     except (TypeError, ValueError):
         val = 0
     return f"{val:,}".replace(",", ".")
+
+
+def _under_100_fr(n: int) -> str:
+    units = [
+        "zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
+        "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize",
+        "dix-sept", "dix-huit", "dix-neuf",
+    ]
+    tens = ["", "", "vingt", "trente", "quarante", "cinquante", "soixante"]
+    if n < 20:
+        return units[n]
+    if n < 70:
+        t, u = divmod(n, 10)
+        if u == 0:
+            return tens[t]
+        if u == 1:
+            return f"{tens[t]} et un"
+        return f"{tens[t]}-{units[u]}"
+    if n < 80:
+        u = n - 60
+        if u == 11:
+            return "soixante et onze"
+        return f"soixante-{units[u]}"
+    u = n - 80
+    if u == 0:
+        return "quatre-vingts"
+    return f"quatre-vingt-{units[u]}"
+
+
+def _under_1000_fr(n: int) -> str:
+    h, rem = divmod(n, 100)
+    if h == 0:
+        return _under_100_fr(rem)
+    prefix = "cent" if h == 1 else f"{_under_100_fr(h)} cent"
+    if rem == 0:
+        return f"{prefix}s" if h > 1 else prefix
+    return f"{prefix} {_under_100_fr(rem)}"
+
+
+def _number_to_french_words(value: Any) -> str:
+    try:
+        n = int(math.floor(abs(float(value or 0)) + 0.5))
+    except (TypeError, ValueError):
+        return "zéro"
+    if n == 0:
+        return "zéro"
+
+    parts: list[str] = []
+    billions, rem = divmod(n, 1_000_000_000)
+    millions, rem = divmod(rem, 1_000_000)
+    thousands, rem = divmod(rem, 1_000)
+
+    if billions:
+        parts.append("un milliard" if billions == 1 else f"{_under_1000_fr(billions)} milliards")
+    if millions:
+        parts.append("un million" if millions == 1 else f"{_under_1000_fr(millions)} millions")
+    if thousands:
+        parts.append("mille" if thousands == 1 else f"{_under_1000_fr(thousands)} mille")
+    if rem:
+        parts.append(_under_1000_fr(rem))
+
+    return " ".join(parts)
 
 
 def _draw_wrapped_text(
@@ -60,8 +122,30 @@ def _draw_wrapped_text(
     return len(lines) * leading
 
 
+def _draw_grid_row(
+    c: canvas.Canvas,
+    x_positions: list[float],
+    total_w: float,
+    y_bottom: float,
+    row_h: float,
+    fill_color: colors.Color | None = None,
+    stroke_color: colors.Color = colors.HexColor("#777777"),
+    line_width: float = 0.5,
+) -> None:
+    """Dessine une ligne de tableau avec separateurs verticaux entre colonnes."""
+    c.setStrokeColor(stroke_color)
+    c.setLineWidth(line_width)
+    if fill_color is not None:
+        c.setFillColor(fill_color)
+        c.rect(x_positions[0], y_bottom, total_w, row_h, stroke=1, fill=1)
+    else:
+        c.rect(x_positions[0], y_bottom, total_w, row_h, stroke=1, fill=0)
+    for x in x_positions[1:]:
+        c.line(x, y_bottom, x, y_bottom + row_h)
+
+
 def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
-    """Genere un PDF A4 certifie conforme au modele officiel DGI / AGL."""
+    """Genere un PDF A4 certifie conforme au modele officiel DGI / SFE en ligne (Facture.pdf)."""
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=1, box_size=4)
     qr.add_data(invoice.get("qr_code") or "MECEF")
     qr.make(fit=True)
@@ -78,12 +162,12 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     def y_pt(top_y: float) -> float:
         return height - top_y
 
-    start_x = 40.0
-    page_w = width - 80.0
-    y = 35.0
+    start_x = 42.0
+    page_w = width - 84.0
+    right_edge = start_x + page_w
+    y = 48.0
 
     code_mecef = str(invoice.get("code_mecef") or "")
-    is_test = code_mecef.startswith("TEST")
     inv_type = str(invoice.get("invoice_type") or "FV")
     type_label = INVOICE_TYPE_LABELS.get(inv_type, "FACTURE DE VENTE")
     counters = str(invoice.get("counters") or "1/1")
@@ -93,15 +177,6 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     date_time = str(invoice.get("date_time") or "")
     date_only = date_time.split(" ")[0] if date_time else ""
 
-    if is_test and False:  # Désactivé pour rester fidèle au document réel AGL certifié
-        c.setStrokeColor(colors.HexColor("#111111"))
-        c.setLineWidth(1.2)
-        c.rect(start_x, y_pt(y + 22), page_w, 22, stroke=1, fill=0)
-        c.setFillColor(colors.HexColor("#111111"))
-        c.setFont("Helvetica-Bold", 9)
-        c.drawCentredString(start_x + page_w / 2.0, y_pt(y + 14), "----- TEST FACTURE !!!!! -----")
-        y += 30.0
-
     ent_cfg = get_entity_config(invoice.get("entity"))
     is_armateur = ent_cfg.entity in ("COSCO", "OOCL", "GSL", "MUO")
     company_title = ent_cfg.company_name
@@ -110,203 +185,230 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     default_address = ent_cfg.address
     default_contact = ent_cfg.contact
 
-    c.setFillColor(colors.HexColor("#111111"))
-    _draw_wrapped_text(
+    # --- EN-TETE GAUCHE (Societe, IFU, RCCM) ---
+    c.setFillColor(colors.HexColor("#222222"))
+    title_h = _draw_wrapped_text(
         c,
         company_title,
-        start_x,
-        y_pt(y + 10),
-        275.0,
-        font_name="Helvetica-Bold",
-        font_size=9.5 if is_armateur else 13.0,
-        leading=12.0,
+        start_x + 14,
+        y_pt(y + 12),
+        255.0,
+        font_name="Helvetica",
+        font_size=10.5 if is_armateur else 13.5,
+        leading=15.0,
     )
-    header_spacing = 26.0 if is_armateur else 17.0
+    ifu_y = y + 12 + max(title_h, 15.0) + 4.0
     c.setFont("Helvetica", 9.5)
-    c.drawString(start_x, y_pt(y + header_spacing + 8), f"IFU : {default_ifu}")
-    c.setFont("Helvetica", 8.5)
-    c.drawString(start_x, y_pt(y + header_spacing + 22), f"RCCM : {default_rccm}  |  Ref : {invoice.get('dossier_ref', '')}")
+    c.drawString(start_x + 14, y_pt(ifu_y), f"IFU : {default_ifu}")
+    c.drawString(start_x + 14, y_pt(ifu_y + 16), f"RCCM : {default_rccm}")
 
-    right_edge = start_x + page_w
-    c.setFont("Helvetica-Bold", 12)
-    c.drawRightString(right_edge, y_pt(y + 10), type_label)
-    c.setFont("Helvetica", 9.5)
-    c.drawRightString(right_edge, y_pt(y + 25), f"Facture # {invoice_num}")
-    c.drawRightString(right_edge, y_pt(y + 38), f"Date : {date_only}")
-    c.drawRightString(right_edge, y_pt(y + 51), f"Vendeur : SFE en ligne ({invoice.get('entity', '')})")
+    # --- EN-TETE DROITE (Type, Numero, Date, Vendeur, Ref. orig.) ---
+    c.setFillColor(colors.HexColor("#111111"))
+    c.setFont("Helvetica-Bold", 12.0)
+    c.drawRightString(right_edge - 14, y_pt(y + 12), type_label)
+    c.setFont("Helvetica", 11.0)
+    c.drawRightString(right_edge - 14, y_pt(y + 29), f"Facture # {invoice_num}")
+    c.drawRightString(right_edge - 14, y_pt(y + 45), f"Date: {date_only}")
+    c.drawRightString(right_edge - 14, y_pt(y + 61), "Vendeur: SFE en ligne")
 
     orig_code = invoice.get("original_mecef_code")
     if inv_type in ("FA", "EA") and orig_code:
-        c.setFont("Helvetica-Bold", 9)
-        c.drawRightString(right_edge, y_pt(y + 64), f"Ref. de fact. orig. : {orig_code}")
-        y += 76.0
+        c.setFont("Helvetica", 8.5)
+        c.drawRightString(right_edge - 14, y_pt(y + 75), "Réf. de fact. orig.:")
+        c.drawRightString(right_edge - 14, y_pt(y + 87), str(orig_code))
+        y += 126.0
     else:
-        y += 68.0 if is_armateur else 60.0
+        y += 108.0
 
-    box_w = (page_w - 15.0) / 2.0
-    box_h = 74.0
+    # --- BLOCS EMETTEUR (GAUCHE) & CLIENT (DROITE) ---
+    box_w = (page_w - 22.0) / 2.0
+    left_box_h = 92.0
+    right_box_h = 72.0
+
     c.setStrokeColor(colors.HexColor("#555555"))
-    c.setLineWidth(0.6)
-    c.rect(start_x, y_pt(y + box_h), box_w, box_h, stroke=1, fill=0)
+    c.setLineWidth(0.7)
+    c.rect(start_x, y_pt(y + left_box_h), box_w, left_box_h, stroke=1, fill=0)
 
-    # Bloc Emetteur (Adresse, Contact, e-MCF) avec espacement dynamique
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x + 8, y_pt(y + 13), "Adresse")
+    c.drawString(start_x + 16, y_pt(y + 14), "Adresse")
 
     c.setFillColor(colors.HexColor("#111111"))
     addr_h = _draw_wrapped_text(
         c,
         str(invoice.get("emitter_address") or default_address),
-        start_x + 55,
-        y_pt(y + 13),
-        box_w - 60,
+        start_x + 84,
+        y_pt(y + 14),
+        box_w - 92,
         font_name="Helvetica",
-        font_size=7.5,
-        leading=9.0,
+        font_size=8.0,
+        leading=10.0,
     )
 
-    contact_y = y + 13 + max(addr_h, 10.0) + 3.0
+    contact_y = y + 14 + max(addr_h, 12.0) + 4.0
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x + 8, y_pt(contact_y), "Contact")
+    c.drawString(start_x + 16, y_pt(contact_y), "Contact")
 
     c.setFillColor(colors.HexColor("#111111"))
     contact_h = _draw_wrapped_text(
         c,
         str(invoice.get("emitter_contact") or default_contact),
-        start_x + 55,
+        start_x + 84,
         y_pt(contact_y),
-        box_w - 60,
+        box_w - 92,
         font_name="Helvetica",
-        font_size=7.5,
-        leading=9.0,
+        font_size=8.0,
+        leading=10.0,
     )
 
-    emcf_y = contact_y + max(contact_h, 10.0) + 3.0
+    vmcf_y = max(contact_y + max(contact_h, 12.0) + 4.0, y + left_box_h - 8.0)
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x + 8, y_pt(emcf_y), "e-MCF")
+    c.drawString(start_x + 16, y_pt(vmcf_y), "VMCF")
 
     c.setFillColor(colors.HexColor("#111111"))
-    c.setFont("Helvetica-Bold", 8.0)
-    c.drawString(start_x + 55, y_pt(emcf_y), nim or ent_cfg.nim or "TS01020135")
-
-    # Bloc Client (à droite)
-    right_box_x = start_x + box_w + 15.0
-    c.setStrokeColor(colors.HexColor("#555555"))
-    c.rect(right_box_x, y_pt(y + box_h), box_w, box_h, stroke=1, fill=0)
-    c.setFillColor(colors.HexColor("#444444"))
-    c.rect(right_box_x, y_pt(y + 16), box_w, 16, stroke=0, fill=1)
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawString(right_box_x + 8, y_pt(y + 11), "CLIENT")
-
-    c.setFillColor(colors.HexColor("#444444"))
-    c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(right_box_x + 8, y_pt(y + 27), "Nom")
-    c.drawString(right_box_x + 8, y_pt(y + 39), "IFU")
-    c.drawString(right_box_x + 8, y_pt(y + 51), "Adresse")
-    c.drawString(right_box_x + 8, y_pt(y + 63), "Contact")
-
-    c.setFillColor(colors.HexColor("#111111"))
-    c.setFont("Helvetica-Bold", 8.0)
-    c.drawString(right_box_x + 55, y_pt(y + 27), str(invoice.get("client_name") or "-")[:38])
     c.setFont("Helvetica", 8.0)
-    c.drawString(right_box_x + 55, y_pt(y + 39), str(invoice.get("client_ifu") or "-"))
-    c.drawString(right_box_x + 55, y_pt(y + 51), str(invoice.get("client_address") or "-")[:40])
-    c.drawString(right_box_x + 55, y_pt(y + 63), str(invoice.get("client_contact") or "-")[:40])
+    c.drawString(start_x + 84, y_pt(vmcf_y), nim or ent_cfg.nim or "TS01020135")
 
-    y += box_h + 10.0
+    # Bloc CLIENT a droite
+    right_box_x = start_x + box_w + 22.0
+    c.setStrokeColor(colors.HexColor("#555555"))
+    c.setLineWidth(0.7)
+    c.rect(right_box_x, y_pt(y + right_box_h), box_w, right_box_h, stroke=1, fill=0)
+    c.setFillColor(colors.HexColor("#7F7F7F"))
+    c.rect(right_box_x, y_pt(y + 20), box_w, 20, stroke=0, fill=1)
+    c.setFillColor(colors.white)
+    c.setFont("Helvetica", 9.0)
+    c.drawString(right_box_x + 4, y_pt(y + 13), "CLIENT")
 
-    vessel = invoice.get("vessel_name")
-    arrival = invoice.get("arrival_date")
-    bl_num = invoice.get("bl_number")
-    voyage = invoice.get("voyage")
-    if vessel or arrival or bl_num or voyage:
-        c.setFillColor(colors.HexColor("#F5F5F5"))
-        c.setStrokeColor(colors.HexColor("#BBBBBB"))
-        c.rect(start_x, y_pt(y + 22), page_w, 22, stroke=1, fill=1)
-        c.setFillColor(colors.HexColor("#111111"))
-        c.setFont("Helvetica-Bold", 8.5)
-        ref_main = f"{vessel} DU {arrival}" if (vessel and arrival) else (vessel or arrival or "N/A")
-        parts = [f"Reference : {ref_main}"]
+    c.setFillColor(colors.HexColor("#444444"))
+    c.setFont("Helvetica-Oblique", 8.0)
+    c.drawString(right_box_x + 16, y_pt(y + 32), "Nom")
+    c.drawString(right_box_x + 16, y_pt(y + 44), "IFU")
+    c.drawString(right_box_x + 16, y_pt(y + 56), "Adresse")
+    c.drawString(right_box_x + 16, y_pt(y + 68), "Contact")
+
+    c.setFillColor(colors.HexColor("#111111"))
+    c.setFont("Helvetica", 8.5)
+    c.drawString(right_box_x + 96, y_pt(y + 32), str(invoice.get("client_name") or "")[:34])
+    c.drawString(right_box_x + 96, y_pt(y + 44), str(invoice.get("client_ifu") or ""))
+    c.drawString(right_box_x + 96, y_pt(y + 56), str(invoice.get("client_address") or "")[:36])
+    c.drawString(right_box_x + 96, y_pt(y + 68), str(invoice.get("client_contact") or "")[:36])
+
+    y += left_box_h + 22.0
+
+    # --- REFERENCES MARITIMES (Texte simple sans cadre, comme Facture.pdf) ---
+    vessel = str(invoice.get("vessel_name") or "").strip()
+    arrival = str(invoice.get("arrival_date") or "").strip()
+    bl_num = str(invoice.get("bl_number") or "").strip()
+    voyage = str(invoice.get("voyage") or "").strip()
+
+    c.setFillColor(colors.HexColor("#111111"))
+    c.setFont("Helvetica", 9.5)
+    if vessel or arrival or voyage:
+        line1_parts: list[str] = []
+        if vessel and arrival:
+            line1_parts.append(f"{vessel} DU {arrival}")
+        elif vessel:
+            line1_parts.append(vessel)
+        elif arrival:
+            line1_parts.append(f"DU {arrival}")
         if voyage:
-            parts.append(f"Voyage : {voyage}")
-        parts.append(f"Ref. complementaire : {bl_num or invoice.get('dossier_ref', '')}")
-        c.drawString(start_x + 8, y_pt(y + 14), "     |     ".join(parts)[:105])
-        y += 30.0
+            line1_parts.append(f"VOY: {voyage}")
+        c.drawString(start_x, y_pt(y), " ".join(line1_parts))
+        y += 16.0
 
-    col_w = [28.0, 232.0, 85.0, 60.0, page_w - 405.0]
-    col_x = [start_x, start_x + col_w[0], start_x + col_w[0] + col_w[1], start_x + col_w[0] + col_w[1] + col_w[2], start_x + col_w[0] + col_w[1] + col_w[2] + col_w[3]]
+    ref_line2 = bl_num or str(invoice.get("dossier_ref") or "").strip()
+    if ref_line2:
+        c.drawString(start_x, y_pt(y), ref_line2)
+        y += 16.0
 
-    c.setFillColor(colors.HexColor("#EEEEEE"))
-    c.setStrokeColor(colors.HexColor("#333333"))
-    c.rect(start_x, y_pt(y + 18), page_w, 18, stroke=1, fill=1)
+    if inv_type in ("FA", "EA"):
+        c.drawString(start_x, y_pt(y), "ANNULATION DE FACTURE")
+        y += 16.0
+
+    y += 6.0
+
+    # --- TABLEAU DES ARTICLES (Grille complete + en-tete bleu-gris clair) ---
+    header_fill = colors.HexColor("#E8EEF5")
+    col_w = [26.0, 182.0, 102.0, 72.0, page_w - 382.0]
+    col_x = [
+        start_x,
+        start_x + col_w[0],
+        start_x + col_w[0] + col_w[1],
+        start_x + col_w[0] + col_w[1] + col_w[2],
+        start_x + col_w[0] + col_w[1] + col_w[2] + col_w[3],
+    ]
+
+    hdr_h = 17.0
+    _draw_grid_row(c, col_x, page_w, y_pt(y + hdr_h), hdr_h, fill_color=header_fill, stroke_color=colors.HexColor("#444444"), line_width=0.7)
     c.setFillColor(colors.HexColor("#111111"))
     c.setFont("Helvetica-Bold", 8.5)
     c.drawCentredString(col_x[0] + col_w[0] / 2.0, y_pt(y + 12), "#")
-    c.drawString(col_x[1] + 6, y_pt(y + 12), "Nom")
-    c.drawRightString(col_x[2] + col_w[2] - 6, y_pt(y + 12), "Prix unitaire")
-    c.drawRightString(col_x[3] + col_w[3] - 6, y_pt(y + 12), "Quantite")
-    c.drawRightString(col_x[4] + col_w[4] - 6, y_pt(y + 12), "Montant T.T.C.")
-    y += 18.0
+    c.drawString(col_x[1] + 8, y_pt(y + 12), "Nom")
+    c.drawString(col_x[2] + 8, y_pt(y + 12), "Prix unitaire")
+    c.drawString(col_x[3] + 8, y_pt(y + 12), "Quantité")
+    c.drawString(col_x[4] + 8, y_pt(y + 12), "Montant T.T.C.")
+    y += hdr_h
 
     items = invoice.get("items") or []
     for idx, it in enumerate(items):
-        row_h = 18.0
-        c.setStrokeColor(colors.HexColor("#888888"))
-        c.setLineWidth(0.4)
-        c.rect(start_x, y_pt(y + row_h), page_w, row_h, stroke=1, fill=0)
+        row_h = 16.0
+        _draw_grid_row(c, col_x, page_w, y_pt(y + row_h), row_h, fill_color=None, stroke_color=colors.HexColor("#777777"), line_width=0.5)
         c.setFillColor(colors.HexColor("#111111"))
-        c.setFont("Helvetica", 8.5)
-        c.drawCentredString(col_x[0] + col_w[0] / 2.0, y_pt(y + 12), str(idx + 1))
-        c.drawString(col_x[1] + 6, y_pt(y + 12), str(it.get("name") or "")[:45])
-        c.drawRightString(col_x[2] + col_w[2] - 6, y_pt(y + 12), _fmt(it.get("unit_price_ttc")))
-        c.drawRightString(col_x[3] + col_w[3] - 6, y_pt(y + 12), str(it.get("quantity", 1)))
-        c.setFont("Helvetica-Bold", 8.5)
+        c.setFont("Helvetica", 8.0)
+        c.drawRightString(col_x[0] + col_w[0] - 4, y_pt(y + 11), str(idx + 1))
+        c.drawString(col_x[1] + 8, y_pt(y + 11), str(it.get("name") or "")[:38])
+        c.drawRightString(col_x[2] + col_w[2] - 8, y_pt(y + 11), _fmt(it.get("unit_price_ttc")))
+        c.drawRightString(col_x[3] + col_w[3] - 8, y_pt(y + 11), str(it.get("quantity", 1)))
         c.drawRightString(
-            col_x[4] + col_w[4] - 6,
-            y_pt(y + 12),
+            col_x[4] + col_w[4] - 8,
+            y_pt(y + 11),
             f"{_fmt(it.get('line_total_ttc'))} [{it.get('tax_group', 'B')}]",
         )
         y += row_h
 
-    y += 14.0
+    # --- VENTILATION DES IMPOTS + TOTAL A DROITE ---
+    y += 18.0
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x, y_pt(y + 8), "--- VENTILATION DES IMPOTS ---")
+    c.drawString(start_x + 12, y_pt(y + 8), "---VENTILATION DES IMPÔTS ---")
 
+    # Bloc Total a droite (encadre par 2 traits noirs horizontaux)
+    total_x_left = right_edge - 112.0
     c.setStrokeColor(colors.HexColor("#111111"))
-    c.setLineWidth(1.2)
-    c.line(start_x + 335, y_pt(y + 10), right_edge, y_pt(y + 10))
+    c.setLineWidth(1.0)
+    c.line(total_x_left, y_pt(y + 8), right_edge, y_pt(y + 8))
     c.setFillColor(colors.HexColor("#111111"))
-    c.setFont("Helvetica-Bold", 13)
-    c.drawRightString(right_edge, y_pt(y + 26), f"Total : {_fmt(invoice.get('total_ttc'))}")
-    c.line(start_x + 335, y_pt(y + 34), right_edge, y_pt(y + 34))
+    c.setFont("Helvetica", 12.0)
+    c.drawRightString(right_edge - 2, y_pt(y + 24), f"Total:  {_fmt(invoice.get('total_ttc'))}")
+    c.line(total_x_left, y_pt(y + 32), right_edge, y_pt(y + 32))
 
-    y += 12.0
-    tax_col_w = [125.0, 65.0, 65.0, 60.0]
-    tax_x = [start_x, start_x + tax_col_w[0], start_x + tax_col_w[0] + tax_col_w[1], start_x + tax_col_w[0] + tax_col_w[1] + tax_col_w[2]]
-    tax_table_w = 315.0
+    y += 16.0
+    tax_col_w = [128.0, 62.0, 68.0, 58.0]
+    tax_x = [
+        start_x,
+        start_x + tax_col_w[0],
+        start_x + tax_col_w[0] + tax_col_w[1],
+        start_x + tax_col_w[0] + tax_col_w[1] + tax_col_w[2],
+    ]
+    tax_table_w = sum(tax_col_w)
 
-    c.setFillColor(colors.HexColor("#EEEEEE"))
-    c.setStrokeColor(colors.HexColor("#666666"))
-    c.setLineWidth(0.6)
-    c.rect(start_x, y_pt(y + 15), tax_table_w, 15, stroke=1, fill=1)
+    _draw_grid_row(c, tax_x, tax_table_w, y_pt(y + 16), 16.0, fill_color=header_fill, stroke_color=colors.HexColor("#555555"), line_width=0.6)
     c.setFillColor(colors.HexColor("#111111"))
     c.setFont("Helvetica-Bold", 8.0)
-    c.drawString(tax_x[0] + 4, y_pt(y + 11), "Groupe")
-    c.drawRightString(tax_x[1] + tax_col_w[1] - 4, y_pt(y + 11), "Total")
-    c.drawRightString(tax_x[2] + tax_col_w[2] - 4, y_pt(y + 11), "Imposable")
-    c.drawRightString(tax_x[3] + tax_col_w[3] - 4, y_pt(y + 11), "Impot")
-    y += 15.0
+    c.drawString(tax_x[0] + 6, y_pt(y + 11), "Groupe")
+    c.drawString(tax_x[1] + 6, y_pt(y + 11), "Total")
+    c.drawString(tax_x[2] + 6, y_pt(y + 11), "Imposable")
+    c.drawString(tax_x[3] + 6, y_pt(y + 11), "Impôt")
+    y += 16.0
 
     tax_rows: list[tuple[str, str, str, str]] = []
     if (invoice.get("taa") or 0) > 0:
         tax_rows.append(("A - EXONERE (0%)", _fmt(invoice["taa"]), _fmt(invoice["taa"]), "0"))
     if (invoice.get("tab") or 0) > 0:
-        tax_rows.append(("B - TAXABLE (18%)", _fmt(invoice["tab"]), _fmt(invoice.get("hab")), _fmt(invoice.get("vab"))))
+        tax_rows.append(("B - TAXABLE ( 18)%", _fmt(invoice["tab"]), _fmt(invoice.get("hab")), _fmt(invoice.get("vab"))))
     if (invoice.get("tac") or 0) > 0:
         tax_rows.append(("C - EXPORT (0%)", _fmt(invoice["tac"]), _fmt(invoice["tac"]), "0"))
     if (invoice.get("tad") or 0) > 0:
@@ -318,86 +420,96 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
 
     c.setFont("Helvetica", 8.0)
     for tr in tax_rows:
-        c.setStrokeColor(colors.HexColor("#888888"))
-        c.setLineWidth(0.4)
-        c.rect(start_x, y_pt(y + 15), tax_table_w, 15, stroke=1, fill=0)
-        c.drawString(tax_x[0] + 4, y_pt(y + 11), tr[0])
-        c.drawRightString(tax_x[1] + tax_col_w[1] - 4, y_pt(y + 11), tr[1])
-        c.drawRightString(tax_x[2] + tax_col_w[2] - 4, y_pt(y + 11), tr[2])
-        c.drawRightString(tax_x[3] + tax_col_w[3] - 4, y_pt(y + 11), tr[3])
-        y += 15.0
+        _draw_grid_row(c, tax_x, tax_table_w, y_pt(y + 16), 16.0, fill_color=None, stroke_color=colors.HexColor("#777777"), line_width=0.5)
+        c.setFillColor(colors.HexColor("#111111"))
+        c.drawString(tax_x[0] + 6, y_pt(y + 11), tr[0])
+        c.drawRightString(tax_x[1] + tax_col_w[1] - 6, y_pt(y + 11), tr[1])
+        c.drawRightString(tax_x[2] + tax_col_w[2] - 6, y_pt(y + 11), tr[2])
+        c.drawRightString(tax_x[3] + tax_col_w[3] - 6, y_pt(y + 11), tr[3])
+        y += 16.0
 
+    # --- REPARTITION DES PAIEMENTS ---
     y += 18.0
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x, y_pt(y + 8), "--- REPARTITION DES PAIEMENTS ---")
-    y += 12.0
+    c.drawString(start_x + 12, y_pt(y + 8), "--- RÉPARTITION DES PAIEMENTS ---")
+    y += 16.0
 
-    c.setFillColor(colors.HexColor("#EEEEEE"))
-    c.setStrokeColor(colors.HexColor("#666666"))
-    c.rect(start_x, y_pt(y + 15), page_w, 15, stroke=1, fill=1)
+    pay_col_w = [page_w * 0.65, page_w * 0.35]
+    pay_x = [start_x, start_x + pay_col_w[0]]
+    _draw_grid_row(c, pay_x, page_w, y_pt(y + 16), 16.0, fill_color=header_fill, stroke_color=colors.HexColor("#555555"), line_width=0.6)
     c.setFillColor(colors.HexColor("#111111"))
     c.setFont("Helvetica-Bold", 8.0)
-    c.drawString(start_x + 6, y_pt(y + 11), "Type de paiement")
-    c.drawRightString(right_edge - 6, y_pt(y + 11), "Paye")
-    y += 15.0
+    c.drawString(pay_x[0] + 8, y_pt(y + 11), "Type de paiement")
+    c.drawString(pay_x[1] + 8, y_pt(y + 11), "Payé")
+    y += 16.0
 
-    c.setStrokeColor(colors.HexColor("#888888"))
-    c.setLineWidth(0.4)
-    c.rect(start_x, y_pt(y + 16), page_w, 16, stroke=1, fill=0)
-    c.setFont("Helvetica", 8.5)
-    c.drawString(start_x + 6, y_pt(y + 11), str(invoice.get("payment_type") or "VIREMENT"))
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawRightString(right_edge - 6, y_pt(y + 11), _fmt(invoice.get("total_ttc")))
-    y += 28.0
+    _draw_grid_row(c, pay_x, page_w, y_pt(y + 16), 16.0, fill_color=None, stroke_color=colors.HexColor("#777777"), line_width=0.5)
+    c.setFillColor(colors.HexColor("#111111"))
+    c.setFont("Helvetica", 8.0)
+    c.drawString(pay_x[0] + 8, y_pt(y + 11), str(invoice.get("payment_type") or "ESPECES"))
+    c.drawRightString(right_edge - 8, y_pt(y + 11), _fmt(invoice.get("total_ttc")))
+    y += 32.0
 
+    # --- MONTANT EN LETTRES ---
+    words_amount = _number_to_french_words(invoice.get("total_ttc"))
+    c.setFillColor(colors.HexColor("#111111"))
+    _draw_wrapped_text(
+        c,
+        f"Arrêté la présente facture à la somme de {words_amount} francs CFA TTC",
+        start_x,
+        y_pt(y),
+        page_w,
+        font_name="Helvetica",
+        font_size=8.5,
+        leading=11.0,
+    )
+    y += 32.0
+
+    # --- ELEMENTS DE SECURITE DE LA FACTURE NORMALISEE ---
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x, y_pt(y + 8), "--- ELEMENTS DE SECURITE DE LA FACTURE NORMALISEE ---")
-    y += 12.0
+    c.drawString(start_x + 12, y_pt(y + 8), "--- ELÉMENTS DE SÉCURITÉ DE LA FACTURE NORMALISÉE ---")
+    y += 16.0
 
-    sec_box_h = 105.0
-    c.setStrokeColor(colors.HexColor("#333333"))
-    c.setLineWidth(0.8)
+    sec_box_h = 92.0
+    c.setStrokeColor(colors.HexColor("#B3D9EA"))
+    c.setLineWidth(2.8)
     c.rect(start_x, y_pt(y + sec_box_h), page_w, sec_box_h, stroke=1, fill=0)
 
     inner_y = y + 8.0
-    if is_test and False:  # Désactivé pour rester fidèle au document réel AGL certifié
-        c.setStrokeColor(colors.HexColor("#111111"))
-        c.rect(start_x + 8, y_pt(inner_y + 18), page_w - 16, 18, stroke=1, fill=0)
-        c.setFillColor(colors.HexColor("#111111"))
-        c.setFont("Helvetica-Bold", 8.5)
-        c.drawCentredString(start_x + page_w / 2.0, y_pt(inner_y + 12), "----- TEST FACTURE !!!!! -----")
-        inner_y += 24.0
+    c.drawImage(qr_reader, start_x + 56, y_pt(inner_y + 76), width=76, height=76)
 
-    c.drawImage(qr_reader, start_x + 45, y_pt(inner_y + 88), width=88, height=88)
-
-    info_x = start_x + 210.0
-    info_w = page_w - 235.0
-    c.setFillColor(colors.HexColor("#333333"))
+    info_x = start_x + 208.0
+    info_w = page_w - 236.0
+    c.setFillColor(colors.HexColor("#222222"))
     c.setFont("Helvetica", 8.5)
-    c.drawCentredString(info_x + info_w / 2.0, y_pt(inner_y + 14), "Code MECeF/DGI")
+    c.drawCentredString(info_x + info_w / 2.0, y_pt(inner_y + 16), "Code MECeF/DGI")
     c.setFillColor(colors.HexColor("#111111"))
-    c.setFont("Helvetica-Bold", 10.0)
+    c.setFont("Helvetica-Bold", 8.5)
     c.drawCentredString(info_x + info_w / 2.0, y_pt(inner_y + 28), code_mecef)
 
-    c.setFont("Helvetica", 8.5)
-    c.drawString(info_x, y_pt(inner_y + 50), "MECeF NIM :")
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawRightString(info_x + info_w, y_pt(inner_y + 50), nim)
+    c.setFont("Helvetica", 8.0)
+    c.drawString(info_x, y_pt(inner_y + 42), "MECeF NIM:")
+    c.setFont("Helvetica-Bold", 8.0)
+    c.drawRightString(info_x + info_w, y_pt(inner_y + 42), nim)
 
-    c.setFont("Helvetica", 8.5)
-    c.drawString(info_x, y_pt(inner_y + 64), "MECeF Compteurs :")
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawRightString(info_x + info_w, y_pt(inner_y + 64), counters)
+    c.setFont("Helvetica", 8.0)
+    c.drawString(info_x, y_pt(inner_y + 54), "MECeF Compteurs:")
+    c.setFont("Helvetica-Bold", 8.0)
+    c.drawRightString(info_x + info_w, y_pt(inner_y + 54), counters)
 
-    c.setFont("Helvetica", 8.5)
-    c.drawString(info_x, y_pt(inner_y + 78), "MECeF Heure :")
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawRightString(info_x + info_w, y_pt(inner_y + 78), date_time)
+    c.setFont("Helvetica", 8.0)
+    c.drawString(info_x, y_pt(inner_y + 66), "MECeF Heure:")
+    c.setFont("Helvetica-Bold", 8.0)
+    c.drawRightString(info_x + info_w, y_pt(inner_y + 66), date_time)
 
-    # Note: La facture normalisée certifiée DGI / AGL est un document légal unique de 1 page (A4).
-    # La récapitulation maritime du dossier est gérée via l'export Excel dédié (/recap).
+    # --- PIED DE PAGE "Merci!" ---
+    y += sec_box_h + 34.0
+    c.setFillColor(colors.HexColor("#111111"))
+    c.setFont("Helvetica", 10.5)
+    c.drawCentredString(width / 2.0, y_pt(y), "Merci!")
+
     c.showPage()
     c.save()
     return pdf_buf.getvalue()
