@@ -1004,6 +1004,62 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
     from django.http import JsonResponse
     from apps.invoices.models import LigneFacture
 
+    # Lookup AJAX d'un BL existant pour pré-remplir Client / Navire / Voyage / Ville
+    lookup_bl = request.GET.get("lookup_bl", "").strip().upper()
+    if request.method == "GET" and lookup_bl:
+        existing = Facture.objects.filter(numero_bl__iexact=lookup_bl).order_by("-updated_at").first()
+        if existing:
+            return JsonResponse({
+                "found": True,
+                "client_nom": existing.client_nom or "",
+                "client_ifu": existing.client_ifu or "",
+                "client_adresse": existing.client_adresse or "",
+                "nom_navire": existing.nom_navire or "",
+                "numero_voyage": existing.numero_voyage or "",
+            })
+        return JsonResponse({"found": False})
+
+    # Génération à la volée du Récap Excel avant enregistrement
+    if request.method == "POST" and request.GET.get("action") == "recap":
+        from apps.excel_parser.recap_generator import generate_recap_excel_buffer
+        try:
+            body = json.loads(request.body.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"success": False, "error": "Payload JSON invalide."}, status=400)
+        bl = str(body.get("numero_bl") or "BROUILLON").strip().upper()
+        lignes = body.get("lignes") or []
+        ht_sum = sum(int(round(float(l.get("montant_ttc") or 0) / 1.18)) for l in lignes if (l.get("groupe_taxe") or "B") == "B")
+        ttc_b = sum(int(round(float(l.get("montant_ttc") or 0))) for l in lignes if (l.get("groupe_taxe") or "B") == "B")
+        deb_sum = sum(int(round(float(l.get("montant_ttc") or 0))) for l in lignes if (l.get("groupe_taxe") or "B") != "B")
+        recap_invoice = {
+            "blNumber": bl,
+            "dossierRef": bl,
+            "clientName": str(body.get("client_nom") or "").strip().upper(),
+            "clientIfu": str(body.get("client_ifu") or "").strip(),
+            "clientAddress": str(body.get("client_adresse") or "COTONOU/ BENIN").strip().upper(),
+            "vesselName": str(body.get("nom_navire") or "").strip().upper(),
+            "voyage": str(body.get("numero_voyage") or "").strip().upper(),
+            "isCosco": bool(body.get("split_cosco", False)),
+            "totalHt": ht_sum,
+            "totalTva": ttc_b - ht_sum,
+            "totalDebours": deb_sum,
+            "totalTtc": ttc_b + deb_sum,
+            "recap": {
+                "tableau1": {},
+                "surestaries": {
+                    "surestariesArmateur": deb_sum if str(body.get("categorie") or "").upper() == "SURESTARIES" else 0,
+                    "cisionHt": ht_sum if str(body.get("categorie") or "").upper() == "SURESTARIES" else 0,
+                },
+            },
+        }
+        buf = generate_recap_excel_buffer(recap_invoice)
+        resp = HttpResponse(
+            buf,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        resp["Content-Disposition"] = f'attachment; filename="RECAP_{bl}.xlsx"'
+        return resp
+
     if request.method == "POST":
         try:
             body = json.loads(request.body.decode("utf-8"))

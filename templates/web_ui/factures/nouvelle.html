@@ -1,206 +1,233 @@
 {% extends 'base.html' %}
 {% load humanize %}
 
-{% block title %}Saisie manuelle d'une facture{% endblock %}
+{% block title %}Saisie manuelle{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto space-y-5">
+<div class="w-full space-y-3">
 
-    <!-- En-tête -->
-    <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <h1 class="text-lg font-bold text-slate-900 tracking-tight">Saisie manuelle d'une facture</h1>
-            <p class="text-xs text-slate-500 mt-0.5">
-                Créez un dossier avec les libellés et groupes fiscaux standards pré-remplis, puis enregistrez-le en attente ou normalisez-le directement.
-            </p>
+    <!-- Barre supérieure compacte -->
+    <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <h1 class="text-base font-bold text-slate-900">Saisie manuelle</h1>
+            <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="applyPreset('ORDINAIRE_SIMPLE')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-[11px] font-semibold transition">Ordinaire AGL</button>
+                <button type="button" onclick="applyPreset('ORDINAIRE_COSCO')" class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded text-[11px] font-semibold transition">Ordinaire COSCO</button>
+                <button type="button" onclick="applyPreset('SURESTARIES_SIMPLE')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded text-[11px] font-semibold transition">Surestaries AGL</button>
+                <button type="button" onclick="applyPreset('SURESTARIES_COSCO')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 rounded text-[11px] font-semibold transition">Surestaries COSCO</button>
+            </div>
         </div>
-        <a href="{% url 'web_ui:factures_en_attente' %}" class="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition">
-            Retour aux factures en attente
+        <a href="{% url 'web_ui:factures_en_attente' %}" class="px-3 py-1.5 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition">
+            Retour en attente
         </a>
     </div>
 
-    <!-- Alertes -->
-    <div id="manualAlertBox" class="hidden rounded-xl border p-4 text-xs font-medium"></div>
+    <div id="manualAlertBox" class="hidden rounded-lg border px-4 py-2.5 text-xs font-semibold"></div>
 
-    <form id="manualInvoiceForm" class="space-y-5" onsubmit="event.preventDefault();">
-        {% csrf_token %}
+    <!-- Grille 2 colonnes pleine largeur : Saisie à gauche (7/12) + Aperçu direct à droite (5/12) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
 
-        <!-- 1. Paramètres du dossier & Modèle pré-rempli -->
-        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wide">1. Type de dossier & Entité</h2>
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="applyPreset('ORDINAIRE_SIMPLE')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-md text-[11px] font-semibold transition">Modèle Ordinaire AGL</button>
-                    <button type="button" onclick="applyPreset('ORDINAIRE_COSCO')" class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-md text-[11px] font-semibold transition">Modèle Ordinaire COSCO (Scission)</button>
-                    <button type="button" onclick="applyPreset('SURESTARIES_SIMPLE')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-md text-[11px] font-semibold transition">Modèle Surestaries AGL</button>
-                    <button type="button" onclick="applyPreset('SURESTARIES_COSCO')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 rounded-md text-[11px] font-semibold transition">Modèle Surestaries COSCO</button>
-                </div>
-            </div>
+        <!-- COLONNE GAUCHE : FORMULAIRE COMPACT -->
+        <form id="manualInvoiceForm" class="xl:col-span-7 space-y-3" onsubmit="event.preventDefault();">
+            {% csrf_token %}
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">N° BL / Référence *</label>
-                    <input type="text" id="f_numero_bl" required placeholder="Ex: COSU9507209540" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <!-- 1. BL & Options -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div class="col-span-2">
+                        <label class="block font-bold text-slate-800 mb-1">N° BL / Référence *</label>
+                        <div class="relative">
+                            <input type="text" id="f_numero_bl" required placeholder="Ex: COSU9507209540 ou GOSU..." onfocus="this.select()" oninput="onBlInput()" onblur="lookupBlInDb()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
+                            <span id="blDetectBadge" class="hidden absolute right-2 top-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800"></span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Catégorie</label>
+                        <select id="f_categorie" onchange="onCategoryOrEntityChange()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
+                            <option value="ORDINAIRE">Ordinaire</option>
+                            <option value="SURESTARIES">Surestaries</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Entité</label>
+                        <select id="f_entity" onchange="onCategoryOrEntityChange()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
+                            <option value="AGL">AGL</option>
+                            <option value="COSCO">COSCO</option>
+                            <option value="SOCOPAO">SOCOPAO</option>
+                        </select>
+                    </div>
                 </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Catégorie</label>
-                    <select id="f_categorie" onchange="onModeChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
-                        <option value="ORDINAIRE">Ordinaire (Frais BL)</option>
-                        <option value="SURESTARIES">Surestaries (Demurrage)</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Entité émettrice</label>
-                    <select id="f_entity" onchange="onModeChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
-                        <option value="AGL">AGL BENIN</option>
-                        <option value="COSCO">COSCO SHIPPING</option>
-                        <option value="SOCOPAO">SOCOPAO BENIN</option>
-                    </select>
-                </div>
-                <div class="flex items-end pb-1">
-                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                        <input type="checkbox" id="f_split_cosco" onchange="onModeChange()" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900">
-                        <span class="font-semibold text-slate-700">Scission COSCO / AGL</span>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs items-end">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Type MECeF</label>
+                        <select id="f_type_facture" onchange="toggleAvoirField(); updateLivePreview();" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                            <option value="FV">FV (Vente)</option>
+                            <option value="EV">EV (Export)</option>
+                            <option value="FA">FA (Avoir)</option>
+                            <option value="EA">EA (Avoir Exp.)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Paiement</label>
+                        <select id="f_mode_paiement" onchange="updateLivePreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                            <option value="ESPECES">ESPECES</option>
+                            <option value="VIREMENT">VIREMENT</option>
+                            <option value="CHEQUE">CHEQUE</option>
+                            <option value="MOBILEMONEY">MOBILE MONEY</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">AIB</label>
+                        <select id="f_taux_aib" onchange="recalcTotals()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                            <option value="0">0%</option>
+                            <option value="1">1% (A)</option>
+                            <option value="5">5% (B)</option>
+                        </select>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none pb-1.5">
+                        <input type="checkbox" id="f_split_cosco" onchange="onModeChange()" class="w-4 h-4 rounded border-slate-300 text-slate-900">
+                        <span class="font-bold text-slate-800">Scission COSCO</span>
                     </label>
                 </div>
-            </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Type MECeF</label>
-                    <select id="f_type_facture" onchange="toggleAvoirField()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-                        <option value="FV">FV — Facture de Vente</option>
-                        <option value="EV">EV — Exportation</option>
-                        <option value="FA">FA — Facture d'Avoir</option>
-                        <option value="EA">EA — Avoir d'Exportation</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Mode de paiement</label>
-                    <select id="f_mode_paiement" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-                        <option value="ESPECES">ESPECES</option>
-                        <option value="VIREMENT">VIREMENT</option>
-                        <option value="CHEQUE">CHEQUE</option>
-                        <option value="MOBILEMONEY">MOBILE MONEY</option>
-                        <option value="AUTRE">AUTRE</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Taux AIB</label>
-                    <select id="f_taux_aib" onchange="recalcTotals()" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
-                        <option value="0">0% (Aucun)</option>
-                        <option value="1">1% (Groupe A)</option>
-                        <option value="5">5% (Groupe B)</option>
-                    </select>
-                </div>
-                <div id="avoirOrigineWrap" class="hidden">
-                    <label class="block font-semibold text-amber-800 mb-1">Code MECeF d'origine *</label>
-                    <input type="text" id="f_code_mecef_origine" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" class="w-full px-3 py-2 border border-amber-300 rounded-lg font-mono">
-                </div>
-            </div>
-        </div>
-
-        <!-- 2. Client & Informations maritimes -->
-        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-4">
-            <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wide border-b border-slate-100 pb-3">2. Client & Données maritimes</h2>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                <div class="sm:col-span-2">
-                    <label class="block font-semibold text-slate-700 mb-1">Nom du client *</label>
-                    <input type="text" id="f_client_nom" list="clientsDatalist" required placeholder="Raison sociale ou nom complet" onchange="autofillClient(this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
-                    <datalist id="clientsDatalist"></datalist>
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">IFU (13 chiffres, si béninois)</label>
-                    <input type="text" id="f_client_ifu" maxlength="13" placeholder="Ex: 3201500443711" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-slate-900">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Ville / Adresse</label>
-                    <input type="text" id="f_client_adresse" placeholder="COTONOU, LAGOS, NIAMEY..." class="w-full px-3 py-2 border border-slate-300 rounded-lg uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <div id="avoirOrigineWrap" class="hidden text-xs">
+                    <label class="block font-bold text-amber-800 mb-1">Code MECeF d'origine *</label>
+                    <input type="text" id="f_code_mecef_origine" onfocus="this.select()" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" class="w-full px-3 py-1.5 border border-amber-300 rounded-lg font-mono font-bold">
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Navire (optionnel)</label>
-                    <input type="text" id="f_nom_navire" placeholder="Ex: ILONA" class="w-full px-3 py-2 border border-slate-300 rounded-lg uppercase">
+            <!-- 2. Client & Données maritimes (toujours en gras) -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+                    <div class="sm:col-span-5">
+                        <label class="block font-bold text-slate-900 mb-1">Client *</label>
+                        <input type="text" id="f_client_nom" list="clientsDatalist" required placeholder="Nom ou raison sociale" onfocus="this.select()" oninput="updateLivePreview()" onchange="autofillClient(this.value)" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        <datalist id="clientsDatalist"></datalist>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block font-bold text-slate-900 mb-1">IFU (13 chiffres)</label>
+                        <input type="text" id="f_client_ifu" maxlength="13" placeholder="Optionnel" onfocus="this.select()" oninput="onIfuInput()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block font-bold text-slate-900 mb-1">Ville / Pays</label>
+                        <input type="text" id="f_client_adresse" placeholder="COTONOU, LAGOS, NIAMEY..." onfocus="this.select()" onblur="resolveCityCountry(this)" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
+                    </div>
                 </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Voyage (optionnel)</label>
-                    <input type="text" id="f_numero_voyage" placeholder="Ex: I009W" class="w-full px-3 py-2 border border-slate-300 rounded-lg uppercase">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Date d'arrivée (optionnel)</label>
-                    <input type="text" id="f_date_arrivee" placeholder="JJ/MM/AAAA" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
-                </div>
-                <div>
-                    <label class="block font-semibold text-slate-700 mb-1">Contact client (optionnel)</label>
-                    <input type="text" id="f_client_contact" placeholder="Téléphone / Email" class="w-full px-3 py-2 border border-slate-300 rounded-lg">
-                </div>
-            </div>
-        </div>
-
-        <!-- 3. Lignes de facturation -->
-        <div class="bg-white rounded-xl shadow-xs border border-slate-200 p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <h2 class="text-xs font-bold text-slate-900 uppercase tracking-wide">3. Lignes de facturation (Montants TTC en FCFA)</h2>
-                <div class="flex items-center gap-2">
-                    <select id="quickAddSelect" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
-                        <option value="">+ Ajouter une ligne standard...</option>
-                    </select>
-                    <button type="button" onclick="addLineRow()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition">
-                        + Ligne libre
-                    </button>
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-900 mb-1">Navire</label>
+                        <input type="text" id="f_nom_navire" placeholder="Ex: ILONA" onfocus="this.select()" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-900 mb-1">Voyage</label>
+                        <input type="text" id="f_numero_voyage" placeholder="Ex: I009W" onfocus="this.select()" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase">
+                    </div>
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
+            <!-- 3. Lignes de facturation -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-900 uppercase tracking-wide">Lignes (Montants TTC)</span>
+                    <div class="flex items-center gap-2">
+                        <select id="quickAddSelect" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white">
+                            <option value="">+ Ligne standard...</option>
+                        </select>
+                        <button type="button" onclick="addLineRow()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold transition">
+                            + Libre
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-xs">
+                        <thead class="bg-slate-50 text-slate-600 font-semibold">
+                            <tr>
+                                <th class="px-1.5 py-1.5 text-left w-20">Code</th>
+                                <th class="px-1.5 py-1.5 text-left">Désignation</th>
+                                <th class="px-1.5 py-1.5 text-left w-24">Groupe</th>
+                                <th class="px-1.5 py-1.5 text-left w-24 col-part hidden">Compte</th>
+                                <th class="px-1.5 py-1.5 text-right w-32">TTC (F)</th>
+                                <th class="px-1 py-1.5 w-8"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="linesTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </form>
+
+        <!-- COLONNE DROITE : APERCU EN DIRECT + RECAP + ACTIONS -->
+        <div class="xl:col-span-5 bg-white rounded-xl border border-slate-200 p-4 space-y-4 sticky top-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Aperçu avant enregistrement</span>
+                    <h2 class="text-sm font-bold text-slate-900 font-mono" id="pvBlTitle">NOUVEAU DOSSIER</h2>
+                </div>
+                <span id="pvEntityBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300">AGL</span>
+            </div>
+
+            <!-- Bloc Client & Maritime en gras -->
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1">
+                <div class="font-bold text-slate-900 text-sm" id="pvClientNom">CLIENT NON RENSEIGNE</div>
+                <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-slate-700 font-bold">
+                    <span id="pvClientAddr">COTONOU/ BENIN</span>
+                    <span id="pvClientIfu" class="font-mono text-slate-600"></span>
+                </div>
+                <div class="text-[11px] font-bold text-slate-600 font-mono" id="pvVesselInfo"></div>
+            </div>
+
+            <!-- Détail des lignes en direct -->
+            <div class="border border-slate-200 rounded-lg overflow-hidden">
                 <table class="min-w-full divide-y divide-slate-200 text-xs">
-                    <thead class="bg-slate-50 text-slate-600 font-semibold">
+                    <thead class="bg-slate-100 text-slate-600 font-semibold">
                         <tr>
-                            <th class="px-2 py-2 text-left w-24">Code</th>
-                            <th class="px-2 py-2 text-left">Désignation</th>
-                            <th class="px-2 py-2 text-left w-32">Groupe TVA</th>
-                            <th class="px-2 py-2 text-left w-28 col-part hidden">Compte</th>
-                            <th class="px-2 py-2 text-right w-40">Montant TTC (F)</th>
-                            <th class="px-2 py-2 text-center w-12"></th>
+                            <th class="px-2.5 py-1.5 text-left">Libellé</th>
+                            <th class="px-2 py-1.5 text-center w-12">Grp</th>
+                            <th class="px-2.5 py-1.5 text-right w-28">Montant</th>
                         </tr>
                     </thead>
-                    <tbody id="linesTableBody" class="divide-y divide-slate-100"></tbody>
+                    <tbody id="pvLinesBody" class="divide-y divide-slate-100 bg-white"></tbody>
                 </table>
             </div>
 
-            <!-- Totaux en temps réel -->
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div>
-                    <span class="text-slate-500 block">Prestations HT (B)</span>
-                    <span id="sumHt" class="font-mono font-bold text-slate-900 text-sm">0 F</span>
+            <!-- Totaux -->
+            <div class="bg-slate-900 text-white rounded-xl p-3.5 space-y-1.5 text-xs">
+                <div class="flex justify-between text-slate-300">
+                    <span>Prestations HT (B)</span>
+                    <span id="sumHt" class="font-mono font-semibold">0 F</span>
                 </div>
-                <div>
-                    <span class="text-slate-500 block">TVA 18%</span>
-                    <span id="sumTva" class="font-mono font-bold text-slate-900 text-sm">0 F</span>
+                <div class="flex justify-between text-slate-300">
+                    <span>TVA 18%</span>
+                    <span id="sumTva" class="font-mono font-semibold">0 F</span>
                 </div>
-                <div>
-                    <span class="text-slate-500 block">Débours 0% (F/A)</span>
-                    <span id="sumDebours" class="font-mono font-bold text-slate-900 text-sm">0 F</span>
+                <div class="flex justify-between text-slate-300">
+                    <span>Débours 0% (F/A)</span>
+                    <span id="sumDebours" class="font-mono font-semibold">0 F</span>
                 </div>
-                <div>
-                    <span class="text-slate-500 block">Total TTC</span>
-                    <span id="sumTtc" class="font-mono font-black text-slate-900 text-base">0 F</span>
+                <div class="flex justify-between items-center border-t border-slate-700 pt-2 mt-1">
+                    <span class="font-bold uppercase tracking-wide text-slate-200">Total TTC</span>
+                    <span id="sumTtc" class="font-mono font-black text-lg text-white">0 F</span>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="space-y-2">
+                <button type="button" onclick="downloadManualRecap()" class="w-full px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-lg text-xs font-bold transition">
+                    Télécharger le Récap Excel (.xlsx)
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btnSaveOnly" onclick="submitManualInvoice(false)" class="px-3 py-2.5 bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 rounded-lg text-xs font-bold transition">
+                        Enregistrer en attente
+                    </button>
+                    <button type="button" id="btnSaveAndNormalize" onclick="submitManualInvoice(true)" class="px-3 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition">
+                        Normaliser (e-MECeF)
+                    </button>
                 </div>
             </div>
         </div>
-
-        <!-- Actions finales -->
-        <div class="flex flex-col sm:flex-row items-center justify-end gap-3">
-            <button type="button" id="btnSaveOnly" onclick="submitManualInvoice(false)" class="w-full sm:w-auto px-5 py-2.5 bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 rounded-xl text-xs font-bold shadow-xs transition">
-                Enregistrer dans le lot (En attente)
-            </button>
-            <button type="button" id="btnSaveAndNormalize" onclick="submitManualInvoice(true)" class="w-full sm:w-auto px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold shadow-xs transition">
-                Enregistrer et Normaliser (e-MECeF)
-            </button>
-        </div>
-    </form>
+    </div>
 </div>
 
 <script>
@@ -208,6 +235,24 @@
     const PRESETS = {{ presets_json|safe }};
     const CLIENTS = {{ clients_json|safe }};
     const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    const VILLE_PAYS = {
+        'COTONOU': 'COTONOU/ BENIN',
+        'PORTO-NOVO': 'PORTO-NOVO/ BENIN',
+        'PARAKOU': 'PARAKOU/ BENIN',
+        'LAGOS': 'LAGOS/ NIGERIA',
+        'ABUJA': 'ABUJA/ NIGERIA',
+        'KANO': 'KANO/ NIGERIA',
+        'NIAMEY': 'NIAMEY/ NIGER',
+        'MARADI': 'MARADI/ NIGER',
+        'ZINDER': 'ZINDER/ NIGER',
+        'TESSAOUA': 'TESSAOUA/ NIGER',
+        'LOME': 'LOME/ TOGO',
+        'OUAGADOUGOU': 'OUAGADOUGOU/ BURKINA FASO',
+        'BAMAKO': 'BAMAKO/ MALI',
+        'ABIDJAN': 'ABIDJAN/ COTE D IVOIRE',
+        'ACCRA': 'ACCRA/ GHANA',
+    };
 
     const datalist = document.getElementById('clientsDatalist');
     CLIENTS.forEach(c => {
@@ -230,12 +275,80 @@
         this.value = '';
     });
 
+    window.resolveCityCountry = function(el) {
+        const val = el.value.trim().toUpperCase();
+        if (VILLE_PAYS[val]) {
+            el.value = VILLE_PAYS[val];
+        }
+        updateLivePreview();
+    };
+
+    window.onIfuInput = function() {
+        const ifu = document.getElementById('f_client_ifu').value.trim();
+        const addrEl = document.getElementById('f_client_adresse');
+        if (ifu.length === 13 && !addrEl.value.trim()) {
+            addrEl.value = 'COTONOU/ BENIN';
+        }
+        updateLivePreview();
+    };
+
     window.autofillClient = function(nom) {
         const match = CLIENTS.find(c => c.nom.toUpperCase() === nom.trim().toUpperCase());
-        if (!match) return;
-        if (match.ifu) document.getElementById('f_client_ifu').value = match.ifu;
-        if (match.adresse) document.getElementById('f_client_adresse').value = match.adresse;
-        if (match.contact) document.getElementById('f_client_contact').value = match.contact;
+        if (match) {
+            if (match.ifu) document.getElementById('f_client_ifu').value = match.ifu;
+            if (match.adresse) document.getElementById('f_client_adresse').value = match.adresse;
+        }
+        updateLivePreview();
+    };
+
+    window.onBlInput = function() {
+        const bl = document.getElementById('f_numero_bl').value.trim().toUpperCase();
+        const badge = document.getElementById('blDetectBadge');
+        const cat = document.getElementById('f_categorie').value;
+
+        if (bl.startsWith('COSU')) {
+            badge.textContent = 'COSCO';
+            badge.classList.remove('hidden');
+            if (!document.getElementById('f_split_cosco').checked) {
+                applyPreset(cat === 'SURESTARIES' ? 'SURESTARIES_COSCO' : 'ORDINAIRE_COSCO');
+            }
+        } else if (bl.startsWith('GOSU')) {
+            badge.textContent = 'AGL / GSL';
+            badge.classList.remove('hidden');
+            if (document.getElementById('f_split_cosco').checked) {
+                applyPreset(cat === 'SURESTARIES' ? 'SURESTARIES_SIMPLE' : 'ORDINAIRE_SIMPLE');
+            }
+        } else {
+            badge.classList.add('hidden');
+        }
+        updateLivePreview();
+    };
+
+    window.lookupBlInDb = async function() {
+        const bl = document.getElementById('f_numero_bl').value.trim().toUpperCase();
+        if (bl.length < 6) return;
+        try {
+            const res = await fetch(`{% url 'web_ui:factures_nouvelle' %}?lookup_bl=${encodeURIComponent(bl)}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data.found) return;
+            if (data.client_nom && !document.getElementById('f_client_nom').value.trim()) {
+                document.getElementById('f_client_nom').value = data.client_nom;
+            }
+            if (data.client_ifu && !document.getElementById('f_client_ifu').value.trim()) {
+                document.getElementById('f_client_ifu').value = data.client_ifu;
+            }
+            if (data.client_adresse && !document.getElementById('f_client_adresse').value.trim()) {
+                document.getElementById('f_client_adresse').value = data.client_adresse;
+            }
+            if (data.nom_navire && !document.getElementById('f_nom_navire').value.trim()) {
+                document.getElementById('f_nom_navire').value = data.nom_navire;
+            }
+            if (data.numero_voyage && !document.getElementById('f_numero_voyage').value.trim()) {
+                document.getElementById('f_numero_voyage').value = data.numero_voyage;
+            }
+            updateLivePreview();
+        } catch (_) {}
     };
 
     window.toggleAvoirField = function() {
@@ -243,9 +356,20 @@
         document.getElementById('avoirOrigineWrap').classList.toggle('hidden', t !== 'FA' && t !== 'EA');
     };
 
+    window.onCategoryOrEntityChange = function() {
+        const cat = document.getElementById('f_categorie').value;
+        const split = document.getElementById('f_split_cosco').checked;
+        if (cat === 'SURESTARIES') {
+            applyPreset(split ? 'SURESTARIES_COSCO' : 'SURESTARIES_SIMPLE');
+        } else {
+            applyPreset(split ? 'ORDINAIRE_COSCO' : 'ORDINAIRE_SIMPLE');
+        }
+    };
+
     window.onModeChange = function() {
         const split = document.getElementById('f_split_cosco').checked;
         document.querySelectorAll('.col-part').forEach(el => el.classList.toggle('hidden', !split));
+        updateLivePreview();
     };
 
     window.addLineRow = function(line = {}) {
@@ -253,30 +377,30 @@
         const tr = document.createElement('tr');
         tr.className = 'line-row';
         tr.innerHTML = `
-            <td class="px-2 py-1.5">
-                <input type="text" class="ln-code w-full px-2 py-1.5 border border-slate-300 rounded font-mono uppercase" value="${line.code || ''}" placeholder="CODE">
+            <td class="px-1.5 py-1">
+                <input type="text" onfocus="this.select()" oninput="updateLivePreview()" class="ln-code w-full px-2 py-1 border border-slate-300 rounded font-mono uppercase" value="${line.code || ''}" placeholder="CODE">
             </td>
-            <td class="px-2 py-1.5">
-                <input type="text" class="ln-desig w-full px-2 py-1.5 border border-slate-300 rounded" value="${line.designation || ''}" placeholder="Libellé de la prestation ou du débours">
+            <td class="px-1.5 py-1">
+                <input type="text" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-medium" value="${line.designation || ''}" placeholder="Libellé">
             </td>
-            <td class="px-2 py-1.5">
-                <select class="ln-groupe w-full px-2 py-1.5 border border-slate-300 rounded bg-white" onchange="recalcTotals()">
-                    <option value="B" ${(line.groupe_taxe || 'B') === 'B' ? 'selected' : ''}>B — TVA 18%</option>
-                    <option value="F" ${line.groupe_taxe === 'F' ? 'selected' : ''}>F — Débours 0%</option>
-                    <option value="A" ${line.groupe_taxe === 'A' ? 'selected' : ''}>A — Exonéré 0%</option>
+            <td class="px-1.5 py-1">
+                <select class="ln-groupe w-full px-1.5 py-1 border border-slate-300 rounded bg-white font-semibold" onchange="recalcTotals()">
+                    <option value="B" ${(line.groupe_taxe || 'B') === 'B' ? 'selected' : ''}>B (18%)</option>
+                    <option value="F" ${line.groupe_taxe === 'F' ? 'selected' : ''}>F (0%)</option>
+                    <option value="A" ${line.groupe_taxe === 'A' ? 'selected' : ''}>A (0%)</option>
                 </select>
             </td>
-            <td class="px-2 py-1.5 col-part ${split ? '' : 'hidden'}">
-                <select class="ln-part w-full px-2 py-1.5 border border-slate-300 rounded bg-white">
+            <td class="px-1.5 py-1 col-part ${split ? '' : 'hidden'}">
+                <select class="ln-part w-full px-1.5 py-1 border border-slate-300 rounded bg-white font-semibold" onchange="updateLivePreview()">
                     <option value="AGL" ${(line.part || 'AGL') === 'AGL' ? 'selected' : ''}>AGL</option>
                     <option value="COSCO" ${line.part === 'COSCO' ? 'selected' : ''}>COSCO</option>
                 </select>
             </td>
-            <td class="px-2 py-1.5">
-                <input type="number" min="0" step="1" class="ln-ttc w-full px-2 py-1.5 border border-slate-300 rounded font-mono text-right" value="${line.montant_ttc || 0}" oninput="recalcTotals()">
+            <td class="px-1.5 py-1">
+                <input type="number" min="0" step="1" onfocus="this.select()" class="ln-ttc w-full px-2 py-1 border border-slate-300 rounded font-mono font-bold text-right" value="${line.montant_ttc || 0}" oninput="recalcTotals()">
             </td>
-            <td class="px-2 py-1.5 text-center">
-                <button type="button" onclick="this.closest('tr').remove(); recalcTotals();" class="text-slate-400 hover:text-rose-600 p-1" title="Supprimer">
+            <td class="px-1 py-1 text-center">
+                <button type="button" onclick="this.closest('tr').remove(); recalcTotals();" class="text-slate-400 hover:text-rose-600 p-0.5" title="Supprimer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </td>
@@ -294,6 +418,64 @@
         document.getElementById('linesTableBody').innerHTML = '';
         (PRESETS[presetKey] || []).forEach(ln => addLineRow(ln));
         onModeChange();
+    };
+
+    function collectPayload() {
+        const lignes = [];
+        document.querySelectorAll('#linesTableBody .line-row').forEach(tr => {
+            lignes.push({
+                code: tr.querySelector('.ln-code').value.trim(),
+                designation: tr.querySelector('.ln-desig').value.trim(),
+                groupe_taxe: tr.querySelector('.ln-groupe').value,
+                part: tr.querySelector('.ln-part').value,
+                montant_ttc: Number(tr.querySelector('.ln-ttc').value || 0),
+            });
+        });
+        return {
+            numero_bl: document.getElementById('f_numero_bl').value.trim(),
+            categorie: document.getElementById('f_categorie').value,
+            entity: document.getElementById('f_entity').value,
+            split_cosco: document.getElementById('f_split_cosco').checked,
+            type_facture: document.getElementById('f_type_facture').value,
+            mode_paiement: document.getElementById('f_mode_paiement').value,
+            taux_aib: parseInt(document.getElementById('f_taux_aib').value || '0', 10),
+            code_mecef_origine: document.getElementById('f_code_mecef_origine').value.trim(),
+            client_nom: document.getElementById('f_client_nom').value.trim(),
+            client_ifu: document.getElementById('f_client_ifu').value.trim(),
+            client_adresse: document.getElementById('f_client_adresse').value.trim(),
+            nom_navire: document.getElementById('f_nom_navire').value.trim(),
+            numero_voyage: document.getElementById('f_numero_voyage').value.trim(),
+            lignes: lignes,
+        };
+    }
+
+    window.updateLivePreview = function() {
+        const p = collectPayload();
+        const fmt = n => n.toLocaleString('fr-FR') + ' F';
+        const suffix = p.categorie === 'SURESTARIES' ? ' (SURESTARIES)' : '';
+        document.getElementById('pvBlTitle').textContent = (p.numero_bl ? p.numero_bl.toUpperCase() : 'NOUVEAU DOSSIER') + suffix;
+        document.getElementById('pvEntityBadge').textContent = p.split_cosco ? 'COSCO & AGL' : p.entity;
+        document.getElementById('pvClientNom').textContent = p.client_nom ? p.client_nom.toUpperCase() : 'CLIENT NON RENSEIGNE';
+        document.getElementById('pvClientAddr').textContent = p.client_adresse ? p.client_adresse.toUpperCase() : 'COTONOU/ BENIN';
+        document.getElementById('pvClientIfu').textContent = p.client_ifu ? `IFU: ${p.client_ifu}` : '';
+        const vesselParts = [];
+        if (p.nom_navire) vesselParts.push(`NAVIRE: ${p.nom_navire.toUpperCase()}`);
+        if (p.numero_voyage) vesselParts.push(`VOY: ${p.numero_voyage.toUpperCase()}`);
+        document.getElementById('pvVesselInfo').textContent = vesselParts.join(' | ');
+
+        const tbody = document.getElementById('pvLinesBody');
+        const activeLines = p.lignes.filter(l => l.designation && l.montant_ttc > 0);
+        if (activeLines.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400 italic">Saisissez les montants à gauche pour voir le détail</td></tr>';
+        } else {
+            tbody.innerHTML = activeLines.map(l => `
+                <tr>
+                    <td class="px-2.5 py-1.5 font-medium text-slate-800">${l.designation}${p.split_cosco ? ` <span class="text-[10px] font-bold text-sky-700">[${l.part}]</span>` : ''}</td>
+                    <td class="px-2 py-1.5 text-center font-mono font-bold text-slate-600">${l.groupe_taxe}</td>
+                    <td class="px-2.5 py-1.5 text-right font-mono font-bold text-slate-900">${fmt(Math.round(l.montant_ttc))}</td>
+                </tr>
+            `).join('');
+        }
     };
 
     window.recalcTotals = function() {
@@ -317,19 +499,42 @@
         document.getElementById('sumTva').textContent = fmt(tvaSum);
         document.getElementById('sumDebours').textContent = fmt(debSum);
         document.getElementById('sumTtc').textContent = fmt(total);
+        updateLivePreview();
     };
 
     function showAlert(msg, type = 'error') {
         const box = document.getElementById('manualAlertBox');
         box.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-800', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
-        if (type === 'success') {
-            box.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
-        } else {
-            box.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
-        }
+        if (type === 'success') box.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+        else box.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
         box.textContent = msg;
-        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+
+    window.downloadManualRecap = async function() {
+        const payload = collectPayload();
+        try {
+            const res = await fetch("{% url 'web_ui:factures_nouvelle' %}?action=recap", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
+                body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+                showAlert('Impossible de générer le Récap Excel.');
+                return;
+            }
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `RECAP_${(payload.numero_bl || 'BROUILLON').toUpperCase()}.xlsx`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            showAlert('Erreur téléchargement Récap : ' + err.message);
+        }
+    };
 
     window.submitManualInvoice = async function(andNormalize) {
         const btnSave = document.getElementById('btnSaveOnly');
@@ -337,76 +542,37 @@
         btnSave.disabled = true;
         btnNorm.disabled = true;
 
-        const lignes = [];
-        document.querySelectorAll('#linesTableBody .line-row').forEach(tr => {
-            lignes.push({
-                code: tr.querySelector('.ln-code').value.trim(),
-                designation: tr.querySelector('.ln-desig').value.trim(),
-                groupe_taxe: tr.querySelector('.ln-groupe').value,
-                part: tr.querySelector('.ln-part').value,
-                montant_ttc: Number(tr.querySelector('.ln-ttc').value || 0),
-            });
-        });
-
-        const payload = {
-            numero_bl: document.getElementById('f_numero_bl').value.trim(),
-            categorie: document.getElementById('f_categorie').value,
-            entity: document.getElementById('f_entity').value,
-            split_cosco: document.getElementById('f_split_cosco').checked,
-            type_facture: document.getElementById('f_type_facture').value,
-            mode_paiement: document.getElementById('f_mode_paiement').value,
-            taux_aib: parseInt(document.getElementById('f_taux_aib').value || '0', 10),
-            code_mecef_origine: document.getElementById('f_code_mecef_origine').value.trim(),
-            client_nom: document.getElementById('f_client_nom').value.trim(),
-            client_ifu: document.getElementById('f_client_ifu').value.trim(),
-            client_adresse: document.getElementById('f_client_adresse').value.trim(),
-            client_contact: document.getElementById('f_client_contact').value.trim(),
-            nom_navire: document.getElementById('f_nom_navire').value.trim(),
-            numero_voyage: document.getElementById('f_numero_voyage').value.trim(),
-            date_arrivee: document.getElementById('f_date_arrivee').value.trim(),
-            lignes: lignes,
-        };
-
+        const payload = collectPayload();
         try {
             const res = await fetch("{% url 'web_ui:factures_nouvelle' %}", {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': CSRF_TOKEN,
-                },
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
                 body: JSON.stringify(payload),
             });
             const data = await res.json();
             if (!res.ok || !data.success) {
-                showAlert(data.error || 'Erreur lors de la création de la facture.');
+                showAlert(data.error || 'Erreur lors de la création.');
                 return;
             }
-
             if (!andNormalize) {
-                showAlert(`Facture(s) enregistrée(s) en attente (${data.created.map(c => c.ref).join(', ')}). Redirection...`, 'success');
-                setTimeout(() => { window.location.href = "{% url 'web_ui:factures_en_attente' %}"; }, 800);
+                showAlert(`Enregistré en attente (${data.created.map(c => c.ref).join(', ')}). Redirection...`, 'success');
+                setTimeout(() => { window.location.href = "{% url 'web_ui:factures_en_attente' %}"; }, 700);
                 return;
             }
-
             const results = [];
             for (const item of data.created) {
                 const nRes = await fetch('/api/normalize', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': CSRF_TOKEN,
-                    },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
                     body: JSON.stringify({ invoice_id: item.id, entity: item.entity }),
                 });
                 const nData = await nRes.json();
-                if (nRes.ok && nData.success) {
-                    results.push(`${item.ref}: normalisée (${nData.code_mecef || 'OK'})`);
-                } else {
-                    results.push(`${item.ref}: enregistrée mais rejetée DGI (${nData.error || 'erreur'})`);
-                }
+                results.push(nRes.ok && nData.success
+                    ? `${item.ref}: normalisée (${nData.code_mecef || 'OK'})`
+                    : `${item.ref}: enregistrée mais rejetée DGI (${nData.error || 'erreur'})`);
             }
             showAlert(results.join(' | '), 'success');
-            setTimeout(() => { window.location.href = "{% url 'web_ui:factures_normalisees' %}"; }, 1800);
+            setTimeout(() => { window.location.href = "{% url 'web_ui:factures_normalisees' %}"; }, 1600);
         } catch (err) {
             showAlert('Erreur réseau : ' + err.message);
         } finally {
@@ -415,7 +581,6 @@
         }
     };
 
-    // Initialisation par défaut avec le modèle Ordinaire AGL
     applyPreset('ORDINAIRE_SIMPLE');
 })();
 </script>
