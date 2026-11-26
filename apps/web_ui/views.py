@@ -994,3 +994,245 @@ def factures_supprimer_fichier_view(request: HttpRequest) -> HttpResponse:
 
     return redirect("web_ui:factures_import")
 
+
+@login_required
+def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
+    """FACTURES > Saisie manuelle d'une facture (Ordinaire ou Surestaries, COSCO ou Non-COSCO)."""
+    import json
+    from decimal import Decimal
+    from django.db import IntegrityError, transaction
+    from django.http import JsonResponse
+    from apps.invoices.models import LigneFacture
+
+    if request.method == "POST":
+        try:
+            body = json.loads(request.body.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"success": False, "error": "Payload JSON invalide."}, status=400)
+
+        numero_bl = str(body.get("numero_bl") or "").strip().upper()
+        client_nom = str(body.get("client_nom") or "").strip().upper()
+        client_ifu = str(body.get("client_ifu") or "").strip()
+        client_adresse = str(body.get("client_adresse") or "").strip().upper()
+        client_contact = str(body.get("client_contact") or "").strip()
+        nom_navire = str(body.get("nom_navire") or "").strip().upper()
+        numero_voyage = str(body.get("numero_voyage") or "").strip().upper()
+        date_arrivee = str(body.get("date_arrivee") or "").strip()
+        entity = str(body.get("entity") or "AGL").strip().upper()
+        categorie = str(body.get("categorie") or "ORDINAIRE").strip().upper()
+        type_facture = str(body.get("type_facture") or "FV").strip().upper()
+        mode_paiement = str(body.get("mode_paiement") or "ESPECES").strip().upper()
+        code_mecef_origine = str(body.get("code_mecef_origine") or "").strip()
+        split_cosco = bool(body.get("split_cosco", False))
+        raw_lignes = body.get("lignes") or []
+
+        try:
+            taux_aib = int(body.get("taux_aib") or 0)
+        except (TypeError, ValueError):
+            taux_aib = 0
+
+        if not numero_bl:
+            return JsonResponse({"success": False, "error": "Le numéro de BL ou référence est obligatoire."}, status=400)
+        if not client_nom:
+            return JsonResponse({"success": False, "error": "Le nom du client est obligatoire."}, status=400)
+        if client_ifu and (not client_ifu.isdigit() or len(client_ifu) != 13):
+            return JsonResponse({"success": False, "error": "L'IFU doit contenir exactement 13 chiffres."}, status=400)
+        if entity not in ("AGL", "COSCO", "SOCOPAO"):
+            return JsonResponse({"success": False, "error": "Entité émettrice invalide."}, status=400)
+        if type_facture not in ("FV", "EV", "FA", "EA"):
+            return JsonResponse({"success": False, "error": "Type de facture invalide."}, status=400)
+        if type_facture in ("FA", "EA") and not code_mecef_origine:
+            return JsonResponse({"success": False, "error": "Le code MECeF d'origine est requis pour un avoir."}, status=400)
+        if not isinstance(raw_lignes, list) or len(raw_lignes) == 0:
+            return JsonResponse({"success": False, "error": "Ajoutez au moins une ligne de facturation."}, status=400)
+
+        ville_pays_map = {
+            "COTONOU": "COTONOU/ BENIN",
+            "LAGOS": "LAGOS/ NIGERIA",
+            "NIAMEY": "NIAMEY/ NIGER",
+            "LOME": "LOME/ TOGO",
+            "OUAGADOUGOU": "OUAGADOUGOU/ BURKINA FASO",
+            "BAMAKO": "BAMAKO/ MALI",
+        }
+        if client_adresse:
+            client_adresse = ville_pays_map.get(client_adresse, client_adresse)
+        else:
+            client_adresse = "COTONOU/ BENIN"
+
+        parsed_lignes: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw_lignes, start=1):
+            designation = str(item.get("designation") or "").strip()
+            code = str(item.get("code") or "").strip().upper() or f"LIG-{idx}"
+            groupe = str(item.get("groupe_taxe") or "B").strip().upper()
+            part = str(item.get("part") or entity).strip().upper()
+            try:
+                montant_ttc = int(round(float(item.get("montant_ttc") or 0)))
+                quantite = Decimal(str(item.get("quantite") or "1"))
+            except (TypeError, ValueError):
+                return JsonResponse({"success": False, "error": f"Montant invalide sur la ligne {idx}."}, status=400)
+
+            if not designation or montant_ttc <= 0:
+                continue
+            if groupe not in ("A", "B", "F"):
+                groupe = "B"
+            parsed_lignes.append({
+                "code": code,
+                "designation": designation,
+                "groupe_taxe": groupe,
+                "montant_ttc": montant_ttc,
+                "quantite": quantite,
+                "part": "COSCO" if part == "COSCO" else "AGL",
+            })
+
+        if not parsed_lignes:
+            return JsonResponse({"success": False, "error": "Toutes les lignes ont un montant nul ou vide."}, status=400)
+
+        def build_totals(lines: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
+            ht_sum = 0
+            tva_sum = 0
+            debours_sum = 0
+            for ln in lines:
+                ttc = ln["montant_ttc"]
+                if ln["groupe_taxe"] == "B":
+                    ht = int(round(ttc / 1.18))
+                    ht_sum += ht
+                    tva_sum += ttc - ht
+                else:
+                    debours_sum += ttc
+            aib_val = int(round(ht_sum * (taux_aib / 100.0))) if taux_aib > 0 else 0
+            total_ttc = ht_sum + tva_sum + debours_sum + aib_val
+            return ht_sum, tva_sum, debours_sum, aib_val, total_ttc
+
+        is_sur = categorie == "SURESTARIES"
+        factures_to_create: list[tuple[str, str, list[dict[str, Any]]]] = []
+
+        if split_cosco:
+            agl_lines = [ln for ln in parsed_lignes if ln["part"] == "AGL"]
+            cosco_lines = [ln for ln in parsed_lignes if ln["part"] == "COSCO"]
+            if not agl_lines or not cosco_lines:
+                return JsonResponse(
+                    {"success": False, "error": "En mode scission COSCO, renseignez au moins une ligne AGL et une ligne COSCO."},
+                    status=400,
+                )
+            ref_agl = f"{numero_bl}-SUR-AGL" if is_sur else f"{numero_bl}-AGL"
+            ref_cosco = f"{numero_bl}-SUR-COSCO" if is_sur else f"{numero_bl}-COSCO"
+            factures_to_create.append(("AGL", ref_agl, agl_lines))
+            factures_to_create.append(("COSCO", ref_cosco, cosco_lines))
+        else:
+            ref_unique = f"{numero_bl}-SUR" if is_sur else numero_bl
+            factures_to_create.append((entity, ref_unique, parsed_lignes))
+
+        created_items: list[dict[str, Any]] = []
+        try:
+            with transaction.atomic():
+                client_obj = None
+                if client_ifu:
+                    client_obj, _ = Client.objects.update_or_create(
+                        ifu=client_ifu,
+                        defaults={
+                            "nom": client_nom,
+                            "adresse": client_adresse,
+                            "contact": client_contact or None,
+                        },
+                    )
+
+                for ent, ref_dossier, lines in factures_to_create:
+                    ht, tva, debours, aib_val, total_ttc = build_totals(lines)
+                    fac = Facture.objects.create(
+                        reference_dossier=ref_dossier,
+                        entity=ent,
+                        type_facture=type_facture,
+                        statut=Facture.STATUT_BROUILLON,
+                        client=client_obj,
+                        client_nom=client_nom,
+                        client_ifu=client_ifu or None,
+                        client_adresse=client_adresse,
+                        client_contact=client_contact or None,
+                        nom_navire=nom_navire or None,
+                        numero_voyage=numero_voyage or None,
+                        date_arrivee=date_arrivee or None,
+                        numero_bl=numero_bl,
+                        code_mecef_origine=code_mecef_origine or None,
+                        montant_ht=ht,
+                        montant_tva=tva,
+                        montant_debours=debours,
+                        montant_aib=aib_val,
+                        montant_ttc=total_ttc,
+                        taux_aib=taux_aib,
+                        mode_paiement=mode_paiement,
+                        fichier_source="SAISIE_MANUELLE",
+                        cree_par=request.user,
+                    )
+                    for idx_l, ln in enumerate(lines, start=1):
+                        LigneFacture.objects.create(
+                            facture=fac,
+                            numero_ligne=idx_l,
+                            code=ln["code"],
+                            designation=ln["designation"],
+                            groupe_taxe=ln["groupe_taxe"],
+                            prix_unitaire_ttc=ln["montant_ttc"],
+                            quantite=ln["quantite"],
+                            total_ligne_ttc=ln["montant_ttc"],
+                        )
+                    created_items.append({"id": fac.id, "entity": fac.entity, "ref": fac.reference_dossier, "ttc": fac.montant_ttc})
+
+                AuditLog.objects.create(
+                    utilisateur=request.user,
+                    action="IMPORT_EXCEL",
+                    ip_address=request.META.get("REMOTE_ADDR"),
+                    message=f"Saisie manuelle du dossier {numero_bl} ({len(created_items)} facture(s) créée(s) pour {client_nom}).",
+                )
+        except IntegrityError:
+            return JsonResponse(
+                {"success": False, "error": f"Une facture existe déjà en base pour la référence {numero_bl} ({categorie})."},
+                status=409,
+            )
+
+        return JsonResponse({"success": True, "created": created_items})
+
+    clients_recents = list(Client.objects.order_by("-updated_at").values("nom", "ifu", "adresse", "contact")[:50])
+    presets = {
+        "ORDINAIRE_SIMPLE": [
+            {"code": "ECHBL", "designation": "ECHANGE BL & DIVERS", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": 3000, "part": "AGL"},
+        ],
+        "ORDINAIRE_COSCO": [
+            {"code": "ECHBL", "designation": "ECHANGE BL & DIVERS (AGL)", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "LETGA", "designation": "LETTRE DE GARANTIE (AGL)", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": 3000, "part": "AGL"},
+            {"code": "ECHBC", "designation": "ECHANGE BL A REVERSER (COSCO)", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
+            {"code": "ISPSL", "designation": "REDEVANCE ISPS ARMATEUR", "groupe_taxe": "F", "montant_ttc": 0, "part": "COSCO"},
+        ],
+        "SURESTARIES_SIMPLE": [
+            {"code": "SUR-DEB", "designation": "SURESTARIES (DEBOURS)", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "SUR-COM", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+        ],
+        "SURESTARIES_COSCO": [
+            {"code": "SUR-COS", "designation": "SURESTARIES (COMPTE COSCO)", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
+            {"code": "SUR-AGL", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+        ],
+        "CATALOGUE": [
+            {"code": "ECHBL", "designation": "ECHANGE BL & DIVERS", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "ECHBC", "designation": "ECHANGE BL A REVERSER", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "LETGA", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": 3000},
+            {"code": "ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": 0},
+            {"code": "SUR-DEB", "designation": "SURESTARIES (DEBOURS)", "groupe_taxe": "F", "montant_ttc": 0},
+            {"code": "SUR-COM", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "montant_ttc": 0},
+        ],
+    }
+
+    return render(
+        request,
+        "web_ui/factures/nouvelle.html",
+        {
+            "active_menu": "factures",
+            "active_submenu": "nouvelle",
+            "presets_json": json.dumps(presets),
+            "clients_json": json.dumps(clients_recents),
+        },
+    )
+
