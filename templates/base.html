@@ -105,6 +105,13 @@
                     <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Importer un classeur</span>
                 </a>
 
+                <a href="{% url 'web_ui:factures_nouvelle' %}" title="Saisie manuelle" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'nouvelle' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
+                    <div class="w-5 flex justify-center flex-shrink-0">
+                        <svg class="w-4 h-4 {% if active_menu == 'factures' and active_submenu == 'nouvelle' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    </div>
+                    <span class="opacity-0 group-hover/sidebar:opacity-100 transition-opacity duration-150 whitespace-nowrap">Saisie manuelle</span>
+                </a>
+
                 <a href="{% url 'web_ui:factures_en_attente' %}" title="En attente de transmission" class="flex items-center space-x-2.5 px-2.5 py-2 rounded-md text-xs font-medium transition-colors {% if active_menu == 'factures' and active_submenu == 'en_attente' %}bg-sky-500/10 text-sky-400 font-semibold border-l-2 border-sky-400 pl-2{% else %}text-slate-400 hover:bg-slate-800/60 hover:text-slate-200{% endif %}">
                     <div class="w-5 flex justify-center flex-shrink-0">
                         <svg class="w-4 h-4 {% if active_menu == 'factures' and active_submenu == 'en_attente' %}text-sky-400{% else %}text-slate-400{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
