@@ -92,233 +92,201 @@
         <div class="px-6 py-3 border-b border-slate-200 bg-slate-50/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <!-- Onglets de filtrage -->
             <div class="flex items-center space-x-1 border-b md:border-b-0 border-slate-200 pb-2 md:pb-0" id="tabsFilterContainer">
-                <a href="?tab=regular{% if search_query %}&q={{ search_query }}{% endif %}" id="tabRegularBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'regular' %}bg-slate-900 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
+                <a href="?tab=regular" onclick="return switchFilterTab('regular')" id="tabRegularBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'regular' %}bg-slate-900 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
                     <span>Dossiers Maritimes (BL)</span>
                     <span class="{% if current_tab == 'regular' %}bg-slate-700 text-slate-200{% else %}bg-slate-200 text-slate-700{% endif %} px-2 py-0.5 rounded-full text-[10px] font-mono" id="badgeCountRegular">{{ count_regulieres }}</span>
                 </a>
-                <a href="?tab=demurrage{% if search_query %}&q={{ search_query }}{% endif %}" id="tabDemurrageBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'demurrage' %}bg-indigo-700 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
+                <a href="?tab=demurrage" onclick="return switchFilterTab('demurrage')" id="tabDemurrageBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'demurrage' %}bg-indigo-700 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
                     <span class="flex items-center space-x-1">
                         <svg class="w-3.5 h-3.5 {% if current_tab == 'demurrage' %}text-white{% else %}text-indigo-500{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span>Surestaries (Demurrage)</span>
                     </span>
                     <span class="{% if current_tab == 'demurrage' %}bg-indigo-900 text-white{% else %}bg-indigo-100 text-indigo-900 border border-indigo-200{% endif %} px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" id="badgeCountDemurrage">{{ count_surestaries }}</span>
                 </a>
-                <a href="?tab=anomaly{% if search_query %}&q={{ search_query }}{% endif %}" id="tabAnomalyBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'anomaly' %}bg-amber-600 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
+                <a href="?tab=anomaly" onclick="return switchFilterTab('anomaly')" id="tabAnomalyBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'anomaly' %}bg-amber-600 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
                     <span class="flex items-center space-x-1">
                         <svg class="w-3.5 h-3.5 {% if current_tab == 'anomaly' %}text-white{% else %}text-amber-500{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                         <span>Anomalies / Sans BL</span>
                     </span>
                     <span class="{% if current_tab == 'anomaly' %}bg-amber-700 text-white{% else %}bg-amber-100 text-amber-900 border border-amber-300{% endif %} px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" id="badgeCountAnomaly">{{ count_anomalies }}</span>
                 </a>
-                <a href="?tab=all{% if search_query %}&q={{ search_query }}{% endif %}" id="tabAllBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if current_tab == 'all' %}text-white bg-slate-900 shadow-xs{% else %}text-slate-500 hover:text-slate-800 hover:bg-slate-200/60{% endif %}">
+                <a href="?tab=all" onclick="return switchFilterTab('all')" id="tabAllBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if current_tab == 'all' %}text-white bg-slate-900 shadow-xs{% else %}text-slate-500 hover:text-slate-800 hover:bg-slate-200/60{% endif %}">
                     <span>Tous ({{ total_pending_count }})</span>
                 </a>
             </div>
-            <form method="GET" class="relative">
-                <input type="hidden" name="tab" value="{{ current_tab }}">
-                <input type="text" name="q" value="{{ search_query }}" id="searchPendingInput" placeholder="Rechercher par BL, Client, Dossier..." class="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 focus:outline-none focus:ring-2 focus:ring-slate-900">
-                <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <form id="searchPendingForm" onsubmit="event.preventDefault(); fetchPendingTable(1);" class="relative flex items-center">
+                <input type="text" name="q" value="{{ search_query }}" id="searchPendingInput" autocomplete="off" placeholder="Rechercher par BL, Client, Dossier..." class="pl-8 pr-8 py-1.5 border border-slate-300 rounded-lg text-xs w-72 focus:outline-none focus:ring-2 focus:ring-slate-900 bg-white">
+                <svg id="searchIconStatic" class="w-4 h-4 text-slate-400 absolute left-2.5 top-2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <svg id="searchLoadingSpinner" class="hidden w-4 h-4 text-slate-600 animate-spin absolute left-2.5 top-2 pointer-events-none" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                <button type="button" id="clearSearchBtn" onclick="clearPendingSearch()" class="{% if not search_query %}hidden {% endif %}absolute right-2 top-1.5 text-slate-400 hover:text-slate-700 p-0.5 rounded" title="Effacer la recherche">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
             </form>
         </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-xs" id="pendingTable">
-                <thead class="bg-slate-100/70 font-semibold text-slate-600">
-                    <tr>
-                        <th class="px-4 py-3">Réf Dossier</th>
-                        <th class="px-4 py-3">Connaissement (BL)</th>
-                        <th class="px-4 py-3">Entité Émettrice</th>
-                        <th class="px-4 py-3">Client Donneur d'Ordre</th>
-                        <th class="px-4 py-3 text-right">Prestations (HT)</th>
-                        <th class="px-4 py-3 text-right">Débours (0%)</th>
-                        <th class="px-4 py-3 text-right font-bold text-slate-900">Total TTC</th>
-                        <th class="px-4 py-3 text-center">Actions & Contrôle</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 bg-white">
-                    {% for f in factures %}
-                    <tr class="hover:bg-slate-50/80 transition pending-row" id="row-fac-{{ f.id }}" data-fac-id="{{ f.id }}" {% if f.is_cosco %}data-sub-cosco-id="{{ f.sub_cosco.id }}"{% endif %} data-ref="{{ f.display_ref }}" data-bl="{{ f.display_bl|default:'' }}" data-category="{% if f.is_anomaly %}anomaly{% elif f.is_demurrage %}demurrage{% else %}regular{% endif %}">
-                        <td class="px-4 py-3 font-mono font-bold text-slate-900">
-                            <div>{{ f.display_ref }}</div>
-                            {% if f.is_anomaly %}
-                            <span class="inline-flex items-center gap-1 text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded mt-0.5">
-                                Sans BL (Facture directe)
-                            </span>
-                            {% elif f.is_demurrage %}
-                            <span class="inline-flex items-center gap-1 text-[9px] font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 px-1.5 py-0.2 rounded mt-0.5">
-                                ⏱️ Surestaries (Demurrage)
-                            </span>
-                            {% elif f.is_cosco %}
-                            <span class="inline-flex items-center gap-1 text-[9px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-1.5 py-0.2 rounded mt-0.5">
-                                Scission COSCO / AGL
-                            </span>
-                            {% endif %}
-                        </td>
-                        <td class="px-4 py-3 font-mono font-medium">
-                            {% if f.display_bl and f.display_bl != '-' and not f.is_anomaly %}
-                                {{ f.display_bl }}
-                            {% elif f.is_anomaly %}
-                                <span class="text-amber-800 font-semibold italic text-[11px] bg-amber-50/80 px-2 py-0.5 rounded border border-amber-200">
-                                    Facture: {{ f.display_bl|default:f.display_ref }}
-                                </span>
-                            {% else %}
-                                {{ f.display_bl|default:f.display_ref }}
-                            {% endif %}
-                        </td>
-                        <td class="px-4 py-3">
-                            {% if f.is_cosco %}
-                            <div>
-                                <span class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-sky-50 border border-sky-300 px-2.5 py-1 rounded-md">
-                                    <span class="w-2 h-2 rounded-full bg-sky-600"></span>COSCO & AGL
-                                </span>
-                                <div class="text-[10px] text-slate-400 mt-1 font-mono">
-                                    AGL: {{ f.sub_agl.montant_ttc|intcomma }} F • COS: {{ f.sub_cosco.montant_ttc|intcomma }} F
-                                </div>
-                            </div>
-                            {% elif f.entity == 'COSCO' %}
-                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-sky-800 bg-sky-50 border border-sky-300 px-2.5 py-1 rounded-md">
-                                <span class="w-2 h-2 rounded-full bg-sky-600"></span>COSCO
-                            </span>
-                            {% elif f.entity == 'SOCOPAO' %}
-                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2.5 py-1 rounded-md">
-                                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>SOCOPAO
-                            </span>
-                            {% else %}
-                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-md">
-                                <span class="w-2 h-2 rounded-full bg-slate-800"></span>AGL
-                            </span>
-                            {% endif %}
-                        </td>
-                        <td class="px-4 py-3">
-                            <div class="font-medium text-slate-800">{{ f.client_nom }}</div>
-                            {% if f.client_ifu %}
-                            <div class="text-[10px] text-slate-500 font-mono">IFU: {{ f.client_ifu }}</div>
-                            {% else %}
-                            <div class="text-[10px] text-slate-400 italic">IFU non renseigné</div>
-                            {% endif %}
-                        </td>
-                        <td class="px-4 py-3 text-right font-mono font-medium text-slate-800">{{ f.display_ht|intcomma }} F</td>
-                        <td class="px-4 py-3 text-right font-mono text-slate-500">{{ f.display_debours|intcomma }} F</td>
-                        <td class="px-4 py-3 text-right font-mono font-black text-slate-900 text-sm">{{ f.display_ttc|intcomma }} F</td>
-                        <td class="px-4 py-3 text-center space-x-1.5 whitespace-nowrap" id="action-cell-{{ f.id }}">
-                            <button type="button" onclick="previewInvoice({{ f.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 border border-slate-300 rounded-lg text-xs font-medium transition shadow-2xs" title="Visualiser la facture et ses rubriques">
-                                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                <span>Voir</span>
-                            </button>
-                            <a href="/api/invoices/{{ f.id }}/recap" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg text-xs font-semibold transition shadow-2xs" title="Télécharger le récapitulatif Excel pré-rempli">
-                                <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span>Récap Excel</span>
-                            </a>
-                            {% if f.is_cosco %}
-                                {% if f.sub_agl.statut == 'NORMALISE' %}
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-100 text-emerald-800 border border-emerald-300 rounded text-xs font-bold shadow-2xs" title="Part AGL déjà certifiée">
-                                        <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                        <span>AGL OK</span>
-                                    </span>
-                                {% else %}
-                                    <button onclick="openAttenteUnlockModal('AGL', '{{ f.sub_agl.reference_dossier }}', {{ f.sub_agl.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre la part AGL (Prestations + Timbre)">
-                                        <span>Norm. AGL</span>
-                                    </button>
-                                {% endif %}
-
-                                {% if f.sub_cosco.statut == 'NORMALISE' %}
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-100 text-sky-800 border border-sky-300 rounded text-xs font-bold shadow-2xs" title="Part COSCO déjà certifiée">
-                                        <svg class="w-3.5 h-3.5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                        <span>COSCO OK</span>
-                                    </span>
-                                {% else %}
-                                    <button onclick="openAttenteUnlockModal('COSCO', '{{ f.sub_cosco.reference_dossier }}', {{ f.sub_cosco.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-900 hover:bg-sky-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre la part COSCO (Armateur + ISPS)">
-                                        <span>Norm. COSCO</span>
-                                    </button>
-                                {% endif %}
-                            {% else %}
-                                <button onclick="openAttenteUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}', {{ f.id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre cette facture unitaire à la DGI">
-                                    <svg class="w-3 h-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                                    <span>Transmettre</span>
-                                </button>
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="8" class="px-4 py-12 text-center text-slate-400">
-                            <div class="flex flex-col items-center justify-center space-y-2">
-                                <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span class="text-xs font-medium">Aucune facture en attente de transmission dans la file.</span>
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div id="pendingTableContainer">
+            {% include 'web_ui/factures/_en_attente_table.html' %}
         </div>
-        {% include 'web_ui/components/pagination.html' %}
     </div>
 </div>
 
-<!-- Modal Visualisation / Détail Facture avant normalisation -->
-<dialog id="previewModal" class="m-auto w-full max-w-2xl rounded-xl p-0 shadow-2xl border border-slate-300 backdrop:bg-slate-900/60">
-    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
-        <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Aperçu Facture Provisoire</span>
+<!-- Modal Visualisation / Aperçu Facture (Modèle officiel Facture.pdf) -->
+<dialog id="previewModal" class="m-auto w-full max-w-3xl rounded-xl p-0 shadow-2xl border border-slate-300 backdrop:bg-slate-900/60">
+    <div class="bg-slate-900 text-white px-5 py-3 flex items-center justify-between border-b border-slate-800">
+        <div class="flex items-center gap-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">Brouillon pré-MECeF</span>
             <h3 class="text-sm font-bold font-mono text-white" id="pvRef">-</h3>
         </div>
         <button type="button" onclick="document.getElementById('previewModal').close()" class="text-slate-400 hover:text-white p-1">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
     </div>
-    <div class="p-5 space-y-4 text-xs max-h-[70vh] overflow-y-auto">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
-            <div>
-                <span class="text-[10px] text-slate-400 block">Connaissement (BL)</span>
-                <span class="font-mono font-bold text-slate-800" id="pvBl">-</span>
+    <div class="bg-slate-100 p-4 sm:p-6 max-h-[75vh] overflow-y-auto">
+        <!-- Feuille A4 fidèle à Facture.pdf -->
+        <div class="bg-white border border-slate-300 shadow-sm p-6 sm:p-8 text-[11px] text-[#111111] leading-snug space-y-4">
+            <!-- En-tête Société & Type Facture -->
+            <div class="flex justify-between items-start gap-6">
+                <div class="max-w-[55%]">
+                    <div id="pvCompany" class="text-base font-normal tracking-tight text-[#222222] uppercase leading-tight">AFRICA GLOBAL LOGISTICS BENIN</div>
+                    <div class="mt-1.5 text-[11px]">IFU : <span id="pvCompanyIfu">3200700067214</span></div>
+                    <div class="text-[11px]">RCCM : <span id="pvCompanyRccm">RCCM_RB/COT/07-B-2141</span></div>
+                </div>
+                <div class="text-right">
+                    <div id="pvTypeLabel" class="text-sm font-bold text-[#111111]">FACTURE DE VENTE</div>
+                    <div class="text-xs mt-0.5">Facture # <span id="pvInvNum" class="font-mono">PROVISOIRE</span></div>
+                    <div class="text-xs">Date: <span id="pvDate">-</span></div>
+                    <div class="text-xs">Vendeur: SFE en ligne</div>
+                </div>
             </div>
-            <div>
-                <span class="text-[10px] text-slate-400 block">Entité</span>
-                <span class="font-bold text-slate-800" id="pvEntity">-</span>
-            </div>
-            <div>
-                <span class="text-[10px] text-slate-400 block">Navire / Voyage</span>
-                <span class="text-slate-800" id="pvVessel">-</span>
-            </div>
-            <div>
-                <span class="text-[10px] text-slate-400 block">Client</span>
-                <span class="font-semibold text-slate-800" id="pvClient">-</span>
-            </div>
-        </div>
 
-        <div class="border border-slate-200 rounded-lg overflow-hidden">
-            <div class="bg-slate-100 px-3 py-2 font-semibold text-slate-700 text-xs border-b border-slate-200">
-                Rubriques tarifaires de la facture
+            <!-- Blocs Émetteur & CLIENT -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div class="border border-[#555555] p-2.5 text-[10px] space-y-1">
+                    <div class="grid grid-cols-[58px_1fr] gap-1">
+                        <span class="italic text-[#444444]">Adresse</span>
+                        <span id="pvEmitterAddr">Zone Portuaire Boulevard de France, Cotonou</span>
+                    </div>
+                    <div class="grid grid-cols-[58px_1fr] gap-1">
+                        <span class="italic text-[#444444]">Contact</span>
+                        <span id="pvEmitterContact">21368300 / Facture.btlbj@bollore.com</span>
+                    </div>
+                    <div class="grid grid-cols-[58px_1fr] gap-1">
+                        <span class="italic text-[#444444]">VMCF</span>
+                        <span id="pvVmcf" class="font-mono">-</span>
+                    </div>
+                </div>
+                <div class="border border-[#555555] text-[10px]">
+                    <div class="bg-[#7F7F7F] text-white px-2.5 py-1 text-[11px] font-normal">CLIENT</div>
+                    <div class="p-2.5 space-y-1">
+                        <div class="grid grid-cols-[58px_1fr] gap-1">
+                            <span class="italic text-[#444444]">Nom</span>
+                            <span id="pvClientName" class="font-medium">-</span>
+                        </div>
+                        <div class="grid grid-cols-[58px_1fr] gap-1">
+                            <span class="italic text-[#444444]">IFU</span>
+                            <span id="pvClientIfu" class="font-mono">-</span>
+                        </div>
+                        <div class="grid grid-cols-[58px_1fr] gap-1">
+                            <span class="italic text-[#444444]">Adresse</span>
+                            <span id="pvClientAddr">-</span>
+                        </div>
+                        <div class="grid grid-cols-[58px_1fr] gap-1">
+                            <span class="italic text-[#444444]">Contact</span>
+                            <span id="pvClientContact"></span>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <table class="min-w-full divide-y divide-slate-200 text-xs">
-                <thead class="bg-slate-50 font-semibold text-slate-600">
-                    <tr>
-                        <th class="px-3 py-2 text-left">Désignation</th>
-                        <th class="px-3 py-2 text-center w-20">Groupe</th>
-                        <th class="px-3 py-2 text-right w-24">Montant HT</th>
-                        <th class="px-3 py-2 text-right w-24">TVA (18%)</th>
-                        <th class="px-3 py-2 text-right w-24">Montant TTC</th>
+
+            <!-- Références Maritimes (texte simple sans cadre) -->
+            <div class="pt-1 text-xs space-y-0.5">
+                <div id="pvVesselLine">-</div>
+                <div id="pvBlLine" class="font-mono">-</div>
+            </div>
+
+            <!-- Tableau des Articles (grille complète) -->
+            <table class="w-full border-collapse border border-[#555555] text-[10.5px]">
+                <thead>
+                    <tr class="bg-[#E8EEF5] font-bold">
+                        <th class="border border-[#555555] px-2 py-1 text-center w-8">#</th>
+                        <th class="border border-[#555555] px-2 py-1 text-left">Nom</th>
+                        <th class="border border-[#555555] px-2 py-1 text-left w-28">Prix unitaire</th>
+                        <th class="border border-[#555555] px-2 py-1 text-left w-20">Quantité</th>
+                        <th class="border border-[#555555] px-2 py-1 text-left w-32">Montant T.T.C.</th>
                     </tr>
                 </thead>
-                <tbody id="pvItemsTbody" class="divide-y divide-slate-100 bg-white"></tbody>
-                <tfoot class="bg-slate-50 border-t border-slate-200 font-bold">
-                    <tr>
-                        <td colspan="2" class="px-3 py-2 text-right text-slate-600 font-medium">Totaux ventilés :</td>
-                        <td class="px-3 py-2 text-right font-mono text-slate-800" id="pvTotalHt">-</td>
-                        <td class="px-3 py-2 text-right font-mono text-emerald-700" id="pvTotalTva">-</td>
-                        <td class="px-3 py-2 text-right font-mono text-slate-900 font-bold" id="pvTotalTtc">-</td>
-                    </tr>
-                </tfoot>
+                <tbody id="pvItemsTbody"></tbody>
             </table>
+
+            <!-- Ventilation des impôts + Total à droite -->
+            <div class="flex flex-col sm:flex-row justify-between items-start gap-4 pt-1">
+                <div class="w-full sm:w-[62%]">
+                    <div class="italic text-[#444444] text-[10px] mb-1.5 pl-2">---VENTILATION DES IMPÔTS ---</div>
+                    <table class="w-full border-collapse border border-[#555555] text-[10px]">
+                        <thead>
+                            <tr class="bg-[#E8EEF5] font-bold">
+                                <th class="border border-[#555555] px-2 py-1 text-left">Groupe</th>
+                                <th class="border border-[#555555] px-2 py-1 text-left">Total</th>
+                                <th class="border border-[#555555] px-2 py-1 text-left">Imposable</th>
+                                <th class="border border-[#555555] px-2 py-1 text-left">Impôt</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pvTaxTbody"></tbody>
+                    </table>
+                </div>
+                <div class="w-full sm:w-[32%] pt-3">
+                    <div class="border-t-2 border-b-2 border-[#111111] py-1.5 text-right text-sm font-normal">
+                        Total:&nbsp;&nbsp;<span id="pvTotalTtc" class="font-medium">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Répartition des paiements -->
+            <div class="pt-1">
+                <div class="italic text-[#444444] text-[10px] mb-1.5 pl-2">--- RÉPARTITION DES PAIEMENTS ---</div>
+                <table class="w-full border-collapse border border-[#555555] text-[10px]">
+                    <thead>
+                        <tr class="bg-[#E8EEF5] font-bold">
+                            <th class="border border-[#555555] px-2 py-1 text-left w-[65%]">Type de paiement</th>
+                            <th class="border border-[#555555] px-2 py-1 text-left">Payé</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="border border-[#555555] px-2 py-1" id="pvPayType">ESPECES</td>
+                            <td class="border border-[#555555] px-2 py-1 text-right" id="pvPayAmount">0</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Montant en lettres -->
+            <div class="text-[10.5px] pt-1" id="pvAmountWords">
+                Arrêté la présente facture à la somme de zéro francs CFA TTC
+            </div>
+
+            <!-- Éléments de sécurité (brouillon) -->
+            <div class="pt-1">
+                <div class="italic text-[#444444] text-[10px] mb-1.5 pl-2">--- ELÉMENTS DE SÉCURITÉ DE LA FACTURE NORMALISÉE ---</div>
+                <div class="border-[3px] border-[#B3D9EA] px-4 py-4 text-center text-[10.5px] text-slate-500">
+                    En attente de certification e-MECeF / DGI — Le QR Code et le Code MECeF officiel seront générés lors de la normalisation.
+                </div>
+            </div>
+
+            <div class="text-center text-xs pt-2">Merci!</div>
         </div>
     </div>
-    <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
-        <a id="pvRecapBtn" href="#" class="px-3 py-1.5 border border-slate-300 hover:bg-white text-slate-700 rounded-lg text-xs font-semibold transition">
-            Télécharger Récap Excel
+    <div class="bg-slate-50 px-5 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <a id="sfeBookmarklet" href="javascript:(async()=>{try{let t='';try{t=await navigator.clipboard.readText();}catch(_){t=prompt('Firefox bloque le presse-papiers auto. Faites Ctrl+V ici puis OK :')||'';}if(!t)return;const d=JSON.parse(t);if(!d||!d.__esfe__){alert('Copiez d\'abord une facture depuis django_facture (bouton Copier SFE).');return;}const el=document.querySelector('[ng-controller=&quot;SimulatorController&quot;]');if(!el||!window.angular){alert('Ouvrez la page e-SFE (sygmef.impots.bj) avant de cliquer.');return;}const s=angular.element(el).scope();if(!s.selectedInvoiceType){s.newInvoice(d.type||'FV');}s.client={name:d.client.name||'',tin:d.client.tin||'',address:d.client.address||'',contact:d.client.contact||''};s.comments=[d.comments[0]||null,d.comments[1]||null,d.comments[2]||null];s.items=(d.items||[]).map((it,i)=>({name:it.name,price:it.price,quantity:it.quantity||1,taxGroupLabel:it.taxGroup||'B',amount:it.amount,taxable:it.taxable,tax:it.tax,specificTax:0,ordinalNumber:i+1}));if(s.payment&&s.payment[0]&&d.paymentType){s.payment[0].name=d.paymentType;}s.updateTotals();s.$apply();}catch(e){alert('Erreur remplissage e-SFE: '+e.message);}})();" onclick="alert('Glissez ce bouton dans votre barre de marque-pages (ou clic droit > Marquer ce lien sur Firefox), puis cliquez dessus sur la page e-SFE !');return false;" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold cursor-grab transition" title="Glisser-déposer dans la barre personnelle">
+            <span>★ Remplir e-SFE (glisser en favori)</span>
         </a>
-        <button type="button" onclick="document.getElementById('previewModal').close()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
-            Fermer
-        </button>
+        <div class="flex items-center gap-2">
+            <a id="pvRecapBtn" href="#" class="px-3 py-1.5 border border-slate-300 hover:bg-white text-slate-700 rounded-lg text-xs font-semibold transition">
+                Télécharger Récap Excel
+            </a>
+            <button type="button" onclick="document.getElementById('previewModal').close()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
+                Fermer
+            </button>
+        </div>
     </div>
 </dialog>
 
@@ -395,104 +363,323 @@
         return cookieValue;
     }
 
-    let currentTab = 'regular';
+    let currentTab = '{{ current_tab|default:"regular" }}';
+    let searchDebounceTimer = null;
+    let pendingFetchController = null;
 
-    window.switchFilterTab = function(tabName) {
-        currentTab = tabName;
+    const searchInput = document.getElementById('searchPendingInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const searchIconStatic = document.getElementById('searchIconStatic');
+    const searchLoadingSpinner = document.getElementById('searchLoadingSpinner');
+    const pendingTableContainer = document.getElementById('pendingTableContainer');
+
+    function setSearchLoading(isLoading) {
+        if (searchIconStatic) searchIconStatic.classList.toggle('hidden', isLoading);
+        if (searchLoadingSpinner) searchLoadingSpinner.classList.toggle('hidden', !isLoading);
+        if (pendingTableContainer) pendingTableContainer.style.opacity = isLoading ? '0.6' : '1';
+    }
+
+    function updateTabStyles(tabName) {
         const btnReg = document.getElementById('tabRegularBtn');
+        const btnDem = document.getElementById('tabDemurrageBtn');
         const btnAnom = document.getElementById('tabAnomalyBtn');
         const btnAll = document.getElementById('tabAllBtn');
         const batchBtnText = document.getElementById('batchBtnText');
 
-        btnReg.className = tabName === 'regular'
-            ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-slate-900 text-white shadow-xs'
-            : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60';
-        btnAnom.className = tabName === 'anomaly'
-            ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-amber-600 text-white shadow-xs'
-            : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60';
-        btnAll.className = tabName === 'all'
-            ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-white bg-slate-900 shadow-xs'
-            : 'px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-500 hover:text-slate-800 hover:bg-slate-200/60';
+        if (btnReg) {
+            btnReg.className = tabName === 'regular'
+                ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-slate-900 text-white shadow-xs'
+                : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60';
+        }
+        if (btnDem) {
+            btnDem.className = tabName === 'demurrage'
+                ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-indigo-700 text-white shadow-xs'
+                : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60';
+        }
+        if (btnAnom) {
+            btnAnom.className = tabName === 'anomaly'
+                ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 bg-amber-600 text-white shadow-xs'
+                : 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60';
+        }
+        if (btnAll) {
+            btnAll.className = tabName === 'all'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-white bg-slate-900 shadow-xs'
+                : 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-500 hover:text-slate-800 hover:bg-slate-200/60';
+        }
 
         if (batchBtnText) {
             if (tabName === 'regular') batchBtnText.textContent = "Transmettre le lot régulier ({{ count_regulieres }})";
+            else if (tabName === 'demurrage') batchBtnText.textContent = "Transmettre les surestaries ({{ count_surestaries }})";
             else if (tabName === 'anomaly') batchBtnText.textContent = "Transmettre les anomalies ({{ count_anomalies }})";
-            else batchBtnText.textContent = "Transmettre tout le lot ({{ factures|length }})";
+            else batchBtnText.textContent = "Transmettre tout le lot ({{ total_pending_count }})";
         }
+    }
 
-        applyFilters();
+    window.fetchPendingTable = async function(page = 1) {
+        if (!pendingTableContainer) return;
+        if (pendingFetchController) {
+            pendingFetchController.abort();
+        }
+        pendingFetchController = new AbortController();
+
+        const q = searchInput ? searchInput.value.trim() : '';
+        const params = new URLSearchParams();
+        params.set('tab', currentTab);
+        if (q) params.set('q', q);
+        if (page && page > 1) params.set('page', String(page));
+
+        setSearchLoading(true);
+        try {
+            const response = await fetch(`${window.location.pathname}?${params.toString()}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: pendingFetchController.signal,
+            });
+            if (!response.ok) throw new Error('Erreur serveur');
+            const html = await response.text();
+            pendingTableContainer.innerHTML = html;
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                console.error('Erreur recherche en attente:', err);
+            }
+        } finally {
+            setSearchLoading(false);
+        }
     };
 
-    function applyFilters() {
-        const q = (searchInput ? searchInput.value : '').toLowerCase().trim();
-        document.querySelectorAll('.pending-row').forEach(row => {
-            const cat = row.getAttribute('data-category');
-            const text = row.textContent.toLowerCase();
-            const matchesSearch = text.includes(q);
-            let matchesTab = true;
-            if (currentTab === 'regular') matchesTab = (cat === 'regular');
-            else if (currentTab === 'anomaly') matchesTab = (cat === 'anomaly');
-            row.style.display = (matchesTab && matchesSearch) ? '' : 'none';
+    window.switchFilterTab = function(tabName) {
+        currentTab = tabName;
+        updateTabStyles(tabName);
+        fetchPendingTable(1);
+        return false;
+    };
+
+    window.clearPendingSearch = function() {
+        if (!searchInput) return;
+        searchInput.value = '';
+        if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
+        searchInput.focus();
+        fetchPendingTable(1);
+    };
+
+    /* ---------- Recherche AJAX Temps Réel (sans reload ni pollution d'URL) ---------- */
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            if (clearSearchBtn) {
+                clearSearchBtn.classList.toggle('hidden', !searchInput.value.trim());
+            }
+            if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(() => {
+                fetchPendingTable(1);
+            }, 250);
         });
     }
 
-    /* ---------- Recherche en Temps Réel ---------- */
-    const searchInput = document.getElementById('searchPendingInput');
-    if (searchInput) {
-        searchInput.addEventListener('input', applyFilters);
+    /* ---------- Interception Pagination en AJAX ---------- */
+    if (pendingTableContainer) {
+        pendingTableContainer.addEventListener('click', function(e) {
+            const link = e.target.closest('a[href*="page="]');
+            if (!link) return;
+            e.preventDefault();
+            try {
+                const url = new URL(link.href, window.location.origin);
+                const page = parseInt(url.searchParams.get('page') || '1', 10);
+                fetchPendingTable(isNaN(page) ? 1 : page);
+            } catch (_) {
+                fetchPendingTable(1);
+            }
+        });
     }
 
-    /* ---------- Visualisation Pré-certification ---------- */
+    /* ---------- Copie 1-clic pour le favori e-SFE ---------- */
+    window.copyForSfe = async function(invId, btnEl) {
+        try {
+            const res = await fetch(`/api/invoices/${invId}`);
+            const data = await res.json();
+            if (!res.ok || !data.success || !data.data) throw new Error('Facture introuvable');
+            const inv = data.data;
+            const vessel = inv.nom_navire || inv.vessel_name || '';
+            const arrival = inv.date_arrivee || inv.arrival_date || '';
+            const voyage = inv.numero_voyage || inv.voyage || '';
+            const vParts = [];
+            if (vessel && arrival) vParts.push(`${vessel} DU ${arrival}`);
+            else if (vessel) vParts.push(vessel);
+            if (voyage) vParts.push(`VOY: ${voyage}`);
+
+            const items = (inv.items || []).map(it => {
+                const tg = (it.groupe_taxe || it.tax_group || 'B').toUpperCase();
+                const qty = Number(it.quantite || it.quantity || 1);
+                const price = Math.round(Number(it.prix_unitaire_ttc || it.unit_price_ttc || it.total_ligne_ttc || it.line_total_ttc || 0));
+                const amount = Math.round(Number(it.total_ligne_ttc || it.line_total_ttc || (price * qty)));
+                const taxable = tg === 'B' ? Math.round(amount / 1.18) : amount;
+                const tax = tg === 'B' ? (amount - taxable) : 0;
+                return {
+                    name: it.designation || it.name || 'PRESTATION',
+                    price,
+                    quantity: qty,
+                    taxGroup: tg,
+                    amount,
+                    taxable,
+                    tax,
+                };
+            });
+
+            const payload = {
+                __esfe__: true,
+                type: inv.type_facture || inv.invoice_type || 'FV',
+                client: {
+                    name: inv.client_nom || inv.client_name || '',
+                    tin: inv.client_ifu || '',
+                    address: inv.client_adresse || inv.client_address || 'COTONOU/ BENIN',
+                    contact: inv.client_contact || '',
+                },
+                comments: [
+                    vParts.join(' ') || null,
+                    inv.numero_bl || inv.bl_number || inv.reference_dossier || null,
+                    null,
+                ],
+                items,
+                paymentType: inv.mode_paiement || inv.payment_type || 'ESPECES',
+            };
+
+            await navigator.clipboard.writeText(JSON.stringify(payload));
+            if (btnEl) {
+                const orig = btnEl.innerHTML;
+                btnEl.innerHTML = '<span>✓ Copié !</span>';
+                setTimeout(() => { btnEl.innerHTML = orig; }, 1600);
+            }
+        } catch (e) {
+            alert('Erreur copie e-SFE : ' + e.message);
+        }
+    };
+
+    /* ---------- Visualisation Pré-certification (Format Facture.pdf) ---------- */
+    function fmtDot(n) {
+        return Math.round(Number(n || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function numberToFrenchWords(num) {
+        const n = Math.round(Math.abs(Number(num || 0)));
+        if (n === 0) return 'zéro';
+        const units = ['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+        const tens = ['','','vingt','trente','quarante','cinquante','soixante'];
+        function under100(x) {
+            if (x < 20) return units[x];
+            if (x < 70) {
+                const t = Math.floor(x / 10), u = x % 10;
+                return u === 0 ? tens[t] : (u === 1 ? `${tens[t]} et un` : `${tens[t]}-${units[u]}`);
+            }
+            if (x < 80) {
+                const u = x - 60;
+                return u === 11 ? 'soixante et onze' : `soixante-${units[u]}`;
+            }
+            const u = x - 80;
+            return u === 0 ? 'quatre-vingts' : `quatre-vingt-${units[u]}`;
+        }
+        function under1000(x) {
+            const h = Math.floor(x / 100), r = x % 100;
+            if (h === 0) return under100(r);
+            const p = h === 1 ? 'cent' : `${under100(h)} cent`;
+            return r === 0 ? (h > 1 ? `${p}s` : p) : `${p} ${under100(r)}`;
+        }
+        const parts = [];
+        const m = Math.floor(n / 1000000), remM = n % 1000000;
+        const k = Math.floor(remM / 1000), remK = remM % 1000;
+        if (m) parts.push(m === 1 ? 'un million' : `${under1000(m)} millions`);
+        if (k) parts.push(k === 1 ? 'mille' : `${under1000(k)} mille`);
+        if (remK) parts.push(under1000(remK));
+        return parts.join(' ');
+    }
+
     window.previewInvoice = async function(invId) {
         try {
             const res = await fetch(`/api/invoices/${invId}`);
             const data = await res.json();
             if (res.ok && data.success && data.data) {
                 const inv = data.data;
+                const entity = (inv.entity || 'AGL').toUpperCase();
+                const entInfo = {
+                    AGL: { name: 'AFRICA GLOBAL LOGISTICS BENIN', ifu: '3200700067214', rccm: 'RCCM_RB/COT/07-B-2141', vmcf: 'EM01146951' },
+                    SOCOPAO: { name: 'SOCOPAO BENIN', ifu: '3200700067214', rccm: 'RCCM_RB/COT/07-B-2141', vmcf: 'EM01146951' },
+                    COSCO: { name: 'COSCO SHIPPING LINES CO. LTD', ifu: '3200700067214', rccm: 'RCCM_RB/COT/07-B-2141', vmcf: 'EM01146951' },
+                }[entity] || { name: entity, ifu: '3200700067214', rccm: 'RCCM_RB/COT/07-B-2141', vmcf: 'EM01146951' };
+
                 document.getElementById('pvRef').textContent = inv.reference_dossier || inv.dossier_ref || '-';
-                document.getElementById('pvBl').textContent = inv.numero_bl || inv.bl_number || '-';
-                document.getElementById('pvEntity').textContent = inv.entity || 'AGL';
-                document.getElementById('pvVessel').textContent = `${inv.nom_navire || inv.vessel_name || '-'} (${inv.numero_voyage || inv.voyage || '-'})`;
-                document.getElementById('pvClient').textContent = `${inv.client_nom || inv.client_name || '-'} (IFU: ${inv.client_ifu || 'Non renseigné'})`;
+                document.getElementById('pvCompany').textContent = entInfo.name;
+                document.getElementById('pvCompanyIfu').textContent = entInfo.ifu;
+                document.getElementById('pvCompanyRccm').textContent = entInfo.rccm;
+                document.getElementById('pvVmcf').textContent = inv.nim || entInfo.vmcf;
+                document.getElementById('pvTypeLabel').textContent = (inv.type_facture === 'FA' || inv.invoice_type === 'FA') ? "FACTURE D'AVOIR" : 'FACTURE DE VENTE';
+                document.getElementById('pvDate').textContent = new Date().toLocaleDateString('fr-FR');
+
+                document.getElementById('pvClientName').textContent = inv.client_nom || inv.client_name || '-';
+                document.getElementById('pvClientIfu').textContent = inv.client_ifu || '';
+                document.getElementById('pvClientAddr').textContent = inv.client_adresse || inv.client_address || 'COTONOU/ BENIN';
+                document.getElementById('pvClientContact').textContent = inv.client_contact || '';
+
+                const vessel = inv.nom_navire || inv.vessel_name || '';
+                const arrival = inv.date_arrivee || inv.arrival_date || '';
+                const voyage = inv.numero_voyage || inv.voyage || '';
+                const vParts = [];
+                if (vessel && arrival) vParts.push(`${vessel} DU ${arrival}`);
+                else if (vessel) vParts.push(vessel);
+                if (voyage) vParts.push(`VOY: ${voyage}`);
+                document.getElementById('pvVesselLine').textContent = vParts.join(' ') || '-';
+                document.getElementById('pvBlLine').textContent = inv.numero_bl || inv.bl_number || inv.reference_dossier || '-';
 
                 const tbody = document.getElementById('pvItemsTbody');
                 tbody.innerHTML = '';
-                let sumHt = 0;
-                let sumTva = 0;
-                let sumTtc = 0;
+                let tab = 0, hab = 0, vab = 0, taf = 0, sumTtc = 0;
 
-                (inv.items || []).forEach(it => {
+                (inv.items || []).forEach((it, idx) => {
                     const tg = (it.groupe_taxe || it.tax_group || 'B').toUpperCase();
-                    const lineTtc = Number(it.total_ligne_ttc || it.line_total_ttc || 0);
-                    let lineHt = lineTtc;
-                    let lineTva = 0;
-                    if (tg === 'B') {
-                        lineHt = Math.round((lineTtc / 1.18) * 100) / 100;
-                        lineTva = Math.round((lineTtc - lineHt) * 100) / 100;
-                    }
-                    sumHt += lineHt;
-                    sumTva += lineTva;
+                    const qty = Number(it.quantite || it.quantity || 1);
+                    const unitTtc = Number(it.prix_unitaire_ttc || it.unit_price_ttc || it.total_ligne_ttc || it.line_total_ttc || 0);
+                    const lineTtc = Number(it.total_ligne_ttc || it.line_total_ttc || (unitTtc * qty));
                     sumTtc += lineTtc;
+                    if (tg === 'B') {
+                        const ht = Math.round(lineTtc / 1.18);
+                        tab += lineTtc;
+                        hab += ht;
+                        vab += (lineTtc - ht);
+                    } else if (tg === 'F') {
+                        taf += lineTtc;
+                    }
 
                     const tr = document.createElement('tr');
-                    tr.className = 'hover:bg-slate-50';
                     tr.innerHTML = `
-                        <td class="px-3 py-2 text-slate-800 font-medium">${it.designation || it.name || 'Prestation'}</td>
-                        <td class="px-3 py-2 text-center font-mono font-bold text-slate-700">Groupe ${tg}</td>
-                        <td class="px-3 py-2 text-right font-mono text-slate-700">${lineHt.toLocaleString('fr-FR')} F</td>
-                        <td class="px-3 py-2 text-right font-mono ${lineTva > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-400'}">${lineTva > 0 ? lineTva.toLocaleString('fr-FR') + ' F' : '-'}</td>
-                        <td class="px-3 py-2 text-right font-mono font-bold text-slate-900">${lineTtc.toLocaleString('fr-FR')} F</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right">${idx + 1}</td>
+                        <td class="border border-[#555555] px-2 py-1">${it.designation || it.name || 'Prestation'}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(unitTtc)}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right">${qty}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(lineTtc)} [${tg}]</td>
                     `;
                     tbody.appendChild(tr);
                 });
 
-                const totalHtDisplay = inv.montant_ht ? Number(inv.montant_ht) : sumHt;
-                const totalTvaDisplay = inv.montant_tva ? Number(inv.montant_tva) : sumTva;
-                const totalTtcDisplay = inv.montant_ttc ? Number(inv.montant_ttc) : sumTtc;
+                const taxTbody = document.getElementById('pvTaxTbody');
+                taxTbody.innerHTML = '';
+                if (tab > 0) {
+                    taxTbody.innerHTML += `<tr>
+                        <td class="border border-[#555555] px-2 py-1">B - TAXABLE ( 18)%</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(tab)}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(hab)}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(vab)}</td>
+                    </tr>`;
+                }
+                if (taf > 0) {
+                    taxTbody.innerHTML += `<tr>
+                        <td class="border border-[#555555] px-2 py-1">F - RESERVE</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(taf)}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right">-</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right">-</td>
+                    </tr>`;
+                }
 
-                document.getElementById('pvTotalHt').textContent = `${totalHtDisplay.toLocaleString('fr-FR')} F`;
-                document.getElementById('pvTotalTva').textContent = `${totalTvaDisplay.toLocaleString('fr-FR')} F`;
-                document.getElementById('pvTotalTtc').textContent = `${totalTtcDisplay.toLocaleString('fr-FR')} F`;
+                const totalTtcDisplay = inv.montant_ttc ? Number(inv.montant_ttc) : sumTtc;
+                document.getElementById('pvTotalTtc').textContent = fmtDot(totalTtcDisplay);
+                document.getElementById('pvPayType').textContent = inv.mode_paiement || inv.payment_type || 'ESPECES';
+                document.getElementById('pvPayAmount').textContent = fmtDot(totalTtcDisplay);
+                document.getElementById('pvAmountWords').textContent = `Arrêté la présente facture à la somme de ${numberToFrenchWords(totalTtcDisplay)} francs CFA TTC`;
                 document.getElementById('pvRecapBtn').href = `/api/invoices/${inv.id}/recap`;
                 document.getElementById('previewModal').showModal();
             }
@@ -948,5 +1135,40 @@
             }
         }
     });
+
+    function closeAllRowActionMenus() {
+        document.querySelectorAll('.row-action-menu').forEach((m) => m.classList.add('hidden'));
+    }
+
+    function toggleRowActionMenu(btn, menuId) {
+        const menu = document.getElementById(menuId);
+        if (!menu) return;
+        const wasHidden = menu.classList.contains('hidden');
+        closeAllRowActionMenus();
+        if (!wasHidden) return;
+
+        menu.classList.remove('hidden');
+        const rect = btn.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 208;
+        const menuH = menu.offsetHeight || 200;
+        let left = rect.right - menuW;
+        if (left < 8) left = 8;
+        let top = rect.bottom + 6;
+        if (top + menuH > window.innerHeight - 8) {
+            top = Math.max(8, rect.top - menuH - 6);
+        }
+        menu.style.left = `${left}px`;
+        menu.style.top = `${top}px`;
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.row-action-menu') && !e.target.closest('[onclick^="toggleRowActionMenu"]')) {
+            closeAllRowActionMenus();
+        }
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllRowActionMenus();
+    });
+    window.addEventListener('scroll', closeAllRowActionMenus, true);
 </script>
 {% endblock %}

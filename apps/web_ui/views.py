@@ -117,16 +117,14 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     total_pending_count = base_qs.count()
     count_anomalies = base_qs.filter(q_anomaly).count()
 
-    # Isolation des Surestaries (Demurrage) : lignes avec code SUR-* ou libellé surestaries
-    demurrage_ids = set(
+    # Isolation des Surestaries (Demurrage) en une seule requête (les anomalies restent prioritaires)
+    demurrage_ids_clean = set(
         base_qs.filter(
             Q(lignes__code__startswith="SUR") | Q(lignes__designation__icontains="surestaries")
-        ).values_list("id", flat=True)
+        )
+        .exclude(q_anomaly)
+        .values_list("id", flat=True)
     )
-    # Les anomalies restent prioritaires sur le statut anomalie
-    demurrage_ids_clean = {
-        i for i in demurrage_ids if not base_qs.filter(id=i).filter(q_anomaly).exists()
-    }
     count_surestaries = len(demurrage_ids_clean)
     count_regulieres = total_pending_count - count_anomalies - count_surestaries
 
@@ -156,17 +154,18 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     page_obj = paginator.get_page(page_number)
 
     # Récupérer en une seule requête les sous-factures COSCO associées aux dossiers COSCO de la page
-    cosco_bls = [
-        f.numero_bl
+    # Appariement exact par préfixe de reference_dossier (ex: BL-AGL <-> BL-COSCO, BL-SUR-AGL <-> BL-SUR-COSCO)
+    expected_cosco_refs = [
+        f.reference_dossier[:-4] + "-COSCO"
         for f in page_obj.object_list
-        if f.numero_bl and f.reference_dossier.endswith("-AGL")
+        if f.reference_dossier and f.reference_dossier.endswith("-AGL")
     ]
     cosco_map = {}
-    if cosco_bls:
+    if expected_cosco_refs:
         cosco_factures = Facture.objects.filter(
-            numero_bl__in=cosco_bls, reference_dossier__endswith="-COSCO"
+            reference_dossier__in=expected_cosco_refs
         ).prefetch_related("lignes")
-        cosco_map = {f.numero_bl: f for f in cosco_factures}
+        cosco_map = {f.reference_dossier: f for f in cosco_factures}
 
     # Déterminer is_anomaly, is_cosco, montants consolidés et associer sub_cosco / sub_agl
     for f in page_obj.object_list:
@@ -183,14 +182,15 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
 
         f.is_demurrage = f.id in demurrage_ids_clean
 
-        # Détection dossier COSCO
-        if ref.endswith("-AGL") and bl in cosco_map:
-            sub_c = cosco_map[bl]
+        # Détection dossier COSCO (normal ou surestaries)
+        expected_cosco_ref = (ref[:-4] + "-COSCO") if ref.endswith("-AGL") else None
+        if expected_cosco_ref and expected_cosco_ref in cosco_map:
+            sub_c = cosco_map[expected_cosco_ref]
             f.is_cosco = True
             f.sub_agl = f
             f.sub_cosco = sub_c
             f.display_bl = bl
-            f.display_ref = bl
+            f.display_ref = f"{bl} (SUR)" if ref.endswith("-SUR-AGL") else bl
             # Montants consolidés du dossier
             f.display_ht = f.montant_ht + sub_c.montant_ht
             f.display_debours = f.montant_debours + sub_c.montant_debours
@@ -205,11 +205,25 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             f.display_debours = f.montant_debours
             f.display_ttc = f.montant_ttc
 
+    # Requête AJAX (recherche instantanée / changement d'onglet / pagination sans rechargement)
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return render(
+            request,
+            "web_ui/factures/_en_attente_table.html",
+            {
+                "page_obj": page_obj,
+                "paginator": paginator,
+                "factures": page_obj.object_list,
+                "current_tab": current_tab,
+                "search_query": search_q,
+            },
+        )
+
     # Préparation de la file de transmission par lot (ordonnée exactement comme le tableau à l'écran)
     # Chaque dossier maritime regroupe ses factures (AGL + COSCO) pour être traité intégralement
     all_pending_dossiers = list(base_qs.values("id", "entity", "reference_dossier", "numero_bl", "statut"))
     all_cosco_sub = {
-        f["numero_bl"]: f
+        f["reference_dossier"]: f
         for f in Facture.objects.filter(reference_dossier__endswith="-COSCO").values(
             "id", "entity", "reference_dossier", "numero_bl", "statut"
         )
@@ -230,8 +244,9 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
 
         is_dem = d["id"] in demurrage_ids_clean
 
-        if ref.endswith("-AGL") and bl in all_cosco_sub:
-            sub_c = all_cosco_sub[bl]
+        expected_cosco_ref = (ref[:-4] + "-COSCO") if ref.endswith("-AGL") else None
+        if expected_cosco_ref and expected_cosco_ref in all_cosco_sub:
+            sub_c = all_cosco_sub[expected_cosco_ref]
             sub_invoices = []
             if d["statut"] in [Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON]:
                 sub_invoices.append({"id": d["id"], "entity": "AGL", "ref": d["reference_dossier"], "part": "AGL"})
@@ -241,7 +256,7 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
             if sub_invoices:
                 batch_dossiers.append({
                     "dossier_id": d["id"],
-                    "ref": bl,
+                    "ref": f"{bl}-SUR" if ref.endswith("-SUR-AGL") else bl,
                     "bl": bl,
                     "is_cosco": True,
                     "is_anomaly": False,
