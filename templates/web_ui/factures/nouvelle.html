@@ -561,7 +561,7 @@
         const c = String(ln.code || '').trim().toUpperCase();
         const d = String(ln.designation || '').trim().toUpperCase();
         if (c.startsWith('SUR') || c === 'SRV-SUR') return true;
-        return d.includes('SURESTARIE') || d.includes('DETENTION') || d.includes('DEMURRAGE');
+        return d.includes('SURESTARIE') || d.includes('DETENTION') || d.includes('DEMURRAGE') || d.includes('TOTAL DEBOURS') || d.includes('TOTAL PRESTATIONS');
     }
 
     window.appendSurestariesBlock = function() {

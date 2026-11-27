@@ -1462,7 +1462,7 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             d_up = (ln.get("designation") or "").strip().upper()
             if c_up.startswith("SUR") or c_up == "SRV-SUR":
                 return True
-            return any(kw in d_up for kw in ("SURESTARIE", "DETENTION", "DEMURRAGE"))
+            return any(kw in d_up for kw in ("SURESTARIE", "DETENTION", "DEMURRAGE", "TOTAL DEBOURS", "TOTAL PRESTATIONS"))
 
         ord_lines = [ln for ln in parsed_lignes if not is_surestarie_line(ln)]
         sur_lines = [ln for ln in parsed_lignes if is_surestarie_line(ln)]
