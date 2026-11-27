@@ -1195,10 +1195,10 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 {"code": "STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "part": "AGL", "montant_default": 3000},
                 {"code": "ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
                 {"code": "ISPSL", "designation": "REDEVANCE ISPS ARMATEUR", "groupe_taxe": "F", "part": "COSCO", "montant_default": 0},
-                {"code": "SUR-DEB", "designation": "SURESTARIES (DEBOURS)", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
-                {"code": "SUR-COM", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
-                {"code": "SUR-COS", "designation": "SURESTARIES (COMPTE COSCO)", "groupe_taxe": "B", "part": "COSCO", "montant_default": 0},
-                {"code": "SUR-AGL", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
+                {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "SUR-COS", "designation": "TOTAL DEBOURS", "groupe_taxe": "B", "part": "COSCO", "montant_default": 0},
+                {"code": "SUR-AGL", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
             ]
             seen_ln: dict[tuple[str, str], dict[str, Any]] = {}
             ln_qs = LigneFacture.objects.exclude(designation="").filter(total_ligne_ttc__gt=0)
@@ -1540,12 +1540,12 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             {"code": "ISPSL", "designation": "REDEVANCE ISPS ARMATEUR", "groupe_taxe": "F", "montant_ttc": 0, "part": "COSCO"},
         ],
         "SURESTARIES_SIMPLE": [
-            {"code": "SUR-DEB", "designation": "SURESTARIES (DEBOURS)", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
-            {"code": "SUR-COM", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
         ],
         "SURESTARIES_COSCO": [
-            {"code": "SUR-COS", "designation": "SURESTARIES (COMPTE COSCO)", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
-            {"code": "SUR-AGL", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "SUR-COS", "designation": "TOTAL DEBOURS", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
+            {"code": "SUR-AGL", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
         ],
         "CATALOGUE": [
             {"code": "ECHBL", "designation": "ECHANGE BL & DIVERS", "groupe_taxe": "B", "montant_ttc": 0},
@@ -1555,8 +1555,8 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": 3000},
             {"code": "ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": 0},
-            {"code": "SUR-DEB", "designation": "SURESTARIES (DEBOURS)", "groupe_taxe": "F", "montant_ttc": 0},
-            {"code": "SUR-COM", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": 0},
+            {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": 0},
         ],
     }
 
