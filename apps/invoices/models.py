@@ -300,6 +300,9 @@ class LigneFacture(models.Model):
     class Meta:
         db_table = "lignes_factures"
         ordering = ["numero_ligne", "id"]
+        indexes = [
+            models.Index(fields=["code", "total_ligne_ttc"], name="idx_ligne_code_ttc"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.numero_ligne}. {self.designation} ({self.groupe_taxe}) - {self.total_ligne_ttc} F"
