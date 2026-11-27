@@ -1576,7 +1576,7 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
 
     presets = {
         "ORDINAIRE_SIMPLE": [
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
+            {"code": "REC-ECH", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH", 56930), "part": "AGL"},
             {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750), "part": "AGL"},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000), "part": "AGL"},
         ],
@@ -1598,14 +1598,14 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
         ],
         "CATALOGUE": [
             {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750)},
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383)},
+            {"code": "REC-ECH", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH", 56930)},
             {"code": "ADMIN-DOCS", "designation": "ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000)},
             {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "montant_ttc": 0},
-            {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-AGL", 8983)},
-            {"code": "REC-REC-AGL", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "REC-LET", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET", 17966)},
+            {"code": "REC-REC", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-REC", 43117)},
             {"code": "DTMFL", "designation": "REDEVANCE DTMFL", "groupe_taxe": "F", "montant_ttc": 0},
             {"code": "CNCB", "designation": "REDEVANCE CNCB", "groupe_taxe": "F", "montant_ttc": 0},
             {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": top_amt("SUR-DEB", 0)},
