@@ -1019,6 +1019,174 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             })
         return JsonResponse({"found": False})
 
+    # Autocomplétion AJAX légère depuis PostgreSQL (client, ifu, ville, navire, voyage)
+    suggest = request.GET.get("suggest", "").strip().lower()
+    if request.method == "GET" and suggest:
+        q = request.GET.get("q", "").strip()
+        navire_filter = request.GET.get("navire", "").strip()
+        limit = 12
+
+        if suggest == "client":
+            seen: dict[str, dict[str, str]] = {}
+            client_qs = Client.objects.exclude(nom="").order_by("-updated_at")
+            fac_qs = Facture.objects.exclude(client_nom="").order_by("-updated_at")
+            if q:
+                client_qs = client_qs.filter(nom__icontains=q)
+                fac_qs = fac_qs.filter(client_nom__icontains=q)
+            for c in client_qs.values("nom", "ifu", "adresse")[: limit * 3]:
+                nom = (c["nom"] or "").strip().upper()
+                if not nom:
+                    continue
+                if nom not in seen:
+                    seen[nom] = {
+                        "nom": nom,
+                        "ifu": (c["ifu"] or "").strip(),
+                        "adresse": (c["adresse"] or "").strip().upper(),
+                    }
+                if len(seen) >= limit:
+                    break
+            if len(seen) < limit:
+                for f in fac_qs.values("client_nom", "client_ifu", "client_adresse")[: limit * 4]:
+                    nom = (f["client_nom"] or "").strip().upper()
+                    if not nom:
+                        continue
+                    if nom not in seen:
+                        seen[nom] = {
+                            "nom": nom,
+                            "ifu": (f["client_ifu"] or "").strip(),
+                            "adresse": (f["client_adresse"] or "").strip().upper(),
+                        }
+                    else:
+                        if not seen[nom]["ifu"] and f["client_ifu"]:
+                            seen[nom]["ifu"] = f["client_ifu"].strip()
+                        if not seen[nom]["adresse"] and f["client_adresse"]:
+                            seen[nom]["adresse"] = f["client_adresse"].strip().upper()
+                    if len(seen) >= limit:
+                        break
+            return JsonResponse({"suggestions": list(seen.values())[:limit]})
+
+        if suggest == "ifu":
+            seen_ifu: dict[str, dict[str, str]] = {}
+            client_qs = Client.objects.exclude(ifu__isnull=True).exclude(ifu="").order_by("-updated_at")
+            fac_qs = Facture.objects.exclude(client_ifu__isnull=True).exclude(client_ifu="").order_by("-updated_at")
+            if q:
+                client_qs = client_qs.filter(ifu__icontains=q)
+                fac_qs = fac_qs.filter(client_ifu__icontains=q)
+            for c in client_qs.values("ifu", "nom", "adresse")[: limit * 3]:
+                ifu = (c["ifu"] or "").strip()
+                if not ifu:
+                    continue
+                if ifu not in seen_ifu:
+                    seen_ifu[ifu] = {
+                        "ifu": ifu,
+                        "nom": (c["nom"] or "").strip().upper(),
+                        "adresse": (c["adresse"] or "").strip().upper(),
+                    }
+                if len(seen_ifu) >= limit:
+                    break
+            if len(seen_ifu) < limit:
+                for f in fac_qs.values("client_ifu", "client_nom", "client_adresse")[: limit * 4]:
+                    ifu = (f["client_ifu"] or "").strip()
+                    if not ifu:
+                        continue
+                    if ifu not in seen_ifu:
+                        seen_ifu[ifu] = {
+                            "ifu": ifu,
+                            "nom": (f["client_nom"] or "").strip().upper(),
+                            "adresse": (f["client_adresse"] or "").strip().upper(),
+                        }
+                    if len(seen_ifu) >= limit:
+                        break
+            return JsonResponse({"suggestions": list(seen_ifu.values())[:limit]})
+
+        if suggest == "ville":
+            standard_villes = [
+                "COTONOU/ BENIN",
+                "LAGOS/ NIGERIA",
+                "NIAMEY/ NIGER",
+                "LOME/ TOGO",
+                "OUAGADOUGOU/ BURKINA FASO",
+                "BAMAKO/ MALI",
+            ]
+            results: list[str] = []
+            seen_v: set[str] = set()
+            q_upper = q.upper()
+
+            fac_qs = Facture.objects.exclude(client_adresse__isnull=True).exclude(client_adresse="")
+            client_qs = Client.objects.exclude(adresse__isnull=True).exclude(adresse="")
+            if q:
+                fac_qs = fac_qs.filter(client_adresse__icontains=q)
+                client_qs = client_qs.filter(adresse__icontains=q)
+
+            for v in fac_qs.order_by("-updated_at").values_list("client_adresse", flat=True)[: limit * 3]:
+                val = (v or "").strip().upper()
+                if val and val not in seen_v:
+                    seen_v.add(val)
+                    results.append(val)
+                    if len(results) >= limit:
+                        break
+            if len(results) < limit:
+                for v in client_qs.order_by("-updated_at").values_list("adresse", flat=True)[: limit * 3]:
+                    val = (v or "").strip().upper()
+                    if val and val not in seen_v:
+                        seen_v.add(val)
+                        results.append(val)
+                        if len(results) >= limit:
+                            break
+            if len(results) < limit:
+                for v in standard_villes:
+                    if (not q_upper or q_upper in v) and v not in seen_v:
+                        seen_v.add(v)
+                        results.append(v)
+                        if len(results) >= limit:
+                            break
+            return JsonResponse({"suggestions": results[:limit]})
+
+        if suggest == "navire":
+            fac_qs = Facture.objects.exclude(nom_navire__isnull=True).exclude(nom_navire="")
+            if q:
+                fac_qs = fac_qs.filter(nom_navire__icontains=q)
+            results = []
+            seen_n: set[str] = set()
+            for n in fac_qs.order_by("-updated_at").values_list("nom_navire", flat=True)[: limit * 4]:
+                val = (n or "").strip().upper()
+                if val and val not in seen_n:
+                    seen_n.add(val)
+                    results.append(val)
+                    if len(results) >= limit:
+                        break
+            return JsonResponse({"suggestions": results[:limit]})
+
+        if suggest == "voyage":
+            results = []
+            seen_voy: set[str] = set()
+            base_qs = Facture.objects.exclude(numero_voyage__isnull=True).exclude(numero_voyage="")
+            if q:
+                base_qs = base_qs.filter(numero_voyage__icontains=q)
+            if navire_filter:
+                for voy in (
+                    base_qs.filter(nom_navire__iexact=navire_filter)
+                    .order_by("-updated_at")
+                    .values_list("numero_voyage", flat=True)[: limit * 3]
+                ):
+                    val = (voy or "").strip().upper()
+                    if val and val not in seen_voy:
+                        seen_voy.add(val)
+                        results.append(val)
+                        if len(results) >= limit:
+                            break
+            if len(results) < limit:
+                for voy in base_qs.order_by("-updated_at").values_list("numero_voyage", flat=True)[: limit * 4]:
+                    val = (voy or "").strip().upper()
+                    if val and val not in seen_voy:
+                        seen_voy.add(val)
+                        results.append(val)
+                        if len(results) >= limit:
+                            break
+            return JsonResponse({"suggestions": results[:limit]})
+
+        return JsonResponse({"suggestions": []})
+
     # Génération à la volée du Récap Excel avant enregistrement
     if request.method == "POST" and request.GET.get("action") == "recap":
         from apps.excel_parser.recap_generator import generate_recap_excel_buffer
