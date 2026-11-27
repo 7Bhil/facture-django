@@ -578,12 +578,12 @@
         tr.innerHTML = `
             <td class="px-1.5 py-1">
                 <div class="relative">
-                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-code w-full px-2 py-1 border border-slate-300 rounded font-mono uppercase" value="${line.code || ''}" placeholder="CODE">
+                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-code w-full px-2 py-1 border border-slate-300 rounded font-mono font-bold text-slate-900 uppercase" value="${line.code || ''}" placeholder="CODE">
                 </div>
             </td>
             <td class="px-1.5 py-1">
                 <div class="relative">
-                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-medium" value="${line.designation || ''}" placeholder="Libellé">
+                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-bold text-slate-900 uppercase" value="${line.designation || ''}" placeholder="Libellé">
                 </div>
             </td>
             <td class="px-1.5 py-1">
@@ -659,7 +659,12 @@
             dropdownClass: 'w-44 right-0 left-auto',
             getLocalSuggestions: () => {
                 const codeKey = codeInput.value.trim().toUpperCase();
-                return codeKey && TOP_AMOUNTS[codeKey] ? TOP_AMOUNTS[codeKey] : null;
+                const list = codeKey && TOP_AMOUNTS[codeKey] ? TOP_AMOUNTS[codeKey] : null;
+                if (!list) return null;
+                const typed = String(ttcInput.value || '').replace(/\D/g, '');
+                if (!typed || typed === '0') return list;
+                const filtered = list.filter(m => String(m.montant).includes(typed));
+                return filtered.length > 0 ? filtered : null;
             },
             getExtraParams: () => ({
                 code: codeInput.value.trim(),

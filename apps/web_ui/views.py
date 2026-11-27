@@ -1212,18 +1212,23 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
 
         if suggest == "ligne":
             catalogue_std = [
-                {"code": "ECHBL", "designation": "ECHANGE BL & DIVERS", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
-                {"code": "ECHBC", "designation": "ECHANGE BL A REVERSER (COSCO)", "groupe_taxe": "B", "part": "COSCO", "montant_default": 0},
-                {"code": "LETGA", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
-                {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "AGL", "montant_default": 6750},
+                {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "COSCO", "montant_default": 3389},
+                {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "part": "AGL", "montant_default": 33383},
+                {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "part": "COSCO", "montant_default": 27547},
+                {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "part": "AGL", "montant_default": 3000},
                 {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
-                {"code": "STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "part": "AGL", "montant_default": 3000},
-                {"code": "ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
-                {"code": "ISPSL", "designation": "REDEVANCE ISPS ARMATEUR", "groupe_taxe": "F", "part": "COSCO", "montant_default": 0},
+                {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "part": "AGL", "montant_default": 8983},
+                {"code": "REC-LET-COS", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "part": "COSCO", "montant_default": 8982},
+                {"code": "REC-REC-AGL", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "DTMFL", "designation": "REDEVANCE DTMFL", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
+                {"code": "CNCB", "designation": "REDEVANCE CNCB", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
                 {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
                 {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
-                {"code": "SUR-COS", "designation": "TOTAL DEBOURS", "groupe_taxe": "B", "part": "COSCO", "montant_default": 0},
-                {"code": "SUR-AGL", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "SUR-COS", "designation": "TOTAL DEBOURS", "groupe_taxe": "B", "part": "COSCO", "montant_default": 99120},
+                {"code": "SUR-AGL", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "part": "AGL", "montant_default": 16260},
             ]
             seen_ln: dict[tuple[str, str], dict[str, Any]] = {}
             ln_qs = LigneFacture.objects.exclude(designation="").filter(total_ligne_ttc__gt=0)
@@ -1277,10 +1282,17 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
         if suggest == "montant":
             code_f = request.GET.get("code", "").strip()
             desig_f = request.GET.get("designation", "").strip()
+            q_digits = "".join(ch for ch in q if ch.isdigit())
             if code_f:
                 cached_list = get_top_amounts_by_code().get(code_f.upper())
                 if cached_list:
-                    return JsonResponse({"suggestions": cached_list})
+                    filtered = (
+                        [item for item in cached_list if q_digits in str(item["montant"])]
+                        if q_digits
+                        else cached_list
+                    )
+                    if filtered or not q_digits:
+                        return JsonResponse({"suggestions": filtered[:5]})
             m_qs = LigneFacture.objects.filter(total_ligne_ttc__gt=0)
             if code_f and desig_f:
                 m_qs = m_qs.filter(Q(code__iexact=code_f) | Q(designation__iexact=desig_f))
@@ -1288,20 +1300,20 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 m_qs = m_qs.filter(code__iexact=code_f)
             elif desig_f:
                 m_qs = m_qs.filter(designation__icontains=desig_f)
-            else:
+            elif not q_digits:
                 return JsonResponse({"suggestions": []})
 
             top_amounts = (
                 m_qs.values("total_ligne_ttc")
                 .annotate(freq=Count("id"))
-                .order_by("-freq", "-total_ligne_ttc")[:5]
+                .order_by("-freq", "-total_ligne_ttc")[:50]
             )
-            return JsonResponse({
-                "suggestions": [
-                    {"montant": int(r["total_ligne_ttc"]), "freq": r["freq"]}
-                    for r in top_amounts
-                ]
-            })
+            results_m = [
+                {"montant": int(r["total_ligne_ttc"]), "freq": r["freq"]}
+                for r in top_amounts
+                if not q_digits or q_digits in str(int(r["total_ligne_ttc"]))
+            ]
+            return JsonResponse({"suggestions": results_m[:5]})
 
         return JsonResponse({"suggestions": []})
 
@@ -1563,17 +1575,17 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
 
     presets = {
         "ORDINAIRE_SIMPLE": [
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE BL & DIVERS", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
-            {"code": "REC-ISPS", "designation": "ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750), "part": "AGL"},
+            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
+            {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750), "part": "AGL"},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000), "part": "AGL"},
         ],
         "ORDINAIRE_COSCO": [
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE BL & DIVERS (COMPTE AGL)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
-            {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE (COMPTE AGL)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-AGL", 8983), "part": "AGL"},
+            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
+            {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-AGL", 8983), "part": "AGL"},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000), "part": "AGL"},
-            {"code": "REC-ECH-COS", "designation": "ECHANGE BL A REVERSER (P/C COSCO)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-COS", 27547), "part": "COSCO"},
-            {"code": "REC-LET-COS", "designation": "LETTRE DE GARANTIE A REVERSER (P/C COSCO)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-COS", 8982), "part": "COSCO"},
-            {"code": "REC-ISPS-COS", "designation": "ISPS (P/C COSCO)", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS-COS", 3389), "part": "COSCO"},
+            {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-COS", 27547), "part": "COSCO"},
+            {"code": "REC-LET-COS", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-COS", 8982), "part": "COSCO"},
+            {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS-COS", 3389), "part": "COSCO"},
         ],
         "SURESTARIES_SIMPLE": [
             {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": top_amt("SUR-DEB", 0), "part": "AGL"},
@@ -1584,14 +1596,16 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             {"code": "SUR-AGL", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": top_amt("SUR-AGL", 16260), "part": "AGL"},
         ],
         "CATALOGUE": [
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE BL & DIVERS (COMPTE AGL)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383)},
-            {"code": "REC-ECH-COS", "designation": "ECHANGE BL A REVERSER (P/C COSCO)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-COS", 27547)},
-            {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE (COMPTE AGL)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-AGL", 8983)},
-            {"code": "REC-LET-COS", "designation": "LETTRE DE GARANTIE A REVERSER (P/C COSCO)", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-COS", 8982)},
-            {"code": "REC-ISPS", "designation": "ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750)},
-            {"code": "REC-ISPS-COS", "designation": "ISPS (P/C COSCO)", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS-COS", 3389)},
+            {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750)},
+            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383)},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000)},
-            {"code": "REC-TRAF", "designation": "TRAFIC MARITIME", "groupe_taxe": "F", "montant_ttc": top_amt("REC-TRAF", 0)},
+            {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-AGL", 8983)},
+            {"code": "REC-REC-AGL", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "DTMFL", "designation": "REDEVANCE DTMFL", "groupe_taxe": "F", "montant_ttc": 0},
+            {"code": "CNCB", "designation": "REDEVANCE CNCB", "groupe_taxe": "F", "montant_ttc": 0},
             {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": top_amt("SUR-DEB", 0)},
             {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": top_amt("SUR-COM", 0)},
         ],
