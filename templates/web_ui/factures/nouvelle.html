@@ -15,6 +15,7 @@
                 <button type="button" onclick="applyPreset('ORDINAIRE_COSCO')" class="px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded text-[11px] font-semibold transition">Ordinaire COSCO</button>
                 <button type="button" onclick="applyPreset('SURESTARIES_SIMPLE')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded text-[11px] font-semibold transition">Surestaries AGL</button>
                 <button type="button" onclick="applyPreset('SURESTARIES_COSCO')" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 rounded text-[11px] font-semibold transition">Surestaries COSCO</button>
+                <button type="button" onclick="appendSurestariesBlock()" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded text-[11px] font-semibold transition">+ Bloc Surestaries</button>
             </div>
         </div>
         <a href="{% url 'web_ui:factures_en_attente' %}" class="px-3 py-1.5 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition">
@@ -139,7 +140,7 @@
                     </div>
                 </div>
 
-                <div class="overflow-x-auto">
+                <div class="overflow-visible">
                     <table class="min-w-full divide-y divide-slate-200 text-xs">
                         <thead class="bg-slate-50 text-slate-600 font-semibold">
                             <tr>
@@ -164,7 +165,10 @@
                     <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Aperçu avant enregistrement</span>
                     <h2 class="text-sm font-bold text-slate-900 font-mono" id="pvBlTitle">NOUVEAU DOSSIER</h2>
                 </div>
-                <span id="pvEntityBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300">AGL</span>
+                <div class="flex items-center gap-1.5">
+                    <span id="pvModeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">Ordinaire</span>
+                    <span id="pvEntityBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300">AGL</span>
+                </div>
             </div>
 
             <!-- Bloc Client & Maritime en gras -->
@@ -263,12 +267,12 @@
             .replace(/"/g, '&quot;');
     }
 
-    function attachAutocomplete({ inputId, field, getExtraParams, renderItem, onSelect }) {
-        const input = document.getElementById(inputId);
+    function attachAutocomplete({ inputId, inputEl, field, getExtraParams, renderItem, onSelect, dropdownClass }) {
+        const input = inputEl || document.getElementById(inputId);
         if (!input) return;
 
         const dropdown = document.createElement('div');
-        dropdown.className = 'hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100';
+        dropdown.className = `hidden absolute z-40 left-0 ${dropdownClass || 'right-0'} mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100`;
         input.parentNode.appendChild(dropdown);
 
         let items = [];
@@ -545,16 +549,34 @@
         updateLivePreview();
     };
 
+    function isSurestarieLine(ln) {
+        const c = String(ln.code || '').trim().toUpperCase();
+        const d = String(ln.designation || '').trim().toUpperCase();
+        if (c.startsWith('SUR') || c === 'SRV-SUR') return true;
+        return d.includes('SURESTARIE') || d.includes('DETENTION') || d.includes('DEMURRAGE');
+    }
+
+    window.appendSurestariesBlock = function() {
+        const split = document.getElementById('f_split_cosco').checked;
+        const key = split ? 'SURESTARIES_COSCO' : 'SURESTARIES_SIMPLE';
+        (PRESETS[key] || []).forEach(ln => addLineRow(ln));
+        onModeChange();
+    };
+
     window.addLineRow = function(line = {}) {
         const split = document.getElementById('f_split_cosco').checked;
         const tr = document.createElement('tr');
         tr.className = 'line-row';
         tr.innerHTML = `
             <td class="px-1.5 py-1">
-                <input type="text" onfocus="this.select()" oninput="updateLivePreview()" class="ln-code w-full px-2 py-1 border border-slate-300 rounded font-mono uppercase" value="${line.code || ''}" placeholder="CODE">
+                <div class="relative">
+                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-code w-full px-2 py-1 border border-slate-300 rounded font-mono uppercase" value="${line.code || ''}" placeholder="CODE">
+                </div>
             </td>
             <td class="px-1.5 py-1">
-                <input type="text" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-medium" value="${line.designation || ''}" placeholder="Libellé">
+                <div class="relative">
+                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-medium" value="${line.designation || ''}" placeholder="Libellé">
+                </div>
             </td>
             <td class="px-1.5 py-1">
                 <select class="ln-groupe w-full px-1.5 py-1 border border-slate-300 rounded bg-white font-semibold" onchange="recalcTotals()">
@@ -570,7 +592,9 @@
                 </select>
             </td>
             <td class="px-1.5 py-1">
-                <input type="number" min="0" step="1" onfocus="this.select()" class="ln-ttc w-full px-2 py-1 border border-slate-300 rounded font-mono font-bold text-right" value="${line.montant_ttc || 0}" oninput="recalcTotals()">
+                <div class="relative">
+                    <input type="number" autocomplete="off" min="0" step="1" onfocus="this.select()" class="ln-ttc w-full px-2 py-1 border border-slate-300 rounded font-mono font-bold text-right" value="${line.montant_ttc || 0}" oninput="recalcTotals()">
+                </div>
             </td>
             <td class="px-1 py-1 text-center">
                 <button type="button" onclick="this.closest('tr').remove(); recalcTotals();" class="text-slate-400 hover:text-rose-600 p-0.5" title="Supprimer">
@@ -579,6 +603,63 @@
             </td>
         `;
         document.getElementById('linesTableBody').appendChild(tr);
+
+        const codeInput = tr.querySelector('.ln-code');
+        const desigInput = tr.querySelector('.ln-desig');
+        const groupeSelect = tr.querySelector('.ln-groupe');
+        const partSelect = tr.querySelector('.ln-part');
+        const ttcInput = tr.querySelector('.ln-ttc');
+
+        const onLineSuggestionSelect = (item) => {
+            if (item.code) codeInput.value = item.code;
+            if (item.designation) desigInput.value = item.designation;
+            if (item.groupe_taxe) groupeSelect.value = item.groupe_taxe;
+            if (item.part) partSelect.value = item.part;
+            if (item.montant_default && (!ttcInput.value || Number(ttcInput.value) === 0)) {
+                ttcInput.value = item.montant_default;
+            }
+            recalcTotals();
+        };
+
+        const renderLineSuggestion = (item) => {
+            const meta = [
+                item.code ? escapeHtml(item.code) : '',
+                `Grp ${escapeHtml(item.groupe_taxe)}`,
+                item.montant_default ? `${Number(item.montant_default).toLocaleString('fr-FR')} F` : '',
+            ].filter(Boolean).join(' · ');
+            return `<span>${escapeHtml(item.designation)}</span><span class="text-[10px] font-mono opacity-75">${meta}</span>`;
+        };
+
+        attachAutocomplete({
+            inputEl: codeInput,
+            field: 'ligne',
+            dropdownClass: 'w-72',
+            renderItem: renderLineSuggestion,
+            onSelect: onLineSuggestionSelect,
+        });
+
+        attachAutocomplete({
+            inputEl: desigInput,
+            field: 'ligne',
+            renderItem: renderLineSuggestion,
+            onSelect: onLineSuggestionSelect,
+        });
+
+        attachAutocomplete({
+            inputEl: ttcInput,
+            field: 'montant',
+            dropdownClass: 'w-44 right-0 left-auto',
+            getExtraParams: () => ({
+                code: codeInput.value.trim(),
+                designation: desigInput.value.trim(),
+            }),
+            renderItem: (m) => `<span class="font-mono">${Number(m.montant).toLocaleString('fr-FR')} F</span><span class="text-[10px] opacity-75">Utilisé ${m.freq}×</span>`,
+            onSelect: (m) => {
+                ttcInput.value = m.montant;
+                recalcTotals();
+            },
+        });
+
         recalcTotals();
     };
 
@@ -625,7 +706,47 @@
     window.updateLivePreview = function() {
         const p = collectPayload();
         const fmt = n => n.toLocaleString('fr-FR') + ' F';
-        const suffix = p.categorie === 'SURESTARIES' ? ' (SURESTARIES)' : '';
+        const activeLines = p.lignes.filter(l => l.designation && l.montant_ttc > 0);
+        const ordLines = activeLines.filter(l => !isSurestarieLine(l));
+        const surLines = activeLines.filter(l => isSurestarieLine(l));
+
+        let modeLabel = 'Ordinaire';
+        let suffix = '';
+        let facCount = 0;
+        const countForLot = (lot) => {
+            if (!lot.length) return 0;
+            if (!p.split_cosco) return 1;
+            const hasAgl = lot.some(l => l.part === 'AGL');
+            const hasCos = lot.some(l => l.part === 'COSCO');
+            return (hasAgl ? 1 : 0) + (hasCos ? 1 : 0);
+        };
+
+        if (ordLines.length && surLines.length) {
+            modeLabel = 'Mixte (Ord. + Sur.)';
+            suffix = ' (MIXTE)';
+            facCount = countForLot(ordLines) + countForLot(surLines);
+        } else if (surLines.length || p.categorie === 'SURESTARIES') {
+            modeLabel = 'Surestaries';
+            suffix = ' (SURESTARIES)';
+            facCount = countForLot(surLines.length ? surLines : activeLines);
+        } else {
+            modeLabel = 'Ordinaire';
+            suffix = '';
+            facCount = countForLot(ordLines);
+        }
+
+        const modeBadge = document.getElementById('pvModeBadge');
+        if (modeBadge) {
+            modeBadge.textContent = facCount > 0 ? `${modeLabel} · ${facCount} fac.` : modeLabel;
+            modeBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded border ' + (
+                modeLabel.startsWith('Mixte')
+                    ? 'bg-amber-50 text-amber-900 border-amber-300'
+                    : modeLabel === 'Surestaries'
+                        ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+            );
+        }
+
         document.getElementById('pvBlTitle').textContent = (p.numero_bl ? p.numero_bl.toUpperCase() : 'NOUVEAU DOSSIER') + suffix;
         document.getElementById('pvEntityBadge').textContent = p.split_cosco ? 'COSCO & AGL' : p.entity;
         document.getElementById('pvClientNom').textContent = p.client_nom ? p.client_nom.toUpperCase() : 'CLIENT NON RENSEIGNE';
@@ -637,7 +758,6 @@
         document.getElementById('pvVesselInfo').textContent = vesselParts.join(' | ');
 
         const tbody = document.getElementById('pvLinesBody');
-        const activeLines = p.lignes.filter(l => l.designation && l.montant_ttc > 0);
         if (activeLines.length === 0) {
             tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400 italic">Saisissez les montants à gauche pour voir le détail</td></tr>';
         } else {
