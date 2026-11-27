@@ -235,9 +235,9 @@
 
 <script>
 (function() {
-    const PRESETS = {{ presets_json|safe }};
-    const CLIENTS = {{ clients_json|safe }};
-    const TOP_AMOUNTS = {{ top_amounts_json|safe }};
+    const PRESETS = {{ presets_json|default:"{}"|safe }};
+    const CLIENTS = {{ clients_json|default:"[]"|safe }};
+    const TOP_AMOUNTS = {{ top_amounts_json|default:"{}"|safe }};
     const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
     const VILLE_PAYS = {
