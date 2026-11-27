@@ -2,7 +2,7 @@
 import json
 from django.test import Client as HttpClient, TestCase
 from apps.core.models import Utilisateur
-from apps.invoices.models import Client, Facture
+from apps.invoices.models import Client, Facture, LigneFacture
 
 
 class FacturesNouvelleTests(TestCase):
@@ -161,3 +161,65 @@ class FacturesNouvelleTests(TestCase):
         r_unknown = self.http.get("/factures/nouvelle?suggest=inconnu&q=abc")
         self.assertEqual(r_unknown.status_code, 200)
         self.assertEqual(r_unknown.json()["suggestions"], [])
+
+    def test_post_saisie_manuelle_mixte_cosco_quatre_factures(self) -> None:
+        payload = {
+            "numero_bl": "COSU88880001",
+            "categorie": "ORDINAIRE",
+            "entity": "COSCO",
+            "split_cosco": True,
+            "type_facture": "FV",
+            "mode_paiement": "VIREMENT",
+            "taux_aib": 0,
+            "client_nom": "CLIENT MIXTE BENIN",
+            "client_adresse": "COTONOU",
+            "lignes": [
+                {"code": "ECHBL", "designation": "ECHANGE BL & DIVERS (AGL)", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 59000},
+                {"code": "ECHBC", "designation": "ECHANGE BL A REVERSER (COSCO)", "groupe_taxe": "B", "part": "COSCO", "montant_ttc": 23600},
+                {"code": "SUR-AGL", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 11800},
+                {"code": "SUR-COS", "designation": "SURESTARIES (COMPTE COSCO)", "groupe_taxe": "B", "part": "COSCO", "montant_ttc": 118000},
+            ],
+        }
+        resp = self.http.post("/factures/nouvelle", data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data["success"])
+        self.assertEqual(len(data["created"]), 4)
+        refs = {c["ref"] for c in data["created"]}
+        self.assertEqual(
+            refs,
+            {"COSU88880001-AGL", "COSU88880001-COSCO", "COSU88880001-SUR-AGL", "COSU88880001-SUR-COSCO"},
+        )
+
+    def test_autocomplete_suggestions_ligne_et_montant(self) -> None:
+        fac = Facture.objects.create(
+            reference_dossier="GOSU77770001",
+            numero_bl="GOSU77770001",
+            entity="AGL",
+            client_nom="CLIENT LIGNE",
+            cree_par=self.user,
+        )
+        LigneFacture.objects.create(
+            facture=fac,
+            numero_ligne=1,
+            code="ECHBL",
+            designation="ECHANGE BL & DIVERS",
+            groupe_taxe="B",
+            prix_unitaire_ttc=59000,
+            quantite=1,
+            total_ligne_ttc=59000,
+        )
+
+        r_ln = self.http.get("/factures/nouvelle?suggest=ligne&q=echbl")
+        self.assertEqual(r_ln.status_code, 200)
+        s_ln = r_ln.json()["suggestions"]
+        self.assertGreaterEqual(len(s_ln), 1)
+        self.assertEqual(s_ln[0]["code"], "ECHBL")
+        self.assertEqual(s_ln[0]["montant_default"], 59000)
+
+        r_mt = self.http.get("/factures/nouvelle?suggest=montant&code=ECHBL")
+        self.assertEqual(r_mt.status_code, 200)
+        s_mt = r_mt.json()["suggestions"]
+        self.assertEqual(len(s_mt), 1)
+        self.assertEqual(s_mt[0]["montant"], 59000)
+        self.assertEqual(s_mt[0]["freq"], 1)
