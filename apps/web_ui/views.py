@@ -1214,8 +1214,9 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             catalogue_std = [
                 {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "AGL", "montant_default": 6750},
                 {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "COSCO", "montant_default": 3389},
-                {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "part": "AGL", "montant_default": 33383},
-                {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "part": "COSCO", "montant_default": 27547},
+                {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "part": "AGL", "montant_default": 33383},
+                {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "part": "COSCO", "montant_default": 27547},
+                {"code": "ADMIN-DOCS", "designation": "ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
                 {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "part": "AGL", "montant_default": 3000},
                 {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
                 {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
@@ -1575,15 +1576,15 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
 
     presets = {
         "ORDINAIRE_SIMPLE": [
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
+            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
             {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750), "part": "AGL"},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000), "part": "AGL"},
         ],
         "ORDINAIRE_COSCO": [
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
+            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
             {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-AGL", 8983), "part": "AGL"},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000), "part": "AGL"},
-            {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-COS", 27547), "part": "COSCO"},
+            {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-COS", 27547), "part": "COSCO"},
             {"code": "REC-LET-COS", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-COS", 8982), "part": "COSCO"},
             {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS-COS", 3389), "part": "COSCO"},
         ],
@@ -1597,7 +1598,8 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
         ],
         "CATALOGUE": [
             {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750)},
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383)},
+            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383)},
+            {"code": "ADMIN-DOCS", "designation": "ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000)},
             {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "montant_ttc": 0},
