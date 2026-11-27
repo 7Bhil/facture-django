@@ -100,28 +100,27 @@
             <!-- 2. Client & Données maritimes (toujours en gras) -->
             <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
-                    <div class="sm:col-span-5">
+                    <div class="sm:col-span-5 relative">
                         <label class="block font-bold text-slate-900 mb-1">Client *</label>
-                        <input type="text" id="f_client_nom" list="clientsDatalist" required placeholder="Nom ou raison sociale" onfocus="this.select()" oninput="updateLivePreview()" onchange="autofillClient(this.value)" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
-                        <datalist id="clientsDatalist"></datalist>
+                        <input type="text" id="f_client_nom" autocomplete="off" required placeholder="Nom ou raison sociale" onfocus="this.select()" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
                     </div>
-                    <div class="sm:col-span-3">
+                    <div class="sm:col-span-3 relative">
                         <label class="block font-bold text-slate-900 mb-1">IFU (13 chiffres)</label>
-                        <input type="text" id="f_client_ifu" maxlength="13" placeholder="Optionnel" onfocus="this.select()" oninput="onIfuInput()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        <input type="text" id="f_client_ifu" autocomplete="off" maxlength="13" placeholder="Optionnel" onfocus="this.select()" oninput="onIfuInput()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900">
                     </div>
-                    <div class="sm:col-span-4">
+                    <div class="sm:col-span-4 relative">
                         <label class="block font-bold text-slate-900 mb-1">Ville / Pays</label>
-                        <input type="text" id="f_client_adresse" placeholder="COTONOU, LAGOS, NIAMEY..." onfocus="this.select()" onblur="resolveCityCountry(this)" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        <input type="text" id="f_client_adresse" autocomplete="off" placeholder="COTONOU, LAGOS, NIAMEY..." onfocus="this.select()" onblur="resolveCityCountry(this)" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5 text-xs">
-                    <div>
+                    <div class="relative">
                         <label class="block font-bold text-slate-900 mb-1">Navire</label>
-                        <input type="text" id="f_nom_navire" placeholder="Ex: ILONA" onfocus="this.select()" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase">
+                        <input type="text" id="f_nom_navire" autocomplete="off" placeholder="Ex: ILONA" onfocus="this.select()" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
                     </div>
-                    <div>
+                    <div class="relative">
                         <label class="block font-bold text-slate-900 mb-1">Voyage</label>
-                        <input type="text" id="f_numero_voyage" placeholder="Ex: I009W" onfocus="this.select()" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase">
+                        <input type="text" id="f_numero_voyage" autocomplete="off" placeholder="Ex: I009W" onfocus="this.select()" oninput="updateLivePreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-slate-900">
                     </div>
                 </div>
             </div>
@@ -254,11 +253,185 @@
         'ACCRA': 'ACCRA/ GHANA',
     };
 
-    const datalist = document.getElementById('clientsDatalist');
-    CLIENTS.forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = c.nom;
-        datalist.appendChild(opt);
+    const SUGGEST_URL = "{% url 'web_ui:factures_nouvelle' %}";
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function attachAutocomplete({ inputId, field, getExtraParams, renderItem, onSelect }) {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+
+        const dropdown = document.createElement('div');
+        dropdown.className = 'hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100';
+        input.parentNode.appendChild(dropdown);
+
+        let items = [];
+        let activeIndex = -1;
+        let debounceTimer = null;
+        let controller = null;
+
+        function closeDropdown() {
+            dropdown.classList.add('hidden');
+            dropdown.innerHTML = '';
+            items = [];
+            activeIndex = -1;
+        }
+
+        function highlightActive() {
+            Array.from(dropdown.children).forEach((el, idx) => {
+                if (idx === activeIndex) {
+                    el.classList.add('bg-slate-900', 'text-white');
+                    el.classList.remove('hover:bg-slate-100', 'text-slate-900');
+                    el.scrollIntoView({ block: 'nearest' });
+                } else {
+                    el.classList.remove('bg-slate-900', 'text-white');
+                    el.classList.add('hover:bg-slate-100', 'text-slate-900');
+                }
+            });
+        }
+
+        function selectItem(idx) {
+            if (idx < 0 || idx >= items.length) return;
+            const chosen = items[idx];
+            closeDropdown();
+            onSelect(chosen);
+        }
+
+        function renderList(list) {
+            items = list || [];
+            activeIndex = -1;
+            if (items.length === 0) {
+                closeDropdown();
+                return;
+            }
+            dropdown.innerHTML = '';
+            items.forEach((item, idx) => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'w-full text-left px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100 transition flex flex-col gap-0.5';
+                row.innerHTML = renderItem(item);
+                row.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    selectItem(idx);
+                });
+                dropdown.appendChild(row);
+            });
+            dropdown.classList.remove('hidden');
+        }
+
+        async function fetchSuggestions() {
+            if (controller) controller.abort();
+            controller = new AbortController();
+            const params = new URLSearchParams({ suggest: field, q: input.value.trim() });
+            if (typeof getExtraParams === 'function') {
+                const extra = getExtraParams() || {};
+                Object.entries(extra).forEach(([k, v]) => {
+                    if (v) params.set(k, v);
+                });
+            }
+            try {
+                const res = await fetch(`${SUGGEST_URL}?${params.toString()}`, { signal: controller.signal });
+                if (!res.ok) return;
+                const data = await res.json();
+                renderList(data.suggestions || []);
+            } catch (err) {
+                if (err.name !== 'AbortError') closeDropdown();
+            }
+        }
+
+        function scheduleFetch() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(fetchSuggestions, 150);
+        }
+
+        input.addEventListener('input', scheduleFetch);
+        input.addEventListener('focus', scheduleFetch);
+        input.addEventListener('blur', () => setTimeout(closeDropdown, 120));
+        input.addEventListener('keydown', (e) => {
+            if (dropdown.classList.contains('hidden') || items.length === 0) return;
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeIndex = (activeIndex + 1) % items.length;
+                highlightActive();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIndex = (activeIndex - 1 + items.length) % items.length;
+                highlightActive();
+            } else if (e.key === 'Enter' && activeIndex >= 0) {
+                e.preventDefault();
+                selectItem(activeIndex);
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                closeDropdown();
+            }
+        });
+    }
+
+    attachAutocomplete({
+        inputId: 'f_client_nom',
+        field: 'client',
+        renderItem: (c) => {
+            const sub = [c.ifu ? `IFU: ${escapeHtml(c.ifu)}` : '', escapeHtml(c.adresse)].filter(Boolean).join(' · ');
+            return `<span>${escapeHtml(c.nom)}</span>${sub ? `<span class="text-[10px] font-mono opacity-75">${sub}</span>` : ''}`;
+        },
+        onSelect: (c) => {
+            document.getElementById('f_client_nom').value = c.nom || '';
+            if (c.ifu) document.getElementById('f_client_ifu').value = c.ifu;
+            if (c.adresse) document.getElementById('f_client_adresse').value = c.adresse;
+            updateLivePreview();
+        },
+    });
+
+    attachAutocomplete({
+        inputId: 'f_client_ifu',
+        field: 'ifu',
+        renderItem: (c) => {
+            const sub = [escapeHtml(c.nom), escapeHtml(c.adresse)].filter(Boolean).join(' · ');
+            return `<span class="font-mono">${escapeHtml(c.ifu)}</span>${sub ? `<span class="text-[10px] opacity-75">${sub}</span>` : ''}`;
+        },
+        onSelect: (c) => {
+            document.getElementById('f_client_ifu').value = c.ifu || '';
+            if (c.nom) document.getElementById('f_client_nom').value = c.nom;
+            if (c.adresse) document.getElementById('f_client_adresse').value = c.adresse;
+            updateLivePreview();
+        },
+    });
+
+    attachAutocomplete({
+        inputId: 'f_client_adresse',
+        field: 'ville',
+        renderItem: (v) => `<span>${escapeHtml(v)}</span>`,
+        onSelect: (v) => {
+            document.getElementById('f_client_adresse').value = v || '';
+            updateLivePreview();
+        },
+    });
+
+    attachAutocomplete({
+        inputId: 'f_nom_navire',
+        field: 'navire',
+        renderItem: (v) => `<span>${escapeHtml(v)}</span>`,
+        onSelect: (v) => {
+            document.getElementById('f_nom_navire').value = v || '';
+            updateLivePreview();
+        },
+    });
+
+    attachAutocomplete({
+        inputId: 'f_numero_voyage',
+        field: 'voyage',
+        getExtraParams: () => ({ navire: document.getElementById('f_nom_navire').value.trim() }),
+        renderItem: (v) => `<span class="font-mono">${escapeHtml(v)}</span>`,
+        onSelect: (v) => {
+            document.getElementById('f_numero_voyage').value = v || '';
+            updateLivePreview();
+        },
     });
 
     const quickAddSelect = document.getElementById('quickAddSelect');
