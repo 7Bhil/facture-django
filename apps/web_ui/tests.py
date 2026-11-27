@@ -2,7 +2,7 @@
 import json
 from django.test import Client as HttpClient, TestCase
 from apps.core.models import Utilisateur
-from apps.invoices.models import Facture
+from apps.invoices.models import Client, Facture
 
 
 class FacturesNouvelleTests(TestCase):
@@ -90,3 +90,74 @@ class FacturesNouvelleTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(resp_bl.status_code, 400)
+
+    def test_autocomplete_suggestions_client_ifu_ville_navire_voyage(self) -> None:
+        Client.objects.create(
+            nom="TRANS MD P/C",
+            ifu="3201500443711",
+            adresse="COTONOU/ BENIN",
+        )
+        Facture.objects.create(
+            reference_dossier="COSU100001",
+            numero_bl="COSU100001",
+            entity="COSCO",
+            client_nom="SOCOMAR SA",
+            client_ifu="3201900112233",
+            client_adresse="ABOMEY-CALAVI/ BENIN",
+            nom_navire="ILONA",
+            numero_voyage="I009W",
+            cree_par=self.user,
+        )
+        Facture.objects.create(
+            reference_dossier="COSU100002",
+            numero_bl="COSU100002",
+            entity="COSCO",
+            client_nom="AUTRE CLIENT",
+            client_ifu="3201900998877",
+            client_adresse="NIAMEY/ NIGER",
+            nom_navire="MSC ALINA",
+            numero_voyage="V999E",
+            cree_par=self.user,
+        )
+
+        # 1. Suggest client
+        r_client = self.http.get("/factures/nouvelle?suggest=client&q=trans")
+        self.assertEqual(r_client.status_code, 200)
+        s_client = r_client.json()["suggestions"]
+        self.assertEqual(len(s_client), 1)
+        self.assertEqual(s_client[0]["nom"], "TRANS MD P/C")
+        self.assertEqual(s_client[0]["ifu"], "3201500443711")
+        self.assertEqual(s_client[0]["adresse"], "COTONOU/ BENIN")
+
+        # 2. Suggest IFU
+        r_ifu = self.http.get("/factures/nouvelle?suggest=ifu&q=320190011")
+        self.assertEqual(r_ifu.status_code, 200)
+        s_ifu = r_ifu.json()["suggestions"]
+        self.assertEqual(len(s_ifu), 1)
+        self.assertEqual(s_ifu[0]["ifu"], "3201900112233")
+        self.assertEqual(s_ifu[0]["nom"], "SOCOMAR SA")
+        self.assertEqual(s_ifu[0]["adresse"], "ABOMEY-CALAVI/ BENIN")
+
+        # 3. Suggest ville (DB + standard)
+        r_ville = self.http.get("/factures/nouvelle?suggest=ville&q=benin")
+        self.assertEqual(r_ville.status_code, 200)
+        s_ville = r_ville.json()["suggestions"]
+        self.assertIn("ABOMEY-CALAVI/ BENIN", s_ville)
+        self.assertIn("COTONOU/ BENIN", s_ville)
+
+        # 4. Suggest navire
+        r_nav = self.http.get("/factures/nouvelle?suggest=navire&q=ilo")
+        self.assertEqual(r_nav.status_code, 200)
+        self.assertEqual(r_nav.json()["suggestions"], ["ILONA"])
+
+        # 5. Suggest voyage filtré en priorité par navire
+        r_voy = self.http.get("/factures/nouvelle?suggest=voyage&q=&navire=ILONA")
+        self.assertEqual(r_voy.status_code, 200)
+        s_voy = r_voy.json()["suggestions"]
+        self.assertGreaterEqual(len(s_voy), 2)
+        self.assertEqual(s_voy[0], "I009W")
+
+        # 6. Champ inconnu
+        r_unknown = self.http.get("/factures/nouvelle?suggest=inconnu&q=abc")
+        self.assertEqual(r_unknown.status_code, 200)
+        self.assertEqual(r_unknown.json()["suggestions"], [])
