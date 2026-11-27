@@ -1185,6 +1185,95 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                             break
             return JsonResponse({"suggestions": results[:limit]})
 
+        if suggest == "ligne":
+            catalogue_std = [
+                {"code": "ECHBL", "designation": "ECHANGE BL & DIVERS", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "ECHBC", "designation": "ECHANGE BL A REVERSER (COSCO)", "groupe_taxe": "B", "part": "COSCO", "montant_default": 0},
+                {"code": "LETGA", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "part": "AGL", "montant_default": 3000},
+                {"code": "ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
+                {"code": "ISPSL", "designation": "REDEVANCE ISPS ARMATEUR", "groupe_taxe": "F", "part": "COSCO", "montant_default": 0},
+                {"code": "SUR-DEB", "designation": "SURESTARIES (DEBOURS)", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
+                {"code": "SUR-COM", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+                {"code": "SUR-COS", "designation": "SURESTARIES (COMPTE COSCO)", "groupe_taxe": "B", "part": "COSCO", "montant_default": 0},
+                {"code": "SUR-AGL", "designation": "COMMISSION SUR SURESTARIES", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
+            ]
+            seen_ln: dict[tuple[str, str], dict[str, Any]] = {}
+            ln_qs = LigneFacture.objects.exclude(designation="").filter(total_ligne_ttc__gt=0)
+            if q:
+                ln_qs = ln_qs.filter(Q(code__icontains=q) | Q(designation__icontains=q))
+
+            top_db = (
+                ln_qs.values("code", "designation", "groupe_taxe")
+                .annotate(freq=Count("id"))
+                .order_by("-freq")[: limit * 3]
+            )
+            for row in top_db:
+                code_v = (row["code"] or "").strip().upper()
+                desig_v = (row["designation"] or "").strip().upper()
+                grp_v = (row["groupe_taxe"] or "B").strip().upper()
+                if grp_v not in ("A", "B", "F"):
+                    grp_v = "B"
+                key = (code_v, desig_v)
+                if key in seen_ln:
+                    continue
+                part_v = "COSCO" if ("COSCO" in desig_v or code_v in ("ECHBC", "ISPSL", "SUR-COS")) else "AGL"
+                top_amt = (
+                    LigneFacture.objects.filter(code=row["code"], designation=row["designation"], total_ligne_ttc__gt=0)
+                    .values("total_ligne_ttc")
+                    .annotate(c=Count("id"))
+                    .order_by("-c")
+                    .first()
+                )
+                seen_ln[key] = {
+                    "code": code_v,
+                    "designation": desig_v,
+                    "groupe_taxe": grp_v,
+                    "part": part_v,
+                    "montant_default": int(top_amt["total_ligne_ttc"]) if top_amt else 0,
+                }
+                if len(seen_ln) >= limit:
+                    break
+
+            q_up = q.upper()
+            if len(seen_ln) < limit:
+                for item in catalogue_std:
+                    if q_up and q_up not in item["code"] and q_up not in item["designation"]:
+                        continue
+                    key = (item["code"], item["designation"])
+                    if key not in seen_ln:
+                        seen_ln[key] = item
+                        if len(seen_ln) >= limit:
+                            break
+            return JsonResponse({"suggestions": list(seen_ln.values())[:limit]})
+
+        if suggest == "montant":
+            code_f = request.GET.get("code", "").strip()
+            desig_f = request.GET.get("designation", "").strip()
+            m_qs = LigneFacture.objects.filter(total_ligne_ttc__gt=0)
+            if code_f and desig_f:
+                m_qs = m_qs.filter(Q(code__iexact=code_f) | Q(designation__iexact=desig_f))
+            elif code_f:
+                m_qs = m_qs.filter(code__iexact=code_f)
+            elif desig_f:
+                m_qs = m_qs.filter(designation__icontains=desig_f)
+            else:
+                return JsonResponse({"suggestions": []})
+
+            top_amounts = (
+                m_qs.values("total_ligne_ttc")
+                .annotate(freq=Count("id"))
+                .order_by("-freq", "-total_ligne_ttc")[:5]
+            )
+            return JsonResponse({
+                "suggestions": [
+                    {"montant": int(r["total_ligne_ttc"]), "freq": r["freq"]}
+                    for r in top_amounts
+                ]
+            })
+
         return JsonResponse({"suggestions": []})
 
     # Génération à la volée du Récap Excel avant enregistrement
@@ -1327,24 +1416,46 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             total_ttc = ht_sum + tva_sum + debours_sum + aib_val
             return ht_sum, tva_sum, debours_sum, aib_val, total_ttc
 
-        is_sur = categorie == "SURESTARIES"
-        factures_to_create: list[tuple[str, str, list[dict[str, Any]]]] = []
+        def is_surestarie_line(ln: dict[str, Any]) -> bool:
+            c_up = (ln.get("code") or "").strip().upper()
+            d_up = (ln.get("designation") or "").strip().upper()
+            if c_up.startswith("SUR") or c_up == "SRV-SUR":
+                return True
+            return any(kw in d_up for kw in ("SURESTARIE", "DETENTION", "DEMURRAGE"))
 
-        if split_cosco:
-            agl_lines = [ln for ln in parsed_lignes if ln["part"] == "AGL"]
-            cosco_lines = [ln for ln in parsed_lignes if ln["part"] == "COSCO"]
-            if not agl_lines or not cosco_lines:
-                return JsonResponse(
-                    {"success": False, "error": "En mode scission COSCO, renseignez au moins une ligne AGL et une ligne COSCO."},
-                    status=400,
-                )
-            ref_agl = f"{numero_bl}-SUR-AGL" if is_sur else f"{numero_bl}-AGL"
-            ref_cosco = f"{numero_bl}-SUR-COSCO" if is_sur else f"{numero_bl}-COSCO"
-            factures_to_create.append(("AGL", ref_agl, agl_lines))
-            factures_to_create.append(("COSCO", ref_cosco, cosco_lines))
-        else:
-            ref_unique = f"{numero_bl}-SUR" if is_sur else numero_bl
-            factures_to_create.append((entity, ref_unique, parsed_lignes))
+        ord_lines = [ln for ln in parsed_lignes if not is_surestarie_line(ln)]
+        sur_lines = [ln for ln in parsed_lignes if is_surestarie_line(ln)]
+
+        # Si l'utilisateur a forcé SURESTARIES sans mots-clés explicites dans les lignes
+        if not sur_lines and categorie == "SURESTARIES":
+            sur_lines = ord_lines
+            ord_lines = []
+
+        factures_to_create: list[tuple[str, str, list[dict[str, Any]]]] = []
+        lots: list[tuple[bool, list[dict[str, Any]]]] = []
+        if ord_lines:
+            lots.append((False, ord_lines))
+        if sur_lines:
+            lots.append((True, sur_lines))
+
+        for is_sur_lot, lot_lines in lots:
+            if split_cosco:
+                agl_lines = [ln for ln in lot_lines if ln["part"] == "AGL"]
+                cosco_lines = [ln for ln in lot_lines if ln["part"] == "COSCO"]
+                if len(lots) == 1 and (not agl_lines or not cosco_lines):
+                    return JsonResponse(
+                        {"success": False, "error": "En mode scission COSCO, renseignez au moins une ligne AGL et une ligne COSCO."},
+                        status=400,
+                    )
+                if agl_lines:
+                    ref_agl = f"{numero_bl}-SUR-AGL" if is_sur_lot else f"{numero_bl}-AGL"
+                    factures_to_create.append(("AGL", ref_agl, agl_lines))
+                if cosco_lines:
+                    ref_cosco = f"{numero_bl}-SUR-COSCO" if is_sur_lot else f"{numero_bl}-COSCO"
+                    factures_to_create.append(("COSCO", ref_cosco, cosco_lines))
+            else:
+                ref_unique = f"{numero_bl}-SUR" if is_sur_lot else numero_bl
+                factures_to_create.append((entity, ref_unique, lot_lines))
 
         created_items: list[dict[str, Any]] = []
         try:
