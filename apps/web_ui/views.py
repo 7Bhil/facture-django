@@ -1221,7 +1221,7 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 {"code": "COMM", "designation": "Commission", "groupe_taxe": "B", "part": "AGL", "montant_default": 118},
                 {"code": "COMM-FISC", "designation": "Commission/Timbre Fiscal", "groupe_taxe": "B", "part": "AGL", "montant_default": 305},
                 {"code": "CGUP", "designation": "Frais Sydonia / GUP", "groupe_taxe": "B", "part": "AGL", "montant_default": 1015},
-                {"code": "REC-LET", "designation": "Lettre de garantie", "groupe_taxe": "B", "part": "AGL", "montant_default": 17965},
+                {"code": "REC-LET", "designation": "Lettre de garantie", "groupe_taxe": "B", "part": "AGL", "montant_default": 17966},
                 {"code": "REC-LET-COS", "designation": "Lettre de garantie", "groupe_taxe": "B", "part": "COSCO", "montant_default": 8982},
                 {"code": "REC-REC", "designation": "Rectification de Manifeste", "groupe_taxe": "B", "part": "AGL", "montant_default": 43118},
                 {"code": "CNCB", "designation": "Redevance CNCB", "groupe_taxe": "F", "part": "AGL", "montant_default": 7856},
