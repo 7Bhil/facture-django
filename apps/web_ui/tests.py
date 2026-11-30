@@ -333,3 +333,41 @@ class FacturesNouvelleTests(TestCase):
         )
         self.assertEqual(r_login.status_code, 302)
         self.assertFalse(r_login["Location"].startswith("https://evil.example"))
+
+    def test_duplicate_invoice_requires_confirmation_then_saves(self) -> None:
+        """Verifie le flux confirmation doublon : 409 requires_confirmation, puis force_overwrite=True."""
+        payload = {
+            "numero_bl": "GOSU77779999",
+            "categorie": "ORDINAIRE",
+            "entity": "AGL",
+            "split_cosco": False,
+            "type_facture": "FV",
+            "mode_paiement": "ESPECES",
+            "client_nom": "CLIENT DOUBLON",
+            "lignes": [{"code": "REC-ECH", "designation": "Echange Connaissement", "groupe_taxe": "B", "montant_ttc": 59000}],
+        }
+        r1 = self.http.post("/factures/nouvelle", data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(r1.status_code, 200)
+
+        # 2e envoi sans confirmation -> 409 avec requires_confirmation=True
+        payload["lignes"][0]["montant_ttc"] = 118000
+        r2 = self.http.post("/factures/nouvelle", data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(r2.status_code, 409)
+        d2 = r2.json()
+        self.assertTrue(d2.get("requires_confirmation"))
+        self.assertEqual(len(d2["existing"]), 1)
+        self.assertEqual(d2["existing"][0]["action"], "replace")
+
+        # 3e envoi avec confirmation utilisateur (force_overwrite=True) -> remplace le brouillon
+        payload["force_overwrite"] = True
+        r3 = self.http.post("/factures/nouvelle", data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(r3.status_code, 200)
+        fac = Facture.objects.get(reference_dossier="GOSU77779999")
+        self.assertEqual(fac.montant_ttc, 118000)
+
+        # Si la facture est deja NORMALISE, force_overwrite=True cree une version -V2 sans toucher la certifiee
+        fac.statut = Facture.STATUT_NORMALISE
+        fac.save(update_fields=["statut"])
+        r4 = self.http.post("/factures/nouvelle", data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(r4.status_code, 200)
+        self.assertTrue(Facture.objects.filter(reference_dossier="GOSU77779999-V2", statut=Facture.STATUT_BROUILLON).exists())

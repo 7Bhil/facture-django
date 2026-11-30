@@ -1580,6 +1580,37 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
         if not factures_to_create:
             return JsonResponse({"success": False, "error": "Aucune facture exploitable n'a pu être générée."}, status=400)
 
+        force_overwrite = bool(body.get("force_overwrite", False))
+
+        # Detection prealable des doublons pour informer l'utilisateur et demander confirmation
+        existing_conflicts: list[dict[str, Any]] = []
+        for ent, ref_dossier, _lines in factures_to_create:
+            ex = Facture.objects.filter(
+                entity=ent,
+                reference_dossier=ref_dossier,
+                type_facture=type_facture,
+            ).first()
+            if ex:
+                is_mutable = ex.statut in (Facture.STATUT_BROUILLON, Facture.STATUT_REJETE)
+                existing_conflicts.append({
+                    "ref": ex.reference_dossier,
+                    "entity": ex.entity,
+                    "statut": ex.statut,
+                    "ttc": ex.montant_ttc,
+                    "action": "replace" if is_mutable else "new_version",
+                })
+
+        if existing_conflicts and not force_overwrite:
+            return JsonResponse(
+                {
+                    "success": False,
+                    "requires_confirmation": True,
+                    "error": f"Une facture existe déjà en base pour la référence {numero_bl}. Confirmez pour enregistrer quand même.",
+                    "existing": existing_conflicts,
+                },
+                status=409,
+            )
+
         created_items: list[dict[str, Any]] = []
         try:
             with transaction.atomic():
@@ -1596,32 +1627,77 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
 
                 for ent, ref_dossier, lines in factures_to_create:
                     ht, tva, debours, aib_val, total_ttc = build_totals(lines)
-                    fac = Facture.objects.create(
-                        reference_dossier=ref_dossier,
+                    existing_fac = Facture.objects.select_for_update().filter(
                         entity=ent,
+                        reference_dossier=ref_dossier,
                         type_facture=type_facture,
-                        statut=Facture.STATUT_BROUILLON,
-                        client=client_obj,
-                        client_nom=client_nom,
-                        client_ifu=client_ifu or None,
-                        client_adresse=client_adresse,
-                        client_contact=client_contact or None,
-                        nom_navire=nom_navire or None,
-                        numero_voyage=numero_voyage or None,
-                        date_arrivee=date_arrivee or None,
-                        numero_bl=numero_bl,
-                        code_mecef_origine=code_mecef_origine or None,
-                        montant_ht=ht,
-                        montant_tva=tva,
-                        montant_debours=debours,
-                        montant_aib=aib_val,
-                        montant_ttc=total_ttc,
-                        taux_aib=taux_aib,
-                        mode_paiement=mode_paiement,
-                        fichier_source="SAISIE_MANUELLE",
-                        payload_recap=payload_recap_to_save,
-                        cree_par=request.user,
-                    )
+                    ).first()
+
+                    target_ref = ref_dossier
+                    if existing_fac and existing_fac.statut in (Facture.STATUT_BROUILLON, Facture.STATUT_REJETE):
+                        # Remplacement propre du brouillon/rejet apres confirmation utilisateur
+                        existing_fac.statut = Facture.STATUT_BROUILLON
+                        existing_fac.motif_rejet = None
+                        existing_fac.client = client_obj
+                        existing_fac.client_nom = client_nom
+                        existing_fac.client_ifu = client_ifu or None
+                        existing_fac.client_adresse = client_adresse
+                        existing_fac.client_contact = client_contact or None
+                        existing_fac.nom_navire = nom_navire or None
+                        existing_fac.numero_voyage = numero_voyage or None
+                        existing_fac.date_arrivee = date_arrivee or None
+                        existing_fac.numero_bl = numero_bl
+                        existing_fac.code_mecef_origine = code_mecef_origine or None
+                        existing_fac.montant_ht = ht
+                        existing_fac.montant_tva = tva
+                        existing_fac.montant_debours = debours
+                        existing_fac.montant_aib = aib_val
+                        existing_fac.montant_ttc = total_ttc
+                        existing_fac.taux_aib = taux_aib
+                        existing_fac.mode_paiement = mode_paiement
+                        existing_fac.fichier_source = "SAISIE_MANUELLE"
+                        existing_fac.payload_recap = payload_recap_to_save
+                        existing_fac.save()
+                        existing_fac.lignes.all().delete()
+                        fac = existing_fac
+                    else:
+                        if existing_fac:
+                            # Facture deja certifiee DGI : ne jamais l'ecraser, creer une version -V2 / -V3...
+                            v_idx = 2
+                            while Facture.objects.filter(
+                                entity=ent,
+                                reference_dossier=f"{ref_dossier}-V{v_idx}",
+                                type_facture=type_facture,
+                            ).exists():
+                                v_idx += 1
+                            target_ref = f"{ref_dossier}-V{v_idx}"
+
+                        fac = Facture.objects.create(
+                            reference_dossier=target_ref,
+                            entity=ent,
+                            type_facture=type_facture,
+                            statut=Facture.STATUT_BROUILLON,
+                            client=client_obj,
+                            client_nom=client_nom,
+                            client_ifu=client_ifu or None,
+                            client_adresse=client_adresse,
+                            client_contact=client_contact or None,
+                            nom_navire=nom_navire or None,
+                            numero_voyage=numero_voyage or None,
+                            date_arrivee=date_arrivee or None,
+                            numero_bl=numero_bl,
+                            code_mecef_origine=code_mecef_origine or None,
+                            montant_ht=ht,
+                            montant_tva=tva,
+                            montant_debours=debours,
+                            montant_aib=aib_val,
+                            montant_ttc=total_ttc,
+                            taux_aib=taux_aib,
+                            mode_paiement=mode_paiement,
+                            fichier_source="SAISIE_MANUELLE",
+                            payload_recap=payload_recap_to_save,
+                            cree_par=request.user,
+                        )
                     for idx_l, ln in enumerate(lines, start=1):
                         qty = Decimal(str(ln.get("quantite") or "1"))
                         line_ttc = int(ln["montant_ttc"])
