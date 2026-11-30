@@ -92,12 +92,25 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
             if amt <= 0:
                 continue
 
-            if code.startswith("SUR-DEB") or "TOTAL DEBOURS" in name or ("SURESTARIE" in name and grp != "B"):
+            if (
+                code.startswith("SUR-DEB")
+                or code.startswith("SUR-COS")
+                or "TOTAL DEBOURS" in name
+                or "TOTAL DÉBOURS" in name
+                or ("SURESTARIE" in name and grp != "B")
+            ):
                 sur_deb_val += amt
-            elif code.startswith("SUR-COM") or "TOTAL PRESTATIONS" in name or "COMMISSION SUR SURESTARIE" in name:
+            elif (
+                code.startswith("SUR-COM")
+                or code.startswith("SUR-AGL")
+                or "TOTAL PRESTATIONS" in name
+                or "COMMISSION SUR SURESTARIE" in name
+            ):
                 sur_prest_ht += round(amt / 1.18, 2) if grp == "B" else amt
             elif "ISPS" in code or "ISPS" in name:
                 isps_val += amt
+            elif "COMM-FISC" in code or "COMTF" in code or "COMMISSION/TIMBRE" in name or "COMMISSION FISCALE" in name or "COMMISSION TIMBRE" in name:
+                comm_fisc_val += amt
             elif "STAM" in code or "TIMBRE" in name:
                 timbre_val += amt
             elif "CNCB" in code or "CNCB" in name:
@@ -112,8 +125,6 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
                 admin_val += amt
             elif "CGUP" in code or "SYDONIA" in code or "SYDONIA" in name or "GUP" in name:
                 sydonia_val += amt
-            elif "COMM-FISC" in code or "COMTF" in code or "COMMISSION/TIMBRE" in name or "COMMISSION FISCALE" in name or "COMMISSION TIMBRE" in name:
-                comm_fisc_val += amt
             elif "COMM" in code or "COMMISSION" in name:
                 comm_val += amt
             elif "ECH" in code or "ECHANGE" in name or "ÉCHANGE" in name:
