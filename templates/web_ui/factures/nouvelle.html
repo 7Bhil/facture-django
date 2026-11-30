@@ -144,7 +144,7 @@
                     <table class="min-w-full divide-y divide-slate-200 text-xs">
                         <thead class="bg-slate-50 text-slate-600 font-semibold">
                             <tr>
-                                <th class="px-1.5 py-1.5 text-left w-20">Code</th>
+                                <th class="px-1 py-1.5 w-7" title="Glisser pour réordonner"></th>
                                 <th class="px-1.5 py-1.5 text-left">Désignation</th>
                                 <th class="px-1.5 py-1.5 text-left w-24">Groupe</th>
                                 <th class="px-1.5 py-1.5 text-left w-24 col-part hidden">Compte</th>
@@ -575,19 +575,73 @@
         onModeChange();
     };
 
+    let draggedRow = null;
+
+    function initRowDragAndDrop(tr) {
+        const handle = tr.querySelector('.drag-handle');
+        handle.addEventListener('mousedown', () => { tr.draggable = true; });
+        handle.addEventListener('mouseup', () => { tr.draggable = false; });
+
+        tr.addEventListener('dragstart', (e) => {
+            draggedRow = tr;
+            tr.classList.add('opacity-40', 'bg-slate-100');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', '');
+        });
+
+        tr.addEventListener('dragend', () => {
+            tr.draggable = false;
+            tr.classList.remove('opacity-40', 'bg-slate-100');
+            document.querySelectorAll('#linesTableBody .line-row').forEach(r => {
+                r.classList.remove('border-t-2', 'border-b-2', 'border-slate-900');
+            });
+            draggedRow = null;
+            updateLivePreview();
+        });
+
+        tr.addEventListener('dragover', (e) => {
+            if (!draggedRow || draggedRow === tr) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const rect = tr.getBoundingClientRect();
+            const isAbove = (e.clientY - rect.top) < (rect.height / 2);
+            document.querySelectorAll('#linesTableBody .line-row').forEach(r => {
+                r.classList.remove('border-t-2', 'border-b-2', 'border-slate-900');
+            });
+            tr.classList.add(isAbove ? 'border-t-2' : 'border-b-2', 'border-slate-900');
+        });
+
+        tr.addEventListener('drop', (e) => {
+            if (!draggedRow || draggedRow === tr) return;
+            e.preventDefault();
+            const tbody = document.getElementById('linesTableBody');
+            const rect = tr.getBoundingClientRect();
+            const isAbove = (e.clientY - rect.top) < (rect.height / 2);
+            if (isAbove) {
+                tbody.insertBefore(draggedRow, tr);
+            } else {
+                tbody.insertBefore(draggedRow, tr.nextSibling);
+            }
+            updateLivePreview();
+        });
+    }
+
     window.addLineRow = function(line = {}) {
         const split = document.getElementById('f_split_cosco').checked;
         const tr = document.createElement('tr');
-        tr.className = 'line-row';
+        tr.className = 'line-row transition-colors';
         tr.innerHTML = `
-            <td class="px-1.5 py-1">
-                <div class="relative">
-                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-code w-full px-2 py-1 border border-slate-300 rounded font-mono font-bold text-slate-900 uppercase" value="${line.code || ''}" placeholder="CODE">
-                </div>
+            <td class="px-1 py-1 text-center align-middle">
+                <input type="hidden" class="ln-code" value="${escapeHtml(line.code || '')}">
+                <button type="button" class="drag-handle cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 p-1 rounded" title="Glisser pour déplacer la ligne">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M7 4a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm6 0a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM7 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm6 0a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM7 13a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm6 0a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/>
+                    </svg>
+                </button>
             </td>
             <td class="px-1.5 py-1">
                 <div class="relative">
-                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-bold text-slate-900 uppercase" value="${line.designation || ''}" placeholder="Libellé">
+                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-bold text-slate-900 uppercase" value="${escapeHtml(line.designation || '')}" placeholder="Libellé">
                 </div>
             </td>
             <td class="px-1.5 py-1">
@@ -615,6 +669,7 @@
             </td>
         `;
         document.getElementById('linesTableBody').appendChild(tr);
+        initRowDragAndDrop(tr);
 
         const codeInput = tr.querySelector('.ln-code');
         const desigInput = tr.querySelector('.ln-desig');
@@ -641,14 +696,6 @@
             ].filter(Boolean).join(' · ');
             return `<span>${escapeHtml(item.designation)}</span><span class="text-[10px] font-mono opacity-75">${meta}</span>`;
         };
-
-        attachAutocomplete({
-            inputEl: codeInput,
-            field: 'ligne',
-            dropdownClass: 'w-72',
-            renderItem: renderLineSuggestion,
-            onSelect: onLineSuggestionSelect,
-        });
 
         attachAutocomplete({
             inputEl: desigInput,
