@@ -223,3 +223,77 @@ class FacturesNouvelleTests(TestCase):
         self.assertEqual(len(s_mt), 1)
         self.assertEqual(s_mt[0]["montant"], 59000)
         self.assertEqual(s_mt[0]["freq"], 1)
+
+    def test_manual_mixed_invoice_recap_excel_fidelity(self) -> None:
+        """Verifie cellule par cellule le Recap Excel genere depuis une saisie manuelle mixte."""
+        import io
+        import openpyxl
+
+        payload = {
+            "numero_bl": "COSU6502830980",
+            "categorie": "ORDINAIRE",
+            "entity": "COSCO",
+            "split_cosco": True,
+            "type_facture": "FV",
+            "mode_paiement": "ESPECES",
+            "client_nom": "DOVI COMPANY",
+            "client_adresse": "COTONOU/ BENIN",
+            "lignes": [
+                {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "COSCO", "montant_ttc": 3694},
+                {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 23954},
+                {"code": "ADMIN-DOCS", "designation": "ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 3593},
+                {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 3000},
+                {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 118},
+                {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 305},
+                {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 1015},
+                {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 17965},
+                {"code": "REC-REC", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 43117},
+                {"code": "DTMFL", "designation": "REDEVANCE DTMFL", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 19640},
+                {"code": "CNCB", "designation": "REDEVANCE CNCB", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 7856},
+                {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 577000},
+                {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 25965},
+            ],
+        }
+
+        expected_cells = {
+            "C6": 3694,
+            "C7": 20300,
+            "C8": 3044.92,
+            "C9": 3000,
+            "C12": 118,
+            "C13": 305,
+            "C14": 1015,
+            "C25": 17965,
+            "C26": 43117,
+            "C27": 7856,
+            "C28": 19640,
+            "N6": 577000,
+            "N20": 22004.24,
+        }
+
+        # 1. Telechargement direct avant enregistrement (?action=recap)
+        r_direct = self.http.post(
+            "/factures/nouvelle?action=recap",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(r_direct.status_code, 200)
+        ws_direct = openpyxl.load_workbook(io.BytesIO(r_direct.content)).active
+        for cell, expected in expected_cells.items():
+            self.assertAlmostEqual(float(ws_direct[cell].value), expected, places=2, msg=f"Direct {cell}")
+
+        # 2. Enregistrement en base puis telechargement depuis /api/invoices/<id>/recap
+        r_save = self.http.post(
+            "/factures/nouvelle",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(r_save.status_code, 200)
+        created = r_save.json()["created"]
+        agl_id = next(c["id"] for c in created if c["ref"].endswith("-AGL"))
+
+        r_saved = self.http.get(f"/api/invoices/{agl_id}/recap")
+        self.assertEqual(r_saved.status_code, 200)
+        ws_saved = openpyxl.load_workbook(io.BytesIO(r_saved.content)).active
+        for cell, expected in expected_cells.items():
+            self.assertAlmostEqual(float(ws_saved[cell].value), expected, places=2, msg=f"Saved {cell}")
