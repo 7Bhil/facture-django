@@ -77,7 +77,8 @@ def require_unlock(view_func: Callable[..., Any]) -> Callable[..., Any]:
     @wraps(view_func)
     def _wrapped(request: Request, *args: Any, **kwargs: Any) -> Any:
         unlock_code = get_unlock_code()
-        if not unlock_code:
+        is_auth_user = bool(request.user and request.user.is_authenticated)
+        if not unlock_code and not is_auth_user:
             return JsonResponse(
                 {
                     "success": False,
