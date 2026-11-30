@@ -715,7 +715,8 @@
             if (n29 > 0) { out.push({ designation: 'Commission sur Surestaries (Compte AGL)', part: 'SUR-AGL', groupe_taxe: 'B', montant_ttc: n29 }); surAgl++; }
             if (n15 > 0) { out.push({ designation: 'Surestaries / Détention (P/C COSCO)', part: 'SUR-COSCO', groupe_taxe: 'B', montant_ttc: n15 }); surCos++; }
         } else {
-            const h6 = Math.round(c7 + c8 + prestTtc);
+            // Onglet GSL/Autres de recap1.xlsx : C7 (Echange) et C8 (Admin Docs) sont saisis en HT (+18% via C11)
+            const h6 = Math.round((c7 + c8) * 1.18 + prestTtc);
             if (h6 > 0) { out.push({ designation: 'Echange BL & Divers', part: '', groupe_taxe: 'B', montant_ttc: h6 }); ordAgl++; }
             if (c6 > 0) { out.push({ designation: 'Redevance ISPS', part: '', groupe_taxe: 'F', montant_ttc: Math.round(c6) }); ordAgl++; }
             if (c9 > 0) { out.push({ designation: 'Timbre Fiscal', part: '', groupe_taxe: 'F', montant_ttc: Math.round(c9) }); ordAgl++; }
@@ -790,8 +791,12 @@
     }
 
     window.addLineRow = function(line = {}) {
+        const isCosco = document.getElementById('f_split_cosco').checked;
         const cat = classifyLineJS(line);
-        const isHtInput = ['COMM', 'COMM_TIMBRE', 'SYDONIA', 'SUR_DEB', 'SUR_PREST'].includes(cat);
+        const htCats = isCosco
+            ? ['COMM', 'COMM_TIMBRE', 'SYDONIA', 'SUR_DEB', 'SUR_PREST']
+            : ['ECHANGE', 'ADMIN_DOCS', 'COMM', 'COMM_TIMBRE', 'SYDONIA', 'SUR_DEB', 'SUR_PREST'];
+        const isHtInput = htCats.includes(cat);
         const tr = document.createElement('tr');
         tr.className = 'line-row transition-colors';
         tr.innerHTML = `

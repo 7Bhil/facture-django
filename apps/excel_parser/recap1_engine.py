@@ -191,8 +191,8 @@ def compute_recap1_from_manual_lines(
     n28_tva_prest = round(n20_sur_prest_ht * 0.18, 2)
     n29_stotal2 = round_std(n20_sur_prest_ht + n28_tva_prest)
 
-    c7_ech_ht = round(c7_ech_ttc / 1.18, 2) if c7_ech_ttc > 0 else 0.0
-    c8_admin_ht = round(c8_admin_ttc / 1.18, 2) if c8_admin_ttc > 0 else 0.0
+    c7_ech_ht = round(c7_ech_ttc / 1.18, 2) if (is_cosco and c7_ech_ttc > 0) else round(c7_ech_ttc, 2)
+    c8_admin_ht = round(c8_admin_ttc / 1.18, 2) if (is_cosco and c8_admin_ttc > 0) else round(c8_admin_ttc, 2)
 
     # Formules exactes recap1.xlsx -> sous-factures DGI
     ord_agl_lines: list[dict[str, Any]] = []
@@ -358,8 +358,9 @@ def compute_recap1_from_manual_lines(
         c30 = round_std(c25_lettre_ttc + c26_rectif_ttc + c27_cncb + c28_dtmfl)
         total_gauche = c19 + c30
     else:
-        # GSL / MUO / MOLCC / Tramp / SOCOPAO (ou lignes simples AGL)
-        h6_echange = round_std(c7_ech_ttc + c8_admin_ttc + prest_ttc)
+        # GSL / MUO / MOLCC / Tramp / SOCOPAO : dans recap1.xlsx, C7 (Echange) et C8 (Admin Docs) sont en HT (+18% via C11)
+        c11_tva = round((c7_ech_ht + c8_admin_ht) * 0.18, 2)
+        h6_echange = round_std(c7_ech_ht + c8_admin_ht + c11_tva + prest_ttc)
         if h6_echange > 0:
             ord_agl_lines.append({
                 "code": "REC-ECH",
