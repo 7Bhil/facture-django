@@ -1576,46 +1576,42 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
     clients_recents = list(Client.objects.order_by("-updated_at").values("nom", "ifu", "adresse", "contact")[:50])
     top_amounts_map = get_top_amounts_by_code()
 
-    def top_amt(code: str, fallback: int = 0) -> int:
-        entries = top_amounts_map.get(code.upper())
-        return entries[0]["montant"] if entries else fallback
-
     presets = {
         "ORDINAIRE_SIMPLE": [
-            {"code": "REC-ECH", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH", 56930), "part": "AGL"},
-            {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750), "part": "AGL"},
-            {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000), "part": "AGL"},
+            {"code": "REC-ECH", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
         ],
         "ORDINAIRE_COSCO": [
-            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-AGL", 33383), "part": "AGL"},
-            {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-AGL", 8983), "part": "AGL"},
-            {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000), "part": "AGL"},
-            {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH-COS", 27547), "part": "COSCO"},
-            {"code": "REC-LET-COS", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET-COS", 8982), "part": "COSCO"},
-            {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS-COS", 3389), "part": "COSCO"},
+            {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-ECH-COS", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
+            {"code": "REC-LET-COS", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
+            {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": 0, "part": "COSCO"},
         ],
         "SURESTARIES_SIMPLE": [
-            {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": top_amt("SUR-DEB", 0), "part": "AGL"},
-            {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": top_amt("SUR-COM", 0), "part": "AGL"},
+            {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
         ],
         "SURESTARIES_COSCO": [
-            {"code": "SUR-COS", "designation": "TOTAL DEBOURS", "groupe_taxe": "B", "montant_ttc": top_amt("SUR-COS", 99120), "part": "COSCO"},
-            {"code": "SUR-AGL", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": top_amt("SUR-AGL", 16260), "part": "AGL"},
+            {"code": "SUR-COS", "designation": "TOTAL DEBOURS", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
+            {"code": "SUR-AGL", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
         ],
         "CATALOGUE": [
-            {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": top_amt("REC-ISPS", 6750)},
-            {"code": "REC-ECH", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": top_amt("REC-ECH", 56930)},
+            {"code": "REC-ISPS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "montant_ttc": 0},
+            {"code": "REC-ECH", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "ADMIN-DOCS", "designation": "ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "montant_ttc": 0},
-            {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": top_amt("REC-STAM", 3000)},
+            {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "montant_ttc": 0},
             {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "montant_ttc": 0},
-            {"code": "REC-LET", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-LET", 17966)},
-            {"code": "REC-REC", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "montant_ttc": top_amt("REC-REC", 43117)},
+            {"code": "REC-LET", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "montant_ttc": 0},
+            {"code": "REC-REC", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "DTMFL", "designation": "REDEVANCE DTMFL", "groupe_taxe": "F", "montant_ttc": 0},
             {"code": "CNCB", "designation": "REDEVANCE CNCB", "groupe_taxe": "F", "montant_ttc": 0},
-            {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": top_amt("SUR-DEB", 0)},
-            {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": top_amt("SUR-COM", 0)},
+            {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "montant_ttc": 0},
+            {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "montant_ttc": 0},
         ],
     }
 

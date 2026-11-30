@@ -682,10 +682,8 @@
             if (item.designation) desigInput.value = item.designation;
             if (item.groupe_taxe) groupeSelect.value = item.groupe_taxe;
             if (item.part) partSelect.value = item.part;
-            if (item.montant_default && (!ttcInput.value || Number(ttcInput.value) === 0)) {
-                ttcInput.value = item.montant_default;
-            }
             recalcTotals();
+            ttcInput.focus();
         };
 
         const renderLineSuggestion = (item) => {
@@ -714,8 +712,10 @@
                 if (!list) return null;
                 const typed = String(ttcInput.value || '').replace(/\D/g, '');
                 if (!typed || typed === '0') return list;
-                const filtered = list.filter(m => String(m.montant).includes(typed));
-                return filtered.length > 0 ? filtered : null;
+                const starts = list.filter(m => String(m.montant).startsWith(typed));
+                const contains = list.filter(m => !String(m.montant).startsWith(typed) && String(m.montant).includes(typed));
+                const ranked = [...starts, ...contains];
+                return ranked.length > 0 ? ranked : null;
             },
             getExtraParams: () => ({
                 code: codeInput.value.trim(),
