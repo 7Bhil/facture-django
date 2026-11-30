@@ -22,13 +22,15 @@ if load_dotenv is not None:
             load_dotenv(dotenv_path=candidate, override=False)
             break
 
-SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY",
-    "dev-insecure-change-me-in-production-agl-benin-facturation",
-)
-
 APP_ENV = (os.environ.get("APP_ENV") or os.environ.get("DGI_ENV") or "dev").lower().strip()
 IS_PROD = APP_ENV in ("prod", "production")
+
+_DEFAULT_DEV_SECRET_KEY = "dev-insecure-change-me-in-production-agl-benin-facturation"
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", _DEFAULT_DEV_SECRET_KEY)
+if IS_PROD and (not SECRET_KEY or SECRET_KEY == _DEFAULT_DEV_SECRET_KEY):
+    raise RuntimeError(
+        "DJANGO_SECRET_KEY doit etre defini avec une valeur securisee en production."
+    )
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "false" if IS_PROD else "true").lower() == "true"
 
@@ -73,7 +75,27 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+# Durcissement securite HTTP (actif par defaut en production)
+X_FRAME_OPTIONS = "DENY"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SESSION_COOKIE_HTTPONLY = True
+SECURE_SSL_REDIRECT = os.environ.get(
+    "SECURE_SSL_REDIRECT", "true" if IS_PROD else "false"
+).lower() == "true"
+SESSION_COOKIE_SECURE = os.environ.get(
+    "SESSION_COOKIE_SECURE", "true" if IS_PROD else "false"
+).lower() == "true"
+CSRF_COOKIE_SECURE = os.environ.get(
+    "CSRF_COOKIE_SECURE", "true" if IS_PROD else "false"
+).lower() == "true"
+SECURE_HSTS_SECONDS = int(
+    os.environ.get("SECURE_HSTS_SECONDS", "31536000" if IS_PROD else "0")
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = IS_PROD
+SECURE_HSTS_PRELOAD = IS_PROD
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -159,7 +181,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
     ],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
     "UNAUTHENTICATED_USER": None,
 }
 

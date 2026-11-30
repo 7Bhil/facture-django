@@ -233,11 +233,15 @@
     </div>
 </div>
 
+{{ presets_data|json_script:"presets-data" }}
+{{ clients_data|json_script:"clients-data" }}
+{{ top_amounts_data|json_script:"top-amounts-data" }}
+
 <script>
 (function() {
-    const PRESETS = {{ presets_json|default:"{}"|safe }};
-    const CLIENTS = {{ clients_json|default:"[]"|safe }};
-    const TOP_AMOUNTS = {{ top_amounts_json|default:"{}"|safe }};
+    const PRESETS = JSON.parse(document.getElementById('presets-data')?.textContent || '{}');
+    const CLIENTS = JSON.parse(document.getElementById('clients-data')?.textContent || '[]');
+    const TOP_AMOUNTS = JSON.parse(document.getElementById('top-amounts-data')?.textContent || '{}');
     const CSRF_TOKEN = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
     const VILLE_PAYS = {

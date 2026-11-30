@@ -1619,6 +1619,9 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
         {
             "active_menu": "factures",
             "active_submenu": "nouvelle",
+            "presets_data": presets,
+            "clients_data": clients_recents,
+            "top_amounts_data": top_amounts_map,
             "presets_json": json.dumps(presets),
             "clients_json": json.dumps(clients_recents),
             "top_amounts_json": json.dumps(top_amounts_map),

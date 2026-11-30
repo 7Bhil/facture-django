@@ -5,6 +5,7 @@ import os
 from typing import Any
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -24,7 +25,14 @@ class ServerSecurityAndMecefTests(TestCase):
         os.environ["AGL_DEV_TOKEN"] = "mock-agl-token"
         os.environ["COSCO_DEV_TOKEN"] = "mock-cosco-token"
         reset_unlock_failures()
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            email="test_mecef_api@agl.bj",
+            password="TestPassword123!",
+            role="FACTURIER",
+        )
         self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
         self.dgi_calls: list[dict[str, Any]] = []
         self.mock_behavior: dict[str, Any] = {}
 
@@ -276,3 +284,14 @@ class ServerSecurityAndMecefTests(TestCase):
             self.assertEqual(f_cos.statut, Facture.STATUT_NORMALISE)
             self.assertEqual(f_cos.reference_dossier, "COSU999888777-COSCO")
             self.assertFalse(Facture.objects.filter(reference_dossier="COSU999888777").exists())
+
+    def test_api_endpoints_require_authentication(self) -> None:
+        """Verifie que tous les endpoints API REST refusent les requetes anonymes (403)."""
+        anon = APIClient()
+        self.assertEqual(anon.get("/api/invoices").status_code, 403)
+        self.assertEqual(anon.post("/api/invoices/clear-all", {}, format="json").status_code, 403)
+        self.assertEqual(anon.post("/api/invoices/cancel-by-avoir", {}, format="json").status_code, 403)
+        self.assertEqual(anon.get("/api/catalog").status_code, 403)
+        self.assertEqual(anon.get("/api/emcf-status/AGL").status_code, 403)
+        self.assertEqual(anon.post("/api/normalize", {}, format="json").status_code, 403)
+        self.assertEqual(anon.post("/api/excel/parse-batch", {}).status_code, 403)
