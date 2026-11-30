@@ -1167,8 +1167,290 @@
         }
     });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeAllRowActionMenus();
+        if (e.key === 'Escape') {
+            closeAllRowActionMenus();
+            closeEditDraftModal();
+        }
     });
     window.addEventListener('scroll', closeAllRowActionMenus, true);
+
+    // =========================================================================
+    // MODALE DE MODIFICATION D'UNE FACTURE EN ATTENTE (BROUILLON / REJET)
+    // =========================================================================
+    let editDraftState = { id: null, siblingId: null };
+
+    window.openEditDraftModal = async function(invoiceId, siblingId) {
+        editDraftState = { id: invoiceId, siblingId: siblingId || null };
+        const modal = document.getElementById('editDraftModal');
+        const errBox = document.getElementById('editDraftError');
+        errBox.classList.add('hidden');
+        errBox.textContent = '';
+
+        try {
+            const res = await fetch(`/api/invoices/${invoiceId}`);
+            const payload = await res.json();
+            if (!res.ok || !payload.success) {
+                alert(payload.message || 'Impossible de charger la facture.');
+                return;
+            }
+            const d = payload.data || {};
+            document.getElementById('editDraftTitle').textContent = `Modifier ${d.reference_dossier || d.dossier_ref || ''}`;
+            document.getElementById('editDraftEntityBadge').textContent = d.entity || 'AGL';
+            document.getElementById('edit_client_nom').value = d.client_nom || d.client_name || '';
+            document.getElementById('edit_client_ifu').value = d.client_ifu || '';
+            document.getElementById('edit_client_adresse').value = d.client_adresse || d.client_address || '';
+            document.getElementById('edit_client_contact').value = d.client_contact || '';
+            document.getElementById('edit_nom_navire').value = d.nom_navire || d.vessel_name || '';
+            document.getElementById('edit_numero_voyage').value = d.numero_voyage || d.voyage || '';
+            document.getElementById('edit_numero_bl').value = d.numero_bl || d.bl_number || '';
+            document.getElementById('edit_mode_paiement').value = (d.mode_paiement || d.payment_type || 'ESPECES').toUpperCase();
+
+            const syncWrap = document.getElementById('editSyncSiblingWrap');
+            const syncChk = document.getElementById('edit_sync_sibling');
+            if (editDraftState.siblingId) {
+                syncWrap.classList.remove('hidden');
+                syncChk.checked = true;
+            } else {
+                syncWrap.classList.add('hidden');
+                syncChk.checked = false;
+            }
+
+            const tbody = document.getElementById('editLinesBody');
+            tbody.innerHTML = '';
+            const items = d.items || d.lignes || [];
+            if (items.length) {
+                items.forEach(it => {
+                    addEditLineRow({
+                        code: it.code || '',
+                        designation: it.designation || it.name || '',
+                        groupe_taxe: it.groupe_taxe || it.tax_group || 'B',
+                        montant_ttc: it.total_ligne_ttc || it.line_total_ttc || it.prix_unitaire_ttc || it.unit_price_ttc || 0,
+                    });
+                });
+            } else {
+                addEditLineRow({ designation: '', groupe_taxe: 'B', montant_ttc: 0 });
+            }
+            recalcEditTotal();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        } catch (err) {
+            alert('Erreur reseau : ' + err.message);
+        }
+    };
+
+    window.closeEditDraftModal = function() {
+        const modal = document.getElementById('editDraftModal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    };
+
+    window.addEditLineRow = function(item) {
+        const tbody = document.getElementById('editLinesBody');
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-slate-100';
+        const esc = window.escapeHtml || (s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+        const code = esc(item?.code || '');
+        const desig = esc(item?.designation || '');
+        const grp = String(item?.groupe_taxe || 'B').toUpperCase();
+        const mnt = Math.round(Number(item?.montant_ttc || 0));
+        tr.innerHTML = `
+            <td class="py-1.5 pr-2">
+                <input type="hidden" class="edit-line-code" value="${code}">
+                <input type="text" class="edit-line-desig w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs text-slate-800 focus:ring-1 focus:ring-slate-900 focus:border-slate-900" value="${desig}" placeholder="Designation">
+            </td>
+            <td class="py-1.5 px-1.5 w-24">
+                <select class="edit-line-grp w-full px-2 py-1.5 border border-slate-300 rounded-md text-xs font-mono text-slate-800" onchange="recalcEditTotal()">
+                    <option value="B" ${grp === 'B' ? 'selected' : ''}>B (18%)</option>
+                    <option value="F" ${grp === 'F' ? 'selected' : ''}>F (0%)</option>
+                    <option value="A" ${grp === 'A' ? 'selected' : ''}>A (0%)</option>
+                    <option value="C" ${grp === 'C' ? 'selected' : ''}>C (0%)</option>
+                    <option value="D" ${grp === 'D' ? 'selected' : ''}>D (18%)</option>
+                    <option value="E" ${grp === 'E' ? 'selected' : ''}>E (0%)</option>
+                </select>
+            </td>
+            <td class="py-1.5 px-1.5 w-32">
+                <input type="number" min="0" step="1" class="edit-line-mnt w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs font-mono text-right text-slate-900" value="${mnt}" oninput="recalcEditTotal()">
+            </td>
+            <td class="py-1.5 pl-1 w-8 text-center">
+                <button type="button" onclick="this.closest('tr').remove(); recalcEditTotal();" class="text-slate-400 hover:text-rose-600 p-1" title="Supprimer cette ligne">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    };
+
+    window.recalcEditTotal = function() {
+        let total = 0;
+        document.querySelectorAll('#editLinesBody tr').forEach(tr => {
+            const val = parseFloat(tr.querySelector('.edit-line-mnt')?.value || '0') || 0;
+            if (val > 0) total += Math.round(val);
+        });
+        document.getElementById('editDraftTotalTtc').textContent = total.toLocaleString('fr-FR') + ' F';
+    };
+
+    window.saveEditDraft = async function() {
+        if (!editDraftState.id) return;
+        const errBox = document.getElementById('editDraftError');
+        const saveBtn = document.getElementById('editDraftSaveBtn');
+        errBox.classList.add('hidden');
+        errBox.textContent = '';
+
+        const items = [];
+        document.querySelectorAll('#editLinesBody tr').forEach(tr => {
+            const desig = (tr.querySelector('.edit-line-desig')?.value || '').trim();
+            const grp = (tr.querySelector('.edit-line-grp')?.value || 'B').trim().toUpperCase();
+            const mnt = Math.round(parseFloat(tr.querySelector('.edit-line-mnt')?.value || '0') || 0);
+            const code = (tr.querySelector('.edit-line-code')?.value || '').trim();
+            if (desig && mnt > 0) {
+                items.push({ code, designation: desig, groupe_taxe: grp, montant_ttc: mnt });
+            }
+        });
+
+        if (!items.length) {
+            errBox.textContent = 'Ajoutez au moins une ligne avec une designation et un montant positif.';
+            errBox.classList.remove('hidden');
+            return;
+        }
+
+        const payload = {
+            client_nom: document.getElementById('edit_client_nom').value.trim(),
+            client_ifu: document.getElementById('edit_client_ifu').value.trim(),
+            client_adresse: document.getElementById('edit_client_adresse').value.trim(),
+            client_contact: document.getElementById('edit_client_contact').value.trim(),
+            nom_navire: document.getElementById('edit_nom_navire').value.trim(),
+            numero_voyage: document.getElementById('edit_numero_voyage').value.trim(),
+            numero_bl: document.getElementById('edit_numero_bl').value.trim(),
+            mode_paiement: document.getElementById('edit_mode_paiement').value,
+            items,
+        };
+        if (editDraftState.siblingId && document.getElementById('edit_sync_sibling').checked) {
+            payload.sync_sibling_id = editDraftState.siblingId;
+        }
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Enregistrement...';
+        try {
+            const res = await fetch(`/api/invoices/${editDraftState.id}`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
+                },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                errBox.textContent = data.message || 'Erreur lors de la mise a jour.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            closeEditDraftModal();
+            window.location.reload();
+        } catch (err) {
+            errBox.textContent = 'Erreur reseau : ' + err.message;
+            errBox.classList.remove('hidden');
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Enregistrer les modifications';
+        }
+    };
 </script>
+
+<!-- Modale Modification Facture en Attente -->
+<div id="editDraftModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <h3 id="editDraftTitle" class="text-sm font-bold text-slate-900">Modifier la facture</h3>
+                <span id="editDraftEntityBadge" class="px-2 py-0.5 text-[10px] font-bold rounded bg-slate-200 text-slate-800">AGL</span>
+            </div>
+            <button type="button" onclick="closeEditDraftModal()" class="text-slate-400 hover:text-slate-700 p-1">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4">
+            <div id="editDraftError" class="hidden p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs font-medium text-rose-800"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Client *</label>
+                    <input id="edit_client_nom" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs text-slate-900 focus:ring-1 focus:ring-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">IFU (13 chiffres)</label>
+                    <input id="edit_client_ifu" type="text" maxlength="13" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:ring-1 focus:ring-slate-900" placeholder="Optionnel">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ville / Adresse</label>
+                    <input id="edit_client_adresse" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs text-slate-900 focus:ring-1 focus:ring-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Contact</label>
+                    <input id="edit_client_contact" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs text-slate-900 focus:ring-1 focus:ring-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Navire</label>
+                    <input id="edit_nom_navire" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs text-slate-900 focus:ring-1 focus:ring-slate-900">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Voyage</label>
+                        <input id="edit_numero_voyage" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:ring-1 focus:ring-slate-900">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Paiement</label>
+                        <select id="edit_mode_paiement" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs text-slate-900 focus:ring-1 focus:ring-slate-900">
+                            <option value="ESPECES">ESPECES</option>
+                            <option value="VIREMENT">VIREMENT</option>
+                            <option value="CHEQUES">CHEQUES</option>
+                            <option value="MOBILEMONEY">MOBILEMONEY</option>
+                            <option value="CARTEBANCAIRE">CARTEBANCAIRE</option>
+                            <option value="CREDIT">CREDIT</option>
+                            <option value="AUTRE">AUTRE</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">N° BL</label>
+                    <input id="edit_numero_bl" type="text" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:ring-1 focus:ring-slate-900">
+                </div>
+            </div>
+
+            <div id="editSyncSiblingWrap" class="hidden flex items-center gap-2 p-2.5 rounded-lg bg-sky-50 border border-sky-200">
+                <input id="edit_sync_sibling" type="checkbox" class="rounded border-slate-300 text-sky-700" checked>
+                <label for="edit_sync_sibling" class="text-xs text-sky-900 font-medium">Appliquer aussi les infos client / navire / BL sur l'autre part (AGL / COSCO) de ce dossier</label>
+            </div>
+
+            <div class="border-t border-slate-200 pt-3">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-800">Lignes de facturation (montants TTC)</span>
+                    <button type="button" onclick="addEditLineRow({ designation: '', groupe_taxe: 'B', montant_ttc: 0 })" class="px-2.5 py-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-md transition">+ Ajouter ligne</button>
+                </div>
+                <table class="w-full">
+                    <thead>
+                        <tr class="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200">
+                            <th class="text-left pb-1.5">Désignation</th>
+                            <th class="text-left pb-1.5 px-1.5">Groupe</th>
+                            <th class="text-right pb-1.5 px-1.5">Montant TTC (F)</th>
+                            <th class="w-8"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="editLinesBody"></tbody>
+                </table>
+                <div class="mt-2 flex items-center justify-end gap-2 text-sm font-black text-slate-900">
+                    <span class="text-xs font-semibold text-slate-500">Total TTC :</span>
+                    <span id="editDraftTotalTtc" class="font-mono">0 F</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+            <button type="button" onclick="closeEditDraftModal()" class="px-3.5 py-1.5 border border-slate-300 hover:bg-white text-slate-700 rounded-lg text-xs font-semibold transition">Annuler</button>
+            <button id="editDraftSaveBtn" type="button" onclick="saveEditDraft()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs">Enregistrer les modifications</button>
+        </div>
+    </div>
+</div>
 {% endblock %}

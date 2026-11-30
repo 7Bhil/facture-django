@@ -14,11 +14,13 @@ from rest_framework.response import Response
 
 from apps.core.models import AuditLog
 from apps.core.security import require_db_reset_allowed, require_unlock
+from apps.excel_parser.recap1_engine import round_std
 from apps.invoices.models import CatalogItem, Client, Facture, FactureItem, ensure_default_seed
 from apps.pdf_service.generator import generate_invoice_pdf_buffer
 
 logger = logging.getLogger(__name__)
 VALID_PAYMENT_TYPES = frozenset({"ESPECES", "VIREMENT", "CHEQUES", "MOBILEMONEY", "CARTEBANCAIRE", "CREDIT", "AUTRE"})
+VALID_TAX_GROUPS = frozenset({"A", "B", "C", "D", "E", "F"})
 
 
 def _safe_filename(raw: str, fallback: str = "DOCUMENT") -> str:
@@ -131,7 +133,69 @@ def invoice_detail(request: Request, invoice_id: int) -> Response:
                 if pm not in VALID_PAYMENT_TYPES:
                     return Response({"success": False, "message": f"Mode de paiement invalide : {pm}"}, status=400)
                 inv.mode_paiement = pm
-            inv.save()
+
+            new_items_clean = None
+            if "items" in data and isinstance(data["items"], list):
+                new_items_clean = []
+                for idx, raw_it in enumerate(data["items"], start=1):
+                    if not isinstance(raw_it, dict):
+                        continue
+                    desig = str(raw_it.get("designation") or raw_it.get("name") or "").strip()
+                    grp = str(raw_it.get("groupe_taxe") or raw_it.get("tax_group") or "B").strip().upper()
+                    if grp not in VALID_TAX_GROUPS:
+                        grp = "B"
+                    try:
+                        montant = int(round_std(float(raw_it.get("montant_ttc") or raw_it.get("total_ligne_ttc") or 0)))
+                    except (TypeError, ValueError):
+                        return Response({"success": False, "message": f"Montant invalide a la ligne {idx}."}, status=400)
+                    if not desig or montant <= 0:
+                        continue
+                    code = str(raw_it.get("code") or f"L{idx}").strip()[:50]
+                    new_items_clean.append({
+                        "numero_ligne": len(new_items_clean) + 1,
+                        "code": code,
+                        "designation": desig[:255],
+                        "groupe_taxe": grp,
+                        "prix_unitaire_ttc": montant,
+                        "quantite": 1,
+                        "total_ligne_ttc": montant,
+                    })
+                if not new_items_clean:
+                    return Response({"success": False, "message": "La facture doit contenir au moins une ligne avec un montant positif."}, status=400)
+
+            with transaction.atomic():
+                if new_items_clean is not None:
+                    inv.lignes.all().delete()
+                    FactureItem.objects.bulk_create([
+                        FactureItem(facture=inv, **it) for it in new_items_clean
+                    ])
+                    total_ttc_b = sum(it["total_ligne_ttc"] for it in new_items_clean if it["groupe_taxe"] in ("B", "D"))
+                    total_debours = sum(it["total_ligne_ttc"] for it in new_items_clean if it["groupe_taxe"] not in ("B", "D"))
+                    ht = round_std(total_ttc_b / 1.18) if total_ttc_b > 0 else 0
+                    tva = (total_ttc_b - ht) if total_ttc_b > 0 else 0
+                    inv.montant_ht = ht
+                    inv.montant_tva = tva
+                    inv.montant_debours = total_debours
+                    inv.montant_ttc = total_ttc_b + total_debours
+
+                inv.save()
+
+                # Synchronisation optionnelle de l'en-tete sur la facture jumelle COSCO/AGL si encore en brouillon
+                sibling_id = data.get("sync_sibling_id")
+                if sibling_id:
+                    try:
+                        sib = Facture.objects.filter(
+                            pk=int(sibling_id),
+                            statut__in=(Facture.STATUT_BROUILLON, Facture.STATUT_REJETE),
+                        ).first()
+                        if sib and sib.pk != inv.pk:
+                            for field in ("client_nom", "client_ifu", "client_adresse", "client_contact", "nom_navire", "numero_voyage", "numero_bl", "mode_paiement"):
+                                if field in data:
+                                    setattr(sib, field, getattr(inv, field))
+                            sib.save()
+                    except (TypeError, ValueError):
+                        pass
+
             AuditLog.objects.create(
                 utilisateur=request.user if request.user.is_authenticated else None,
                 action="INVOICE_UPDATE",
@@ -140,6 +204,7 @@ def invoice_detail(request: Request, invoice_id: int) -> Response:
                 statut_http=200,
                 message=f"Mise a jour du brouillon/rejet {inv.reference_dossier}.",
             )
+            inv = Facture.objects.with_items().get(pk=inv.pk)
             return Response({"success": True, "message": "Facture mise à jour.", "data": inv.to_dict(include_items=True)})
 
         return Response({"success": True, "data": inv.to_dict(include_items=True)})
