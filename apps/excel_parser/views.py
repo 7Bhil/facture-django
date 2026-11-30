@@ -106,28 +106,7 @@ def _create_separate_surestaries_drafts(
                     "line_total_ttc": s_total2,
                 }],
             ))
-        if s_total1 > 0:
-            tg1 = "B" if surestaries.get("typeSurestaries") == "TTC" else "F"
-            ht1 = round_std(s_total1 / 1.18) if tg1 == "B" else 0
-            tva1 = (s_total1 - ht1) if tg1 == "B" else 0
-            deb1 = 0 if tg1 == "B" else s_total1
-            drafts_to_create.append((
-                f"{bl_number}-SUR-ARM",
-                ent_agl,
-                ht1,
-                tva1,
-                deb1,
-                s_total1,
-                [{
-                    "line_number": 1,
-                    "code": "SUR-ARM",
-                    "name": f"Surestaries / Detention (Armateur){suf}",
-                    "tax_group": tg1,
-                    "unit_price_ttc": s_total1,
-                    "quantity": 1,
-                    "line_total_ttc": s_total1,
-                }],
-            ))
+        # Part Armateur (O6 / S13) conservee dans le Recap Excel, non creee en brouillon normalisable IFU AGL
 
     inv_type = inv_data.get("invoiceType") or "FV"
     orig_ref = (inv_data.get("originalMecefRef") or "").strip() or None

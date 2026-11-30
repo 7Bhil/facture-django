@@ -726,7 +726,7 @@
             if (c28 > 0) { out.push({ designation: 'Trafic Maritime (DTMFL)', part: '', groupe_taxe: 'F', montant_ttc: Math.round(c28) }); ordAgl++; }
             if (autreDeb > 0) { out.push({ designation: 'Autres Débours', part: '', groupe_taxe: 'F', montant_ttc: Math.round(autreDeb) }); ordAgl++; }
             if (n29 > 0) { out.push({ designation: 'Commission sur Surestaries (Compte AGL)', part: 'SUR-AGL', groupe_taxe: 'B', montant_ttc: n29 }); surAgl++; }
-            if (n15 > 0) { out.push({ designation: 'Surestaries / Détention (Armateur)', part: 'SUR-ARM', groupe_taxe: 'B', montant_ttc: n15 }); surCos++; }
+            // Part Armateur (O6 / S13) conservee dans le Recap Excel uniquement, non normalisee sous IFU AGL
         }
         const facCount = (ordAgl > 0 ? 1 : 0) + (ordCos > 0 ? 1 : 0) + (surAgl > 0 ? 1 : 0) + (surCos > 0 ? 1 : 0);
         return { lines: out, facCount, hasOrd: (ordAgl + ordCos) > 0, hasSur: (surAgl + surCos) > 0 };
