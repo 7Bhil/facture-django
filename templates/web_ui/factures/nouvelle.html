@@ -688,7 +688,7 @@
 
         const renderLineSuggestion = (item) => {
             const meta = [
-                item.code ? escapeHtml(item.code) : '',
+                item.part ? `[${escapeHtml(item.part)}]` : '',
                 `Grp ${escapeHtml(item.groupe_taxe)}`,
                 item.montant_default ? `${Number(item.montant_default).toLocaleString('fr-FR')} F` : '',
             ].filter(Boolean).join(' · ');

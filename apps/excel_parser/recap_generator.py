@@ -112,7 +112,7 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
                 admin_val += amt
             elif "CGUP" in code or "SYDONIA" in code or "SYDONIA" in name or "GUP" in name:
                 sydonia_val += amt
-            elif "COMM-FISC" in code or "COMTF" in code or "COMMISSION FISCALE" in name or "COMMISSION TIMBRE" in name:
+            elif "COMM-FISC" in code or "COMTF" in code or "COMMISSION/TIMBRE" in name or "COMMISSION FISCALE" in name or "COMMISSION TIMBRE" in name:
                 comm_fisc_val += amt
             elif "COMM" in code or "COMMISSION" in name:
                 comm_val += amt
