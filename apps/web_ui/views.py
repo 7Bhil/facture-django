@@ -1539,7 +1539,9 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 if computed["ord_agl_lines"]:
                     factures_to_create.append((entity, numero_bl, computed["ord_agl_lines"]))
                 if computed["sur_agl_lines"]:
-                    factures_to_create.append((entity, f"{numero_bl}-SUR", computed["sur_agl_lines"]))
+                    factures_to_create.append((entity, f"{numero_bl}-SUR-AGL", computed["sur_agl_lines"]))
+                if computed["sur_cosco_lines"]:
+                    factures_to_create.append((entity, f"{numero_bl}-SUR-ARM", computed["sur_cosco_lines"]))
         else:
             # Mode direct (compatibilite API / lignes pre-scindees)
             computed_recap = compute_recap1_from_manual_lines(parsed_lignes, is_cosco=split_cosco)

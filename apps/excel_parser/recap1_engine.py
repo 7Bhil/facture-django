@@ -433,18 +433,18 @@ def compute_recap1_from_manual_lines(
                 "quantite": 1,
             })
         if n15_stotal1 > 0:
-            sur_agl_lines.append({
-                "code": "SUR-DEB",
-                "designation": "Surestaries / Detention",
+            sur_cosco_lines.append({
+                "code": "SUR-ARM",
+                "designation": "Surestaries / Detention (Armateur)",
                 "groupe_taxe": "B",
-                "part": "AGL",
+                "part": "ARMATEUR",
                 "montant_ttc": n15_stotal1,
                 "quantite": 1,
             })
         if n29_stotal2 > 0:
             sur_agl_lines.append({
-                "code": "SUR-COM",
-                "designation": "Commission sur Surestaries",
+                "code": "SUR-AGL",
+                "designation": "Commission sur Surestaries (Compte AGL)",
                 "groupe_taxe": "B",
                 "part": "AGL",
                 "montant_ttc": n29_stotal2,

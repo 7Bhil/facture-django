@@ -86,40 +86,47 @@ def _create_separate_surestaries_drafts(
                 }],
             ))
     else:
-        items = []
-        if s_total1 > 0:
-            items.append({
-                "line_number": len(items) + 1,
-                "code": "SUR-ARM",
-                "name": f"Surestaries{suf}",
-                "tax_group": "B" if surestaries.get("typeSurestaries") == "TTC" else "F",
-                "unit_price_ttc": s_total1,
-                "quantity": 1,
-                "line_total_ttc": s_total1,
-            })
+        ent_agl = inv_data.get("entity") or "AGL"
         if s_total2 > 0:
-            items.append({
-                "line_number": len(items) + 1,
-                "code": "SUR-AGL",
-                "name": f"Cision sur Surestaries{suf}",
-                "tax_group": "B",
-                "unit_price_ttc": s_total2,
-                "quantity": 1,
-                "line_total_ttc": s_total2,
-            })
-        if items:
-            taxable = sum(it["line_total_ttc"] for it in items if it["tax_group"] == "B")
-            debours = sum(it["line_total_ttc"] for it in items if it["tax_group"] != "B")
-            ht = round_std(taxable / 1.18) if taxable > 0 else 0
-            tva = taxable - ht
+            ht2 = round_std(s_total2 / 1.18)
             drafts_to_create.append((
-                f"{bl_number}-SUR",
-                inv_data.get("entity") or "AGL",
-                ht,
-                tva,
-                debours,
-                taxable + debours,
-                items,
+                f"{bl_number}-SUR-AGL",
+                ent_agl,
+                ht2,
+                s_total2 - ht2,
+                0,
+                s_total2,
+                [{
+                    "line_number": 1,
+                    "code": "SUR-AGL",
+                    "name": f"Commission sur Surestaries (Compte AGL){suf}",
+                    "tax_group": "B",
+                    "unit_price_ttc": s_total2,
+                    "quantity": 1,
+                    "line_total_ttc": s_total2,
+                }],
+            ))
+        if s_total1 > 0:
+            tg1 = "B" if surestaries.get("typeSurestaries") == "TTC" else "F"
+            ht1 = round_std(s_total1 / 1.18) if tg1 == "B" else 0
+            tva1 = (s_total1 - ht1) if tg1 == "B" else 0
+            deb1 = 0 if tg1 == "B" else s_total1
+            drafts_to_create.append((
+                f"{bl_number}-SUR-ARM",
+                ent_agl,
+                ht1,
+                tva1,
+                deb1,
+                s_total1,
+                [{
+                    "line_number": 1,
+                    "code": "SUR-ARM",
+                    "name": f"Surestaries / Detention (Armateur){suf}",
+                    "tax_group": tg1,
+                    "unit_price_ttc": s_total1,
+                    "quantity": 1,
+                    "line_total_ttc": s_total1,
+                }],
             ))
 
     inv_type = inv_data.get("invoiceType") or "FV"
