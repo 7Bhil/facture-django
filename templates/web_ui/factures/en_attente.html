@@ -1332,11 +1332,12 @@
         saveBtn.disabled = true;
         saveBtn.textContent = 'Enregistrement...';
         try {
+            const csrf = (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
             const res = await fetch(`/api/invoices/${editDraftState.id}`, {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRFToken': csrftoken,
+                    'X-CSRFToken': decodeURIComponent(csrf),
                 },
                 body: JSON.stringify(payload),
             });
