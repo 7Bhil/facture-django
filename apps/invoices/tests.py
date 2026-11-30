@@ -3,6 +3,7 @@ Tests unitaires pour l'application apps.invoices et la generation ReportLab apps
 Conformite stricte aux regles agent et aux specs DSI v2.0 (zero emoji, assertions explicites).
 """
 import io
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 from apps.invoices.models import Facture, LigneFacture, NormalisationFiscale, Client, CatalogItem
@@ -13,7 +14,14 @@ class InvoicesAppTests(TestCase):
     """Verifie le cycle de vie des factures, du catalogue et des requetes optimisees."""
 
     def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            email="test_invoices_api@agl.bj",
+            password="TestPassword123!",
+            role="FACTURIER",
+        )
         self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
         self.customer = Client.objects.create(
             ifu="0201810055555",
             nom="CLIENT MARITIME SARL",

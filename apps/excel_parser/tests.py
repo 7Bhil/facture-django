@@ -122,9 +122,18 @@ class ExcelTaxRulesTests(TestCase):
 
     def test_endpoint_parse_batch_upload_http(self) -> None:
         """Verifie l'appel HTTP reel sur /api/excel/parse-batch avec multipart upload."""
-        from django.test import Client as HttpClient
+        from django.contrib.auth import get_user_model
         from django.core.files.uploadedfile import SimpleUploadedFile
-        http_client = HttpClient(enforce_csrf_checks=True)
+        from rest_framework.test import APIClient
+
+        User = get_user_model()
+        user = User.objects.create_user(
+            email="test_excel_api@agl.bj",
+            password="TestPassword123!",
+            role="FACTURIER",
+        )
+        http_client = APIClient()
+        http_client.force_authenticate(user=user)
         excel_content = self.file_chara.read_bytes()
         upload_file = SimpleUploadedFile(
             name="FACTURATION_CHARA_08-07-2026.xlsx",
