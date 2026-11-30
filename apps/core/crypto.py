@@ -11,7 +11,14 @@ DEFAULT_PASSPHRASE = "je suis doit etre inviolable"
 
 def _get_fernet() -> Fernet:
     """Dérive une clé Fernet 256-bit à partir de la phrase de passe configurée."""
-    raw_passphrase = os.environ.get("TOKEN_ENCRYPTION_KEY") or DEFAULT_PASSPHRASE
+    from django.conf import settings
+
+    env_pass = (os.environ.get("TOKEN_ENCRYPTION_KEY") or "").strip()
+    if getattr(settings, "IS_PROD", False) and (not env_pass or env_pass == DEFAULT_PASSPHRASE):
+        raise RuntimeError(
+            "TOKEN_ENCRYPTION_KEY doit etre defini avec une valeur securisee en production."
+        )
+    raw_passphrase = env_pass or DEFAULT_PASSPHRASE
     derived_key = base64.urlsafe_b64encode(hashlib.sha256(raw_passphrase.encode("utf-8")).digest())
     return Fernet(derived_key)
 

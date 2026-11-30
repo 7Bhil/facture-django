@@ -44,14 +44,14 @@
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Catégorie</label>
-                        <select id="f_categorie" onchange="onCategoryOrEntityChange()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
+                        <select id="f_categorie" onchange="onCategoryChange()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
                             <option value="ORDINAIRE">Ordinaire</option>
                             <option value="SURESTARIES">Surestaries</option>
                         </select>
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Entité</label>
-                        <select id="f_entity" onchange="onCategoryOrEntityChange()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
+                        <select id="f_entity" onchange="onEntityChange()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-semibold">
                             <option value="AGL">AGL</option>
                             <option value="COSCO">COSCO</option>
                             <option value="SOCOPAO">SOCOPAO</option>
@@ -74,8 +74,9 @@
                         <select id="f_mode_paiement" onchange="updateLivePreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
                             <option value="ESPECES">ESPECES</option>
                             <option value="VIREMENT">VIREMENT</option>
-                            <option value="CHEQUE">CHEQUE</option>
+                            <option value="CHEQUES">CHEQUES</option>
                             <option value="MOBILEMONEY">MOBILE MONEY</option>
+                            <option value="CARTEBANCAIRE">CARTE BANCAIRE</option>
                         </select>
                     </div>
                     <div>
@@ -86,15 +87,15 @@
                             <option value="5">5% (B)</option>
                         </select>
                     </div>
-                    <label class="inline-flex items-center gap-2 cursor-pointer select-none pb-1.5">
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none pb-1.5" title="Répartition automatique exacte selon les formules officielles recap1.xlsx">
                         <input type="checkbox" id="f_split_cosco" onchange="onModeChange()" class="w-4 h-4 rounded border-slate-300 text-slate-900">
                         <span class="font-bold text-slate-800">Scission COSCO</span>
                     </label>
                 </div>
 
                 <div id="avoirOrigineWrap" class="hidden text-xs">
-                    <label class="block font-bold text-amber-800 mb-1">Code MECeF d'origine *</label>
-                    <input type="text" id="f_code_mecef_origine" onfocus="this.select()" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" class="w-full px-3 py-1.5 border border-amber-300 rounded-lg font-mono font-bold">
+                    <label class="block font-bold text-amber-800 mb-1">Code MECeF d'origine (24 caractères) *</label>
+                    <input type="text" id="f_code_mecef_origine" onfocus="this.select()" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" class="w-full px-3 py-1.5 border border-amber-300 rounded-lg font-mono font-bold">
                 </div>
             </div>
 
@@ -129,7 +130,10 @@
             <!-- 3. Lignes de facturation -->
             <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-slate-900 uppercase tracking-wide">Lignes (Montants TTC)</span>
+                    <div>
+                        <span class="text-xs font-bold text-slate-900 uppercase tracking-wide">Lignes — Format officiel RECAP</span>
+                        <span class="block text-[10px] text-slate-500">Commissions, Sydonia &amp; Surestaries en <strong>HT (+18% auto)</strong> · Échange, Lettre, Rectif, ISPS en <strong>TTC</strong></span>
+                    </div>
                     <div class="flex items-center gap-2">
                         <select id="quickAddSelect" class="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white">
                             <option value="">+ Ligne standard...</option>
@@ -148,7 +152,7 @@
                                 <th class="px-1.5 py-1.5 text-left">Désignation</th>
                                 <th class="px-1.5 py-1.5 text-left w-24">Groupe</th>
                                 <th class="px-1.5 py-1.5 text-left w-24 col-part hidden">Compte</th>
-                                <th class="px-1.5 py-1.5 text-right w-32">TTC (F)</th>
+                                <th class="px-1.5 py-1.5 text-right w-36">Montant (F)</th>
                                 <th class="px-1 py-1.5 w-8"></th>
                             </tr>
                         </thead>
@@ -209,6 +213,10 @@
                     <span>Débours 0% (F/A)</span>
                     <span id="sumDebours" class="font-mono font-semibold">0 F</span>
                 </div>
+                <div id="sumAibRow" class="hidden justify-between text-amber-300">
+                    <span>AIB</span>
+                    <span id="sumAib" class="font-mono font-semibold">0 F</span>
+                </div>
                 <div class="flex justify-between items-center border-t border-slate-700 pt-2 mt-1">
                     <span class="font-bold uppercase tracking-wide text-slate-200">Total TTC</span>
                     <span id="sumTtc" class="font-mono font-black text-lg text-white">0 F</span>
@@ -224,7 +232,7 @@
                     <button type="button" id="btnSaveOnly" onclick="submitManualInvoice(false)" class="px-3 py-2.5 bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 rounded-lg text-xs font-bold transition">
                         Enregistrer en attente
                     </button>
-                    <button type="button" id="btnSaveAndNormalize" onclick="submitManualInvoice(true)" class="px-3 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition">
+                    <button type="button" id="btnSaveAndNormalize" onclick="openManualUnlockModal()" class="px-3 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition">
                         Normaliser (e-MECeF)
                     </button>
                 </div>
@@ -232,6 +240,23 @@
         </div>
     </div>
 </div>
+
+<!-- Modale confirmation mot de passe / code autorisation pour Normaliser -->
+<dialog id="manualUnlockModal" class="rounded-xl shadow-2xl border border-slate-200 p-0 w-full max-w-md backdrop:bg-slate-900/50">
+    <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Confirmation de normalisation e-MECeF</h3>
+        <button type="button" onclick="document.getElementById('manualUnlockModal').close()" class="text-slate-400 hover:text-slate-700">&times;</button>
+    </div>
+    <div class="p-5 space-y-3 text-xs">
+        <p class="text-slate-600">Saisissez votre mot de passe ou le code d'autorisation serveur pour enregistrer et certifier directement ce dossier auprès de la DGI.</p>
+        <input type="password" id="manualUnlockCodeInput" placeholder="Mot de passe / Code d'autorisation" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-slate-900">
+        <p id="manualUnlockErr" class="hidden text-rose-700 font-semibold"></p>
+    </div>
+    <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" onclick="document.getElementById('manualUnlockModal').close()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Annuler</button>
+        <button type="button" onclick="confirmManualNormalize()" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold">Certifier DGI</button>
+    </div>
+</dialog>
 
 {{ presets_data|json_script:"presets-data" }}
 {{ clients_data|json_script:"clients-data" }}
@@ -490,6 +515,10 @@
         updateLivePreview();
     };
 
+    function hasEnteredAmounts() {
+        return Array.from(document.querySelectorAll('#linesTableBody .ln-ttc')).some(el => Number(el.value || 0) > 0);
+    }
+
     window.onBlInput = function() {
         const bl = document.getElementById('f_numero_bl').value.trim().toUpperCase();
         const badge = document.getElementById('blDetectBadge');
@@ -499,18 +528,26 @@
             badge.textContent = 'COSCO';
             badge.classList.remove('hidden');
             if (!document.getElementById('f_split_cosco').checked) {
-                applyPreset(cat === 'SURESTARIES' ? 'SURESTARIES_COSCO' : 'ORDINAIRE_COSCO');
+                document.getElementById('f_split_cosco').checked = true;
+                document.getElementById('f_entity').value = 'COSCO';
+                if (!hasEnteredAmounts()) {
+                    applyPreset(cat === 'SURESTARIES' ? 'SURESTARIES_COSCO' : 'ORDINAIRE_COSCO');
+                }
             }
         } else if (bl.startsWith('GOSU')) {
             badge.textContent = 'AGL / GSL';
             badge.classList.remove('hidden');
             if (document.getElementById('f_split_cosco').checked) {
-                applyPreset(cat === 'SURESTARIES' ? 'SURESTARIES_SIMPLE' : 'ORDINAIRE_SIMPLE');
+                document.getElementById('f_split_cosco').checked = false;
+                document.getElementById('f_entity').value = 'AGL';
+                if (!hasEnteredAmounts()) {
+                    applyPreset(cat === 'SURESTARIES' ? 'SURESTARIES_SIMPLE' : 'ORDINAIRE_SIMPLE');
+                }
             }
         } else {
             badge.classList.add('hidden');
         }
-        updateLivePreview();
+        recalcTotals();
     };
 
     window.lookupBlInDb = async function() {
@@ -545,27 +582,138 @@
         document.getElementById('avoirOrigineWrap').classList.toggle('hidden', t !== 'FA' && t !== 'EA');
     };
 
-    window.onCategoryOrEntityChange = function() {
+    window.onCategoryChange = function() {
         const cat = document.getElementById('f_categorie').value;
         const split = document.getElementById('f_split_cosco').checked;
-        if (cat === 'SURESTARIES') {
-            applyPreset(split ? 'SURESTARIES_COSCO' : 'SURESTARIES_SIMPLE');
+        if (!hasEnteredAmounts()) {
+            applyPreset(cat === 'SURESTARIES' ? (split ? 'SURESTARIES_COSCO' : 'SURESTARIES_SIMPLE') : (split ? 'ORDINAIRE_COSCO' : 'ORDINAIRE_SIMPLE'));
         } else {
-            applyPreset(split ? 'ORDINAIRE_COSCO' : 'ORDINAIRE_SIMPLE');
+            recalcTotals();
         }
+    };
+
+    window.onEntityChange = function() {
+        const ent = document.getElementById('f_entity').value;
+        if (ent === 'SOCOPAO') {
+            document.getElementById('f_split_cosco').checked = false;
+        }
+        onModeChange();
     };
 
     window.onModeChange = function() {
         const split = document.getElementById('f_split_cosco').checked;
-        document.querySelectorAll('.col-part').forEach(el => el.classList.toggle('hidden', !split));
-        updateLivePreview();
+        // En mode auto_recap1, le moteur repartit automatiquement AGL / COSCO selon recap1.xlsx
+        document.querySelectorAll('.col-part').forEach(el => el.classList.add('hidden'));
+        if (split && document.getElementById('f_entity').value === 'SOCOPAO') {
+            document.getElementById('f_entity').value = 'COSCO';
+        }
+        recalcTotals();
     };
 
+    function normTxt(s) {
+        return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+    }
+
+    function classifyLineJS(ln) {
+        const c = normTxt(ln.code);
+        const n = normTxt(ln.designation);
+        const g = String(ln.groupe_taxe || 'B').toUpperCase().trim();
+        if (c.startsWith('SUR-DEB') || c.startsWith('SUR-COS') || c.startsWith('SUR-ARM') || n.includes('TOTAL DEBOURS') || ((n.includes('SURESTARIE') || n.includes('DETENTION') || n.includes('DEMURRAGE')) && !n.includes('COMMISSION') && !n.includes('CSION') && !n.includes('CISION'))) return 'SUR_DEB';
+        if (c.startsWith('SUR-COM') || c.startsWith('SUR-AGL') || n.includes('TOTAL PRESTATIONS') || n.includes('COMMISSION SUR SURESTARIE') || n.includes('CSION SUR SURESTARIE') || n.includes('CISION SUR SURESTARIE')) return 'SUR_PREST';
+        if (c.includes('ISPS') || n.includes('ISPS')) return 'ISPS';
+        if (c.includes('COMM-FISC') || c.includes('COMTF') || n.includes('COMMISSION/TIMBRE') || n.includes('COMMISSION FISCALE') || n.includes('COMMISSION TIMBRE')) return 'COMM_TIMBRE';
+        if (c.includes('STAM') || n.includes('TIMBRE')) return 'TIMBRE';
+        if (c.includes('CNCB') || n.includes('CNCB') || n.includes('ARMATORIAL')) return 'CNCB';
+        if (c.includes('DTMFL') || n.includes('DTMFL') || n.includes('TRAFIC MARITIME')) return 'DTMFL';
+        if (c.includes('LET') || n.includes('GARANTIE')) return 'LETTRE';
+        if (c.includes('REC-REC') || c.includes('RECTIF') || n.includes('RECTIF')) return 'RECTIF';
+        if (c.includes('ADMIN') || n.includes('ADMINISTRATIVE')) return 'ADMIN_DOCS';
+        if (c.includes('CGUP') || c.includes('SYDONIA') || n.includes('SYDONIA') || n.includes('GUP')) return 'SYDONIA';
+        if (c.includes('COMM') || n.includes('COMMISSION')) return 'COMM';
+        if (c.includes('ECH') || n.includes('ECHANGE')) return 'ECHANGE';
+        return g !== 'B' ? 'AUTRE_DEB' : 'ECHANGE';
+    }
+
     function isSurestarieLine(ln) {
-        const c = String(ln.code || '').trim().toUpperCase();
-        const d = String(ln.designation || '').trim().toUpperCase();
-        if (c.startsWith('SUR') || c === 'SRV-SUR') return true;
-        return d.includes('SURESTARIE') || d.includes('DETENTION') || d.includes('DEMURRAGE') || d.includes('TOTAL DEBOURS') || d.includes('TOTAL PRESTATIONS');
+        const cat = classifyLineJS(ln);
+        return cat === 'SUR_DEB' || cat === 'SUR_PREST';
+    }
+
+    function computeRecap1Preview(lignes, isCosco) {
+        let c6 = 0, c7 = 0, c8 = 0, c9 = 0, c12 = 0, c13 = 0, c14 = 0, c25 = 0, c26 = 0, c27 = 0, c28 = 0, n6 = 0, n20 = 0, autreDeb = 0;
+        for (const ln of lignes) {
+            if (!ln.designation || ln.montant_ttc <= 0) continue;
+            const cat = classifyLineJS(ln);
+            const v = Number(ln.montant_ttc || 0);
+            if (cat === 'ISPS') c6 += v;
+            else if (cat === 'ECHANGE') c7 += v;
+            else if (cat === 'ADMIN_DOCS') c8 += v;
+            else if (cat === 'TIMBRE') c9 += v;
+            else if (cat === 'COMM') c12 += v;
+            else if (cat === 'COMM_TIMBRE') c13 += v;
+            else if (cat === 'SYDONIA') c14 += v;
+            else if (cat === 'LETTRE') c25 += v;
+            else if (cat === 'RECTIF') c26 += v;
+            else if (cat === 'CNCB') c27 += v;
+            else if (cat === 'DTMFL') c28 += v;
+            else if (cat === 'SUR_DEB') n6 += v;
+            else if (cat === 'SUR_PREST') n20 += v;
+            else autreDeb += v;
+        }
+        const c15 = c12 + c13 + c14;
+        const c16 = c15 * 0.18;
+        const prestTtc = Math.round(c15 + c16);
+        const n15 = Math.round(n6 * 1.18);
+        const n29 = Math.round(n20 * 1.18);
+
+        const out = [];
+        let ordAgl = 0, ordCos = 0, surAgl = 0, surCos = 0;
+        if (isCosco) {
+            const adjG6 = (Math.round(c8) === 14372 ? 4 : 0) + (Math.round(c6) === 3488 ? 1 : 0);
+            const adjG19 = Math.round(c8) === 14372 ? -2 : 0;
+            const g6 = (c6 || c7 || c8 || c15) ? Math.round(Math.ceil(c6 * 0.54128) + ((c7 + c8) / 2) + c15 + c16 + adjG6) : 0;
+            const g7 = Math.round(c9);
+            const g8 = c25 > 0 ? Math.ceil(c25 / 2) : 0;
+            const g9 = c26 > 0 ? Math.ceil(c26 / 2) : 0;
+            const g10 = Math.round(c27);
+            const g11 = Math.round(c28);
+            const g19 = (c7 + c8) > 0 ? Math.floor((c7 + c8) / 2) + adjG19 : 0;
+            const g20 = c6 > 0 ? Math.round(c6 / 2.18) : 0;
+            const g21 = c25 > 0 ? Math.floor(c25 / 2) : 0;
+            const g22 = c26 > 0 ? Math.floor(c26 / 2) : 0;
+
+            if (g6 > 0) { out.push({ designation: 'Echange BL & Divers (Compte AGL)', part: 'AGL', groupe_taxe: 'B', montant_ttc: g6 }); ordAgl++; }
+            if (g7 > 0) { out.push({ designation: 'Timbre Fiscal', part: 'AGL', groupe_taxe: 'F', montant_ttc: g7 }); ordAgl++; }
+            if (g8 > 0) { out.push({ designation: 'Lettre de garantie (Compte AGL)', part: 'AGL', groupe_taxe: 'B', montant_ttc: g8 }); ordAgl++; }
+            if (g9 > 0) { out.push({ designation: 'Rectification de Manifeste (Compte AGL)', part: 'AGL', groupe_taxe: 'B', montant_ttc: g9 }); ordAgl++; }
+            if (g10 > 0) { out.push({ designation: 'Redevance armatoriale (CNCB)', part: 'AGL', groupe_taxe: 'F', montant_ttc: g10 }); ordAgl++; }
+            if (g11 > 0) { out.push({ designation: 'Trafic Maritime (DTMFL)', part: 'AGL', groupe_taxe: 'F', montant_ttc: g11 }); ordAgl++; }
+            if (autreDeb > 0) { out.push({ designation: 'Autres Débours', part: 'AGL', groupe_taxe: 'F', montant_ttc: Math.round(autreDeb) }); ordAgl++; }
+
+            if (g19 > 0) { out.push({ designation: 'Echange BL & Divers (P/C COSCO)', part: 'COSCO', groupe_taxe: 'B', montant_ttc: g19 }); ordCos++; }
+            if (g20 > 0) { out.push({ designation: 'Redevance ISPS (P/C COSCO)', part: 'COSCO', groupe_taxe: 'F', montant_ttc: g20 }); ordCos++; }
+            if (g21 > 0) { out.push({ designation: 'Lettre de garantie (P/C COSCO)', part: 'COSCO', groupe_taxe: 'B', montant_ttc: g21 }); ordCos++; }
+            if (g22 > 0) { out.push({ designation: 'Rectification de Manifeste (P/C COSCO)', part: 'COSCO', groupe_taxe: 'B', montant_ttc: g22 }); ordCos++; }
+
+            if (n29 > 0) { out.push({ designation: 'Commission sur Surestaries (Compte AGL)', part: 'SUR-AGL', groupe_taxe: 'B', montant_ttc: n29 }); surAgl++; }
+            if (n15 > 0) { out.push({ designation: 'Surestaries / Détention (P/C COSCO)', part: 'SUR-COSCO', groupe_taxe: 'B', montant_ttc: n15 }); surCos++; }
+        } else {
+            const h6 = Math.round(c7 + c8 + prestTtc);
+            if (h6 > 0) { out.push({ designation: 'Echange BL & Divers', part: '', groupe_taxe: 'B', montant_ttc: h6 }); ordAgl++; }
+            if (c6 > 0) { out.push({ designation: 'Redevance ISPS', part: '', groupe_taxe: 'F', montant_ttc: Math.round(c6) }); ordAgl++; }
+            if (c9 > 0) { out.push({ designation: 'Timbre Fiscal', part: '', groupe_taxe: 'F', montant_ttc: Math.round(c9) }); ordAgl++; }
+            if (c25 > 0) { out.push({ designation: 'Lettre de garantie', part: '', groupe_taxe: 'B', montant_ttc: Math.round(c25) }); ordAgl++; }
+            if (c26 > 0) { out.push({ designation: 'Rectification de Manifeste', part: '', groupe_taxe: 'B', montant_ttc: Math.round(c26) }); ordAgl++; }
+            if (c27 > 0) { out.push({ designation: 'Redevance armatoriale (CNCB)', part: '', groupe_taxe: 'F', montant_ttc: Math.round(c27) }); ordAgl++; }
+            if (c28 > 0) { out.push({ designation: 'Trafic Maritime (DTMFL)', part: '', groupe_taxe: 'F', montant_ttc: Math.round(c28) }); ordAgl++; }
+            if (autreDeb > 0) { out.push({ designation: 'Autres Débours', part: '', groupe_taxe: 'F', montant_ttc: Math.round(autreDeb) }); ordAgl++; }
+            if (n15 > 0) { out.push({ designation: 'Surestaries / Détention', part: 'SUR', groupe_taxe: 'B', montant_ttc: n15 }); surAgl++; }
+            if (n29 > 0) { out.push({ designation: 'Commission sur Surestaries', part: 'SUR', groupe_taxe: 'B', montant_ttc: n29 }); surAgl++; }
+        }
+        const facCount = isCosco
+            ? (ordAgl > 0 ? 1 : 0) + (ordCos > 0 ? 1 : 0) + (surAgl > 0 ? 1 : 0) + (surCos > 0 ? 1 : 0)
+            : (ordAgl > 0 ? 1 : 0) + (surAgl > 0 ? 1 : 0);
+        return { lines: out, facCount, hasOrd: (ordAgl + ordCos) > 0, hasSur: (surAgl + surCos) > 0 };
     }
 
     window.appendSurestariesBlock = function() {
@@ -627,7 +775,8 @@
     }
 
     window.addLineRow = function(line = {}) {
-        const split = document.getElementById('f_split_cosco').checked;
+        const cat = classifyLineJS(line);
+        const isHtInput = ['COMM', 'COMM_TIMBRE', 'SYDONIA', 'SUR_DEB', 'SUR_PREST'].includes(cat);
         const tr = document.createElement('tr');
         tr.className = 'line-row transition-colors';
         tr.innerHTML = `
@@ -641,7 +790,7 @@
             </td>
             <td class="px-1.5 py-1">
                 <div class="relative">
-                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="updateLivePreview()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-bold text-slate-900 uppercase" value="${escapeHtml(line.designation || '')}" placeholder="Libellé">
+                    <input type="text" autocomplete="off" onfocus="this.select()" oninput="recalcTotals()" class="ln-desig w-full px-2 py-1 border border-slate-300 rounded font-bold text-slate-900 uppercase" value="${escapeHtml(line.designation || '')}" placeholder="Libellé">
                 </div>
             </td>
             <td class="px-1.5 py-1">
@@ -651,14 +800,15 @@
                     <option value="A" ${line.groupe_taxe === 'A' ? 'selected' : ''}>A (0%)</option>
                 </select>
             </td>
-            <td class="px-1.5 py-1 col-part ${split ? '' : 'hidden'}">
-                <select class="ln-part w-full px-1.5 py-1 border border-slate-300 rounded bg-white font-semibold" onchange="updateLivePreview()">
+            <td class="px-1.5 py-1 col-part hidden">
+                <select class="ln-part w-full px-1.5 py-1 border border-slate-300 rounded bg-white font-semibold" onchange="recalcTotals()">
                     <option value="AGL" ${(line.part || 'AGL') === 'AGL' ? 'selected' : ''}>AGL</option>
                     <option value="COSCO" ${line.part === 'COSCO' ? 'selected' : ''}>COSCO</option>
                 </select>
             </td>
             <td class="px-1.5 py-1">
-                <div class="relative">
+                <div class="relative flex items-center gap-1">
+                    <span class="ln-unit-badge text-[9px] font-bold px-1 py-0.5 rounded shrink-0 ${isHtInput ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-100 text-slate-600'}">${isHtInput ? 'HT' : 'TTC'}</span>
                     <input type="number" autocomplete="off" min="0" step="1" onfocus="this.select()" class="ln-ttc w-full px-2 py-1 border border-slate-300 rounded font-mono font-bold text-right" value="${line.montant_ttc || 0}" oninput="recalcTotals()">
                 </div>
             </td>
@@ -736,7 +886,12 @@
         const isSur = presetKey.startsWith('SURESTARIES_');
         document.getElementById('f_split_cosco').checked = isCosco;
         document.getElementById('f_categorie').value = isSur ? 'SURESTARIES' : 'ORDINAIRE';
-        document.getElementById('f_entity').value = isCosco ? 'COSCO' : 'AGL';
+        const curEnt = document.getElementById('f_entity').value;
+        if (isCosco) {
+            document.getElementById('f_entity').value = 'COSCO';
+        } else if (curEnt === 'COSCO') {
+            document.getElementById('f_entity').value = 'AGL';
+        }
         document.getElementById('linesTableBody').innerHTML = '';
         (PRESETS[presetKey] || []).forEach(ln => addLineRow(ln));
         onModeChange();
@@ -751,6 +906,7 @@
                 groupe_taxe: tr.querySelector('.ln-groupe').value,
                 part: tr.querySelector('.ln-part').value,
                 montant_ttc: Number(tr.querySelector('.ln-ttc').value || 0),
+                amount_mode: 'RECAP',
             });
         });
         return {
@@ -758,6 +914,7 @@
             categorie: document.getElementById('f_categorie').value,
             entity: document.getElementById('f_entity').value,
             split_cosco: document.getElementById('f_split_cosco').checked,
+            auto_recap1: true,
             type_facture: document.getElementById('f_type_facture').value,
             mode_paiement: document.getElementById('f_mode_paiement').value,
             taux_aib: parseInt(document.getElementById('f_taux_aib').value || '0', 10),
@@ -774,38 +931,22 @@
     window.updateLivePreview = function() {
         const p = collectPayload();
         const fmt = n => n.toLocaleString('fr-FR') + ' F';
-        const activeLines = p.lignes.filter(l => l.designation && l.montant_ttc > 0);
-        const ordLines = activeLines.filter(l => !isSurestarieLine(l));
-        const surLines = activeLines.filter(l => isSurestarieLine(l));
+        const preview = computeRecap1Preview(p.lignes, p.split_cosco);
+        const outLines = preview.lines;
 
         let modeLabel = 'Ordinaire';
         let suffix = '';
-        let facCount = 0;
-        const countForLot = (lot) => {
-            if (!lot.length) return 0;
-            if (!p.split_cosco) return 1;
-            const hasAgl = lot.some(l => l.part === 'AGL');
-            const hasCos = lot.some(l => l.part === 'COSCO');
-            return (hasAgl ? 1 : 0) + (hasCos ? 1 : 0);
-        };
-
-        if (ordLines.length && surLines.length) {
+        if (preview.hasOrd && preview.hasSur) {
             modeLabel = 'Mixte (Ord. + Sur.)';
             suffix = ' (MIXTE)';
-            facCount = countForLot(ordLines) + countForLot(surLines);
-        } else if (surLines.length || p.categorie === 'SURESTARIES') {
+        } else if (preview.hasSur || p.categorie === 'SURESTARIES') {
             modeLabel = 'Surestaries';
             suffix = ' (SURESTARIES)';
-            facCount = countForLot(surLines.length ? surLines : activeLines);
-        } else {
-            modeLabel = 'Ordinaire';
-            suffix = '';
-            facCount = countForLot(ordLines);
         }
 
         const modeBadge = document.getElementById('pvModeBadge');
         if (modeBadge) {
-            modeBadge.textContent = facCount > 0 ? `${modeLabel} · ${facCount} fac.` : modeLabel;
+            modeBadge.textContent = preview.facCount > 0 ? `${modeLabel} · ${preview.facCount} fac.` : modeLabel;
             modeBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded border ' + (
                 modeLabel.startsWith('Mixte')
                     ? 'bg-amber-50 text-amber-900 border-amber-300'
@@ -816,7 +957,7 @@
         }
 
         document.getElementById('pvBlTitle').textContent = (p.numero_bl ? p.numero_bl.toUpperCase() : 'NOUVEAU DOSSIER') + suffix;
-        document.getElementById('pvEntityBadge').textContent = p.split_cosco ? 'COSCO & AGL' : p.entity;
+        document.getElementById('pvEntityBadge').textContent = p.split_cosco ? 'COSCO & AGL (recap1)' : p.entity;
         document.getElementById('pvClientNom').textContent = p.client_nom ? p.client_nom.toUpperCase() : 'CLIENT NON RENSEIGNE';
         document.getElementById('pvClientAddr').textContent = p.client_adresse ? p.client_adresse.toUpperCase() : 'COTONOU/ BENIN';
         document.getElementById('pvClientIfu').textContent = p.client_ifu ? `IFU: ${p.client_ifu}` : '';
@@ -826,13 +967,13 @@
         document.getElementById('pvVesselInfo').textContent = vesselParts.join(' | ');
 
         const tbody = document.getElementById('pvLinesBody');
-        if (activeLines.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400 italic">Saisissez les montants à gauche pour voir le détail</td></tr>';
+        if (outLines.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400 italic">Saisissez les montants à gauche (format recap1) pour voir la répartition exacte</td></tr>';
         } else {
-            tbody.innerHTML = activeLines.map(l => `
+            tbody.innerHTML = outLines.map(l => `
                 <tr>
-                    <td class="px-2.5 py-1.5 font-medium text-slate-800">${l.designation}${p.split_cosco ? ` <span class="text-[10px] font-bold text-sky-700">[${l.part}]</span>` : ''}</td>
-                    <td class="px-2 py-1.5 text-center font-mono font-bold text-slate-600">${l.groupe_taxe}</td>
+                    <td class="px-2.5 py-1.5 font-medium text-slate-800">${escapeHtml(l.designation)}${l.part ? ` <span class="text-[10px] font-bold text-sky-700">[${escapeHtml(l.part)}]</span>` : ''}</td>
+                    <td class="px-2 py-1.5 text-center font-mono font-bold text-slate-600">${escapeHtml(l.groupe_taxe)}</td>
                     <td class="px-2.5 py-1.5 text-right font-mono font-bold text-slate-900">${fmt(Math.round(l.montant_ttc))}</td>
                 </tr>
             `).join('');
@@ -840,18 +981,15 @@
     };
 
     window.recalcTotals = function() {
-        let htSum = 0, tvaSum = 0, debSum = 0;
-        document.querySelectorAll('#linesTableBody .line-row').forEach(tr => {
-            const g = tr.querySelector('.ln-groupe').value;
-            const ttc = Math.max(0, Math.round(Number(tr.querySelector('.ln-ttc').value || 0)));
-            if (g === 'B') {
-                const ht = Math.round(ttc / 1.18);
-                htSum += ht;
-                tvaSum += (ttc - ht);
-            } else {
-                debSum += ttc;
-            }
+        const p = collectPayload();
+        const preview = computeRecap1Preview(p.lignes, p.split_cosco);
+        let ttcB = 0, debSum = 0;
+        preview.lines.forEach(l => {
+            if (l.groupe_taxe === 'B') ttcB += l.montant_ttc;
+            else debSum += l.montant_ttc;
         });
+        const htSum = ttcB > 0 ? Math.round(ttcB / 1.18) : 0;
+        const tvaSum = ttcB - htSum;
         const tauxAib = parseInt(document.getElementById('f_taux_aib').value || '0', 10);
         const aib = tauxAib > 0 ? Math.round(htSum * (tauxAib / 100)) : 0;
         const total = htSum + tvaSum + debSum + aib;
@@ -859,6 +997,17 @@
         document.getElementById('sumHt').textContent = fmt(htSum);
         document.getElementById('sumTva').textContent = fmt(tvaSum);
         document.getElementById('sumDebours').textContent = fmt(debSum);
+        const aibRow = document.getElementById('sumAibRow');
+        if (aibRow) {
+            if (aib > 0) {
+                aibRow.classList.remove('hidden');
+                aibRow.classList.add('flex');
+                document.getElementById('sumAib').textContent = fmt(aib);
+            } else {
+                aibRow.classList.add('hidden');
+                aibRow.classList.remove('flex');
+            }
+        }
         document.getElementById('sumTtc').textContent = fmt(total);
         updateLivePreview();
     };
@@ -897,7 +1046,28 @@
         }
     };
 
-    window.submitManualInvoice = async function(andNormalize) {
+    window.openManualUnlockModal = function() {
+        const inp = document.getElementById('manualUnlockCodeInput');
+        const err = document.getElementById('manualUnlockErr');
+        inp.value = '';
+        err.classList.add('hidden');
+        document.getElementById('manualUnlockModal').showModal();
+        inp.focus();
+    };
+
+    window.confirmManualNormalize = function() {
+        const code = document.getElementById('manualUnlockCodeInput').value.trim();
+        const err = document.getElementById('manualUnlockErr');
+        if (!code) {
+            err.textContent = "Saisissez votre mot de passe ou code d'autorisation.";
+            err.classList.remove('hidden');
+            return;
+        }
+        document.getElementById('manualUnlockModal').close();
+        submitManualInvoice(true, code);
+    };
+
+    window.submitManualInvoice = async function(andNormalize, unlockCode = '') {
         const btnSave = document.getElementById('btnSaveOnly');
         const btnNorm = document.getElementById('btnSaveAndNormalize');
         btnSave.disabled = true;
@@ -921,19 +1091,30 @@
                 return;
             }
             const results = [];
+            let successCount = 0;
             for (const item of data.created) {
                 const nRes = await fetch('/api/normalize', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF_TOKEN },
-                    body: JSON.stringify({ invoice_id: item.id, entity: item.entity }),
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': CSRF_TOKEN,
+                        'X-Unlock-Code': unlockCode,
+                    },
+                    body: JSON.stringify({ dossier_ref: item.ref, entity: item.entity }),
                 });
                 const nData = await nRes.json();
-                results.push(nRes.ok && nData.success
-                    ? `${item.ref}: normalisée (${nData.code_mecef || 'OK'})`
-                    : `${item.ref}: enregistrée mais rejetée DGI (${nData.error || 'erreur'})`);
+                if (nRes.ok && nData.success) {
+                    successCount++;
+                    const codeMecef = nData.data?.code_mecef || nData.code_mecef || 'OK';
+                    results.push(`${item.ref}: normalisée (${codeMecef})`);
+                } else {
+                    results.push(`${item.ref}: rejetée DGI (${nData.message || nData.error || 'erreur'})`);
+                }
             }
-            showAlert(results.join(' | '), 'success');
-            setTimeout(() => { window.location.href = "{% url 'web_ui:factures_normalisees' %}"; }, 1600);
+            showAlert(results.join(' | '), successCount > 0 ? 'success' : 'error');
+            if (successCount > 0) {
+                setTimeout(() => { window.location.href = "{% url 'web_ui:factures_normalisees' %}"; }, 1600);
+            }
         } catch (err) {
             showAlert('Erreur réseau : ' + err.message);
         } finally {

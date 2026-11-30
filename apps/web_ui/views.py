@@ -16,6 +16,8 @@ from apps.core.models import Utilisateur, AuditLog, SystemPreference
 
 def login_view(request: HttpRequest) -> HttpResponse:
     """Écran de connexion professionnelle via email et mot de passe (Section 2.2.1)."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+
     if request.user.is_authenticated:
         return redirect("web_ui:factures_import")
 
@@ -31,8 +33,14 @@ def login_view(request: HttpRequest) -> HttpResponse:
                 ip_address=request.META.get("REMOTE_ADDR"),
                 message=f"Connexion réussie de {user.email}",
             )
-            next_url = request.GET.get("next") or "web_ui:factures_import"
-            return redirect(next_url)
+            raw_next = (request.POST.get("next") or request.GET.get("next") or "").strip()
+            if raw_next and url_has_allowed_host_and_scheme(
+                raw_next,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(raw_next)
+            return redirect("web_ui:factures_import")
         else:
             messages.error(request, "Identifiants invalides. Veuillez vérifier votre email professionnel.")
 
@@ -82,24 +90,31 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     current_tab = request.GET.get("tab", "regular").strip().lower()
     search_q = request.GET.get("q", "").strip()
 
-    # Identification des BL COSCO dont la part -COSCO est encore en attente
-    cosco_pending_bls = Facture.objects.filter(
-        reference_dossier__endswith="-COSCO",
-        statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON],
-    ).values_list("numero_bl", flat=True)
+    # Identification exacte des dossiers COSCO (ordinaire vs surestaries) dont la part -COSCO est en attente
+    # Appariement par prefixe de reference_dossier (evite qu'un BL-SUR-COSCO fasse reapparaitre BL-AGL deja certifie)
+    cosco_pending_refs = list(
+        Facture.objects.filter(
+            reference_dossier__endswith="-COSCO",
+            statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON],
+        ).values_list("reference_dossier", flat=True)
+    )
+    paired_agl_refs = [ref[:-6] + "-AGL" for ref in cosco_pending_refs]
+    existing_agl_refs = set(
+        Facture.objects.filter(reference_dossier__in=paired_agl_refs).values_list("reference_dossier", flat=True)
+    )
+    orphan_cosco_refs = [ref for ref in cosco_pending_refs if (ref[:-6] + "-AGL") not in existing_agl_refs]
 
-    # 1. Factures simples (non COSCO scindées) qui sont en attente
+    # 1. Factures simples (non COSCO scindees) + eventuelles -COSCO orphelines en attente
     q_simples = (
         Q(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
         & ~Q(reference_dossier__endswith="-AGL")
         & ~Q(reference_dossier__endswith="-COSCO")
-    )
+    ) | Q(reference_dossier__in=orphan_cosco_refs)
 
-    # 2. Dossiers COSCO scindés : représentés par leur ligne -AGL
-    # Reste visible tant que la part AGL est en attente OU que la part COSCO est en attente
+    # 2. Dossiers COSCO scindes : representes par leur ligne -AGL correspondante
     q_cosco = Q(reference_dossier__endswith="-AGL") & (
         Q(statut__in=[Facture.STATUT_EN_ATTENTE, Facture.STATUT_BROUILLON])
-        | Q(numero_bl__in=cosco_pending_bls)
+        | Q(reference_dossier__in=paired_agl_refs)
     )
 
     base_qs = Facture.objects.filter(q_simples | q_cosco).order_by("-updated_at")
@@ -299,15 +314,19 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
 def factures_normalisees_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Registre des factures normalisées DGI (Section 2.8.1)."""
     search_q = request.GET.get("q", "").strip()
-    factures_qs = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).order_by("-updated_at")
+    factures_qs = (
+        Facture.objects.select_related("normalisation")
+        .filter(statut=Facture.STATUT_NORMALISE)
+        .order_by("-updated_at")
+    )
 
     if search_q:
         factures_qs = factures_qs.filter(
             Q(reference_dossier__icontains=search_q)
             | Q(numero_bl__icontains=search_q)
             | Q(client_nom__icontains=search_q)
-            | Q(code_mecef__icontains=search_q)
-            | Q(nim__icontains=search_q)
+            | Q(normalisation__code_mecef__icontains=search_q)
+            | Q(normalisation__nim__icontains=search_q)
         )
 
     paginator = Paginator(factures_qs, 50)
@@ -455,8 +474,11 @@ def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
     dossiers_clos_total = dossiers_simples_clos + dossiers_cosco_clos
     total_dossiers_operationnels = dossiers_clos_total + dossiers_attente_total
 
-    # Agrégation SQL performante et exacte pour les factures normalisées
-    agg_norm = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).aggregate(
+    # Agrégation SQL performante et exacte pour les factures de vente normalisées (exclut les avoirs FA/EA)
+    agg_norm = Facture.objects.filter(
+        statut=Facture.STATUT_NORMALISE,
+        type_facture__in=[Facture.TYPE_FV, Facture.TYPE_EV],
+    ).aggregate(
         total_ht=Sum("montant_ht"),
         total_tva=Sum("montant_tva"),
         total_debours=Sum("montant_debours"),
@@ -502,8 +524,11 @@ def dashboard_stats_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def historique_requetes_view(request: HttpRequest) -> HttpResponse:
     """HISTORIQUES > Historique des requêtes et échanges e-MECeF (Section 2.2.3 & 2.8.1)."""
+    if not request.user.is_admin_role:
+        messages.error(request, "Accès au journal d'audit complet réservé aux administrateurs.")
+        return redirect("web_ui:factures_import")
     search_q = request.GET.get("q", "").strip()
-    logs_qs = AuditLog.objects.all().order_by("-created_at")
+    logs_qs = AuditLog.objects.select_related("utilisateur").all().order_by("-created_at")
 
     if search_q:
         logs_qs = logs_qs.filter(
@@ -590,17 +615,22 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
             prefs.set_token_cosco(new_token_cosco)
         prefs.ifu_cosco = request.POST.get("ifu_cosco", "").strip() or prefs.ifu_cosco
 
-        # Paramètres SMTP & Notifications (Section 2.2.4 & 2.2.6)
-        prefs.smtp_host = request.POST.get("smtp_host", "").strip()
-        try:
-            prefs.smtp_port = int(request.POST.get("smtp_port", 587))
-        except (ValueError, TypeError):
-            prefs.smtp_port = 587
-        prefs.smtp_user = request.POST.get("smtp_user", "").strip()
+        # Paramètres SMTP & Notifications (ne jamais écraser si absents du formulaire POST)
+        if "smtp_host" in request.POST:
+            prefs.smtp_host = request.POST.get("smtp_host", "").strip()
+        if "smtp_port" in request.POST:
+            try:
+                prefs.smtp_port = int(request.POST.get("smtp_port", 587))
+            except (ValueError, TypeError):
+                prefs.smtp_port = 587
+        if "smtp_user" in request.POST:
+            prefs.smtp_user = request.POST.get("smtp_user", "").strip()
         smtp_pwd = request.POST.get("smtp_password", "")
         if smtp_pwd:
-            prefs.smtp_password = smtp_pwd
-        prefs.notification_email = request.POST.get("notification_email", "").strip() or prefs.notification_email
+            from apps.core.crypto import encrypt_token
+            prefs.smtp_password = encrypt_token(smtp_pwd)
+        if "notification_email" in request.POST:
+            prefs.notification_email = request.POST.get("notification_email", "").strip() or prefs.notification_email
 
         prefs.save()
         AuditLog.objects.create(
@@ -688,7 +718,9 @@ def preferences_view(request: HttpRequest) -> HttpResponse:
 def historique_imports_view(request: HttpRequest) -> HttpResponse:
     """HISTORIQUES > Historique des imports Excel ALIS (Section 2.2.3 & 2.8.1)."""
     search_q = request.GET.get("q", "").strip()
-    logs_imports_qs = AuditLog.objects.filter(action="IMPORT_EXCEL").order_by("-created_at")
+    logs_imports_qs = AuditLog.objects.select_related("utilisateur").filter(action="IMPORT_EXCEL").order_by("-created_at")
+    if not request.user.is_admin_role:
+        logs_imports_qs = logs_imports_qs.filter(utilisateur=request.user)
 
     if search_q:
         logs_imports_qs = logs_imports_qs.filter(
@@ -762,7 +794,7 @@ def utilisateurs_liste_view(request: HttpRequest) -> HttpResponse:
         return redirect("web_ui:factures_import")
 
     utilisateurs = Utilisateur.objects.all().annotate(
-        nb_factures_certifiees=Count("factures_creees", filter=Q(factures_creees__statut="NORMALISEE")),
+        nb_factures_certifiees=Count("factures_creees", filter=Q(factures_creees__statut=Facture.STATUT_NORMALISE)),
         nb_imports=Count("fichiers_importes", distinct=True),
     ).order_by("email")
 
@@ -820,8 +852,8 @@ def utilisateur_reinitialiser_mot_de_passe_view(request: HttpRequest, user_id: i
     target_user = get_object_or_404(Utilisateur, id=user_id)
     new_password = request.POST.get("new_password", "").strip()
 
-    if len(new_password) < 6:
-        messages.error(request, "Le mot de passe doit comporter au moins 6 caractères.")
+    if len(new_password) < 8:
+        messages.error(request, "Le mot de passe doit comporter au moins 8 caractères.")
         return redirect("web_ui:utilisateurs_liste")
 
     target_user.set_password(new_password)
@@ -888,12 +920,16 @@ def utilisateur_ajouter_view(request: HttpRequest) -> HttpResponse:
         service = request.POST.get("service", "Facturation Maritime").strip()
         password = request.POST.get("password", "")
 
-        if not email or ("@aglgroup.com" not in email and "@" not in email):
+        valid_roles = {r[0] for r in Utilisateur.ROLE_CHOICES}
+        if role not in valid_roles:
+            role = Utilisateur.ROLE_FACTURIER
+
+        if not email or "@" not in email:
             messages.error(request, "Veuillez saisir une adresse email professionnelle valide.")
         elif Utilisateur.objects.filter(email=email).exists():
             messages.error(request, f"Un compte avec l'adresse {email} existe déjà.")
-        elif len(password) < 6:
-            messages.error(request, "Le mot de passe initial doit contenir au moins 6 caractères.")
+        elif len(password) < 8:
+            messages.error(request, "Le mot de passe initial doit contenir au moins 8 caractères.")
         else:
             is_staff = role == Utilisateur.ROLE_ADMIN
             is_superuser = role == Utilisateur.ROLE_ADMIN
@@ -943,11 +979,17 @@ def factures_supprimer_fichier_view(request: HttpRequest) -> HttpResponse:
         messages.error(request, "Mot de passe de confirmation incorrect. Suppression annulée.")
         return redirect("web_ui:factures_import")
 
-    # Récupérer les identifiants sélectionnés (support unitaire et sélection multiple)
-    file_ids = request.POST.getlist("file_ids")
+    # Récupérer les identifiants sélectionnés (cast int sécurisé)
+    raw_ids = list(request.POST.getlist("file_ids"))
     single_id = request.POST.get("file_id")
-    if single_id and single_id not in file_ids:
-        file_ids.append(single_id)
+    if single_id and single_id not in raw_ids:
+        raw_ids.append(single_id)
+    file_ids = []
+    for fid in raw_ids:
+        try:
+            file_ids.append(int(fid))
+        except (TypeError, ValueError):
+            continue
 
     if not file_ids:
         messages.warning(request, "Aucun fichier sélectionné pour la suppression.")
@@ -1226,7 +1268,7 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 {"code": "REC-REC", "designation": "Rectification de Manifeste", "groupe_taxe": "B", "part": "AGL", "montant_default": 43118},
                 {"code": "CNCB", "designation": "Redevance CNCB", "groupe_taxe": "F", "part": "AGL", "montant_default": 7856},
                 {"code": "DTMFL", "designation": "Redevance DTMFL", "groupe_taxe": "F", "part": "AGL", "montant_default": 19640},
-                {"code": "SUR-DEB", "designation": "Total Débours", "groupe_taxe": "F", "part": "AGL", "montant_default": 0},
+                {"code": "SUR-DEB", "designation": "Total Débours", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
                 {"code": "SUR-COM", "designation": "Total Prestations", "groupe_taxe": "B", "part": "AGL", "montant_default": 0},
                 {"code": "SUR-COS", "designation": "Total Débours", "groupe_taxe": "B", "part": "COSCO", "montant_default": 99120},
                 {"code": "SUR-AGL", "designation": "Total Prestations", "groupe_taxe": "B", "part": "AGL", "montant_default": 16260},
@@ -1318,54 +1360,49 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
 
         return JsonResponse({"suggestions": []})
 
-    # Génération à la volée du Récap Excel avant enregistrement
+    # Génération à la volée du Récap Excel avant enregistrement (100% aligné recap1.xlsx)
     if request.method == "POST" and request.GET.get("action") == "recap":
+        import re
+        from apps.excel_parser.recap1_engine import compute_recap1_from_manual_lines
         from apps.excel_parser.recap_generator import generate_recap_excel_buffer
+
         try:
             body = json.loads(request.body.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
             return JsonResponse({"success": False, "error": "Payload JSON invalide."}, status=400)
         bl = str(body.get("numero_bl") or "BROUILLON").strip().upper()
+        safe_bl = re.sub(r'[\r\n;/\\?%*:|"<>]', "_", bl) or "BROUILLON"
         lignes = body.get("lignes") or []
-        ht_sum = sum(int(round(float(l.get("montant_ttc") or 0) / 1.18)) for l in lignes if (l.get("groupe_taxe") or "B") == "B")
-        ttc_b = sum(int(round(float(l.get("montant_ttc") or 0))) for l in lignes if (l.get("groupe_taxe") or "B") == "B")
-        deb_sum = sum(int(round(float(l.get("montant_ttc") or 0))) for l in lignes if (l.get("groupe_taxe") or "B") != "B")
+        is_cosco = bool(body.get("split_cosco", False)) or str(body.get("entity") or "").upper() == "COSCO"
+        computed = compute_recap1_from_manual_lines(lignes, is_cosco=is_cosco)
         recap_invoice = {
             "blNumber": bl,
             "dossierRef": bl,
+            "entity": str(body.get("entity") or ("COSCO" if is_cosco else "AGL")).strip().upper(),
             "clientName": str(body.get("client_nom") or "").strip().upper(),
             "clientIfu": str(body.get("client_ifu") or "").strip(),
             "clientAddress": str(body.get("client_adresse") or "COTONOU/ BENIN").strip().upper(),
             "vesselName": str(body.get("nom_navire") or "").strip().upper(),
             "voyage": str(body.get("numero_voyage") or "").strip().upper(),
-            "isCosco": bool(body.get("split_cosco", False)),
-            "totalHt": ht_sum,
-            "totalTva": ttc_b - ht_sum,
-            "totalDebours": deb_sum,
-            "totalTtc": ttc_b + deb_sum,
-            "items": [
-                {
-                    "code": str(l.get("code") or "").strip(),
-                    "designation": str(l.get("designation") or "").strip(),
-                    "groupe_taxe": str(l.get("groupe_taxe") or "B").strip(),
-                    "total_ligne_ttc": float(l.get("montant_ttc") or 0),
-                }
-                for l in lignes
-            ],
-            "recap": {
-                "tableau1": {},
-                "surestaries": {},
-            },
+            "isCosco": is_cosco,
+            "recap": computed["payload_recap"],
         }
         buf = generate_recap_excel_buffer(recap_invoice)
         resp = HttpResponse(
             buf,
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
-        resp["Content-Disposition"] = f'attachment; filename="RECAP_{bl}.xlsx"'
+        resp["Content-Disposition"] = f'attachment; filename="RECAP_{safe_bl}.xlsx"'
         return resp
 
     if request.method == "POST":
+        import re
+        from apps.excel_parser.recap1_engine import (
+            compute_recap1_from_manual_lines,
+            is_surestarie_line as engine_is_surestarie,
+            round_std,
+        )
+
         try:
             body = json.loads(request.body.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
@@ -1383,13 +1420,16 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
         categorie = str(body.get("categorie") or "ORDINAIRE").strip().upper()
         type_facture = str(body.get("type_facture") or "FV").strip().upper()
         mode_paiement = str(body.get("mode_paiement") or "ESPECES").strip().upper()
-        code_mecef_origine = str(body.get("code_mecef_origine") or "").strip()
+        code_mecef_origine = re.sub(r"[^A-Za-z0-9]", "", str(body.get("code_mecef_origine") or "")).upper()
         split_cosco = bool(body.get("split_cosco", False))
+        auto_recap1 = bool(body.get("auto_recap1", False))
         raw_lignes = body.get("lignes") or []
 
         try:
             taux_aib = int(body.get("taux_aib") or 0)
         except (TypeError, ValueError):
+            taux_aib = 0
+        if taux_aib not in (0, 1, 5):
             taux_aib = 0
 
         if not numero_bl:
@@ -1402,18 +1442,32 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             return JsonResponse({"success": False, "error": "Entité émettrice invalide."}, status=400)
         if type_facture not in ("FV", "EV", "FA", "EA"):
             return JsonResponse({"success": False, "error": "Type de facture invalide."}, status=400)
-        if type_facture in ("FA", "EA") and not code_mecef_origine:
-            return JsonResponse({"success": False, "error": "Le code MECeF d'origine est requis pour un avoir."}, status=400)
+        if type_facture in ("FA", "EA") and len(code_mecef_origine) != 24:
+            return JsonResponse(
+                {"success": False, "error": "Pour un avoir (FA/EA), le code MECeF d'origine doit contenir exactement 24 caractères."},
+                status=400,
+            )
+        if mode_paiement not in ("ESPECES", "VIREMENT", "CHEQUES", "MOBILEMONEY", "CARTEBANCAIRE", "CREDIT", "AUTRE"):
+            return JsonResponse({"success": False, "error": f"Mode de paiement invalide : {mode_paiement}."}, status=400)
         if not isinstance(raw_lignes, list) or len(raw_lignes) == 0:
             return JsonResponse({"success": False, "error": "Ajoutez au moins une ligne de facturation."}, status=400)
 
         ville_pays_map = {
             "COTONOU": "COTONOU/ BENIN",
+            "PORTO-NOVO": "PORTO-NOVO/ BENIN",
+            "PARAKOU": "PARAKOU/ BENIN",
             "LAGOS": "LAGOS/ NIGERIA",
+            "ABUJA": "ABUJA/ NIGERIA",
+            "KANO": "KANO/ NIGERIA",
             "NIAMEY": "NIAMEY/ NIGER",
+            "MARADI": "MARADI/ NIGER",
+            "ZINDER": "ZINDER/ NIGER",
+            "TESSAOUA": "TESSAOUA/ NIGER",
             "LOME": "LOME/ TOGO",
             "OUAGADOUGOU": "OUAGADOUGOU/ BURKINA FASO",
+            "BOBO-DIOULASSO": "BOBO-DIOULASSO/ BURKINA FASO",
             "BAMAKO": "BAMAKO/ MALI",
+            "ABIDJAN": "ABIDJAN/ COTE D IVOIRE",
         }
         if client_adresse:
             client_adresse = ville_pays_map.get(client_adresse, client_adresse)
@@ -1426,14 +1480,17 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             code = str(item.get("code") or "").strip().upper() or f"LIG-{idx}"
             groupe = str(item.get("groupe_taxe") or "B").strip().upper()
             part = str(item.get("part") or entity).strip().upper()
+            amount_mode = str(item.get("amount_mode") or ("RECAP" if auto_recap1 else "TTC")).strip().upper()
             try:
-                montant_ttc = int(round(float(item.get("montant_ttc") or 0)))
+                montant_ttc = round_std(float(item.get("montant_ttc") or 0))
                 quantite = Decimal(str(item.get("quantite") or "1"))
             except (TypeError, ValueError):
                 return JsonResponse({"success": False, "error": f"Montant invalide sur la ligne {idx}."}, status=400)
 
             if not designation or montant_ttc <= 0:
                 continue
+            if quantite <= 0:
+                quantite = Decimal("1")
             if groupe not in ("A", "B", "F"):
                 groupe = "B"
             parsed_lignes.append({
@@ -1443,74 +1500,92 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 "montant_ttc": montant_ttc,
                 "quantite": quantite,
                 "part": "COSCO" if part == "COSCO" else "AGL",
+                "amount_mode": amount_mode,
             })
 
         if not parsed_lignes:
             return JsonResponse({"success": False, "error": "Toutes les lignes ont un montant nul ou vide."}, status=400)
 
         def build_totals(lines: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
-            ht_sum = 0
-            tva_sum = 0
-            debours_sum = 0
-            for ln in lines:
-                ttc = ln["montant_ttc"]
-                if ln["groupe_taxe"] == "B":
-                    ht = int(round(ttc / 1.18))
-                    ht_sum += ht
-                    tva_sum += ttc - ht
-                else:
-                    debours_sum += ttc
-            aib_val = int(round(ht_sum * (taux_aib / 100.0))) if taux_aib > 0 else 0
+            # Calcul agrege identique a la DGI e-MECeF (arrondi half-up sur la somme du groupe B)
+            ttc_b = sum(int(ln["montant_ttc"]) for ln in lines if ln["groupe_taxe"] == "B")
+            ttc_a = sum(int(ln["montant_ttc"]) for ln in lines if ln["groupe_taxe"] == "A")
+            ttc_f = sum(int(ln["montant_ttc"]) for ln in lines if ln["groupe_taxe"] not in ("A", "B"))
+            ht_sum = round_std(ttc_b / 1.18) if ttc_b > 0 else 0
+            tva_sum = ttc_b - ht_sum
+            debours_sum = ttc_a + ttc_f
+            aib_base_ht = ht_sum + ttc_a
+            aib_val = round_std(aib_base_ht * (taux_aib / 100.0)) if taux_aib > 0 else 0
             total_ttc = ht_sum + tva_sum + debours_sum + aib_val
             return ht_sum, tva_sum, debours_sum, aib_val, total_ttc
 
-        def is_surestarie_line(ln: dict[str, Any]) -> bool:
-            c_up = (ln.get("code") or "").strip().upper()
-            d_up = (ln.get("designation") or "").strip().upper()
-            if c_up.startswith("SUR") or c_up == "SRV-SUR":
-                return True
-            return any(kw in d_up for kw in ("SURESTARIE", "DETENTION", "DEMURRAGE", "TOTAL DEBOURS", "TOTAL PRESTATIONS"))
-
-        ord_lines = [ln for ln in parsed_lignes if not is_surestarie_line(ln)]
-        sur_lines = [ln for ln in parsed_lignes if is_surestarie_line(ln)]
-
-        # Si l'utilisateur a forcé SURESTARIES sans mots-clés explicites dans les lignes
-        if not sur_lines and categorie == "SURESTARIES":
-            sur_lines = ord_lines
-            ord_lines = []
-
         factures_to_create: list[tuple[str, str, list[dict[str, Any]]]] = []
-        lots: list[tuple[bool, list[dict[str, Any]]]] = []
-        if ord_lines:
-            lots.append((False, ord_lines))
-        if sur_lines:
-            lots.append((True, sur_lines))
+        payload_recap_to_save: dict[str, Any] | None = None
 
-        for is_sur_lot, lot_lines in lots:
+        if auto_recap1:
+            # Mode officiel recap1.xlsx : repartition automatique exacte AGL / COSCO / Surestaries
+            computed = compute_recap1_from_manual_lines(parsed_lignes, is_cosco=split_cosco)
+            payload_recap_to_save = computed["payload_recap"]
             if split_cosco:
-                agl_lines = [ln for ln in lot_lines if ln["part"] == "AGL"]
-                cosco_lines = [ln for ln in lot_lines if ln["part"] == "COSCO"]
-                if len(lots) == 1 and (not agl_lines or not cosco_lines):
-                    return JsonResponse(
-                        {"success": False, "error": "En mode scission COSCO, renseignez au moins une ligne AGL et une ligne COSCO."},
-                        status=400,
-                    )
-                if agl_lines:
-                    ref_agl = f"{numero_bl}-SUR-AGL" if is_sur_lot else f"{numero_bl}-AGL"
-                    factures_to_create.append(("AGL", ref_agl, agl_lines))
-                if cosco_lines:
-                    ref_cosco = f"{numero_bl}-SUR-COSCO" if is_sur_lot else f"{numero_bl}-COSCO"
-                    factures_to_create.append(("COSCO", ref_cosco, cosco_lines))
+                if computed["ord_agl_lines"]:
+                    factures_to_create.append(("AGL", f"{numero_bl}-AGL", computed["ord_agl_lines"]))
+                if computed["ord_cosco_lines"]:
+                    factures_to_create.append(("COSCO", f"{numero_bl}-COSCO", computed["ord_cosco_lines"]))
+                if computed["sur_agl_lines"]:
+                    factures_to_create.append(("AGL", f"{numero_bl}-SUR-AGL", computed["sur_agl_lines"]))
+                if computed["sur_cosco_lines"]:
+                    factures_to_create.append(("COSCO", f"{numero_bl}-SUR-COSCO", computed["sur_cosco_lines"]))
             else:
-                ref_unique = f"{numero_bl}-SUR" if is_sur_lot else numero_bl
-                factures_to_create.append((entity, ref_unique, lot_lines))
+                if computed["ord_agl_lines"]:
+                    factures_to_create.append((entity, numero_bl, computed["ord_agl_lines"]))
+                if computed["sur_agl_lines"]:
+                    factures_to_create.append((entity, f"{numero_bl}-SUR", computed["sur_agl_lines"]))
+        else:
+            # Mode direct (compatibilite API / lignes pre-scindees)
+            computed_recap = compute_recap1_from_manual_lines(parsed_lignes, is_cosco=split_cosco)
+            payload_recap_to_save = computed_recap["payload_recap"]
+
+            ord_lines = [ln for ln in parsed_lignes if not engine_is_surestarie(ln["code"], ln["designation"])]
+            sur_lines = [ln for ln in parsed_lignes if engine_is_surestarie(ln["code"], ln["designation"])]
+
+            if not sur_lines and categorie == "SURESTARIES":
+                sur_lines = ord_lines
+                ord_lines = []
+
+            lots: list[tuple[bool, list[dict[str, Any]]]] = []
+            if ord_lines:
+                lots.append((False, ord_lines))
+            if sur_lines:
+                lots.append((True, sur_lines))
+
+            for is_sur_lot, lot_lines in lots:
+                if split_cosco:
+                    agl_lines = [ln for ln in lot_lines if ln["part"] == "AGL"]
+                    cosco_lines = [ln for ln in lot_lines if ln["part"] == "COSCO"]
+                    if len(lots) == 1 and (not agl_lines or not cosco_lines):
+                        return JsonResponse(
+                            {"success": False, "error": "En mode scission COSCO, renseignez au moins une ligne AGL et une ligne COSCO."},
+                            status=400,
+                        )
+                    if agl_lines:
+                        ref_agl = f"{numero_bl}-SUR-AGL" if is_sur_lot else f"{numero_bl}-AGL"
+                        factures_to_create.append(("AGL", ref_agl, agl_lines))
+                    if cosco_lines:
+                        ref_cosco = f"{numero_bl}-SUR-COSCO" if is_sur_lot else f"{numero_bl}-COSCO"
+                        factures_to_create.append(("COSCO", ref_cosco, cosco_lines))
+                else:
+                    ref_unique = f"{numero_bl}-SUR" if is_sur_lot else numero_bl
+                    factures_to_create.append((entity, ref_unique, lot_lines))
+
+        if not factures_to_create:
+            return JsonResponse({"success": False, "error": "Aucune facture exploitable n'a pu être générée."}, status=400)
 
         created_items: list[dict[str, Any]] = []
         try:
             with transaction.atomic():
                 client_obj = None
                 if client_ifu:
-                    client_obj, _ = Client.objects.update_or_create(
+                    client_obj, _ = Client.objects.get_or_create(
                         ifu=client_ifu,
                         defaults={
                             "nom": client_nom,
@@ -1544,25 +1619,31 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                         taux_aib=taux_aib,
                         mode_paiement=mode_paiement,
                         fichier_source="SAISIE_MANUELLE",
+                        payload_recap=payload_recap_to_save,
                         cree_par=request.user,
                     )
                     for idx_l, ln in enumerate(lines, start=1):
+                        qty = Decimal(str(ln.get("quantite") or "1"))
+                        line_ttc = int(ln["montant_ttc"])
+                        unit_price = round_std(line_ttc / float(qty)) if qty != Decimal("1") else line_ttc
                         LigneFacture.objects.create(
                             facture=fac,
                             numero_ligne=idx_l,
                             code=ln["code"],
                             designation=ln["designation"],
                             groupe_taxe=ln["groupe_taxe"],
-                            prix_unitaire_ttc=ln["montant_ttc"],
-                            quantite=ln["quantite"],
-                            total_ligne_ttc=ln["montant_ttc"],
+                            prix_unitaire_ttc=unit_price,
+                            quantite=qty,
+                            total_ligne_ttc=line_ttc,
                         )
                     created_items.append({"id": fac.id, "entity": fac.entity, "ref": fac.reference_dossier, "ttc": fac.montant_ttc})
 
                 AuditLog.objects.create(
                     utilisateur=request.user,
-                    action="IMPORT_EXCEL",
+                    action="MANUAL_CREATE",
+                    dossier_ref=numero_bl[:128],
                     ip_address=request.META.get("REMOTE_ADDR"),
+                    statut_http=200,
                     message=f"Saisie manuelle du dossier {numero_bl} ({len(created_items)} facture(s) créée(s) pour {client_nom}).",
                 )
         except IntegrityError:
@@ -1576,22 +1657,29 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
     clients_recents = list(Client.objects.order_by("-updated_at").values("nom", "ifu", "adresse", "contact")[:50])
     top_amounts_map = get_top_amounts_by_code()
 
+    # Presets 100% alignes sur les cellules jaunes de recap1.xlsx (montants a 0 par defaut)
     presets = {
         "ORDINAIRE_SIMPLE": [
-            {"code": "REC-ECH", "designation": "Echange Connaissement", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
             {"code": "REC-ISPS", "designation": "Redevance ISPS", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-ECH", "designation": "Echange Connaissement", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "ADMIN-DOCS", "designation": "Administrative Docs Fees", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
             {"code": "REC-STAM", "designation": "Timbre Fiscal", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "COMM", "designation": "Commission", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "COMM-FISC", "designation": "Commission/Timbre Fiscal", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "CGUP", "designation": "Frais Sydonia / GUP", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
         ],
         "ORDINAIRE_COSCO": [
-            {"code": "REC-ECH-AGL", "designation": "Echange Connaissement", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
-            {"code": "REC-LET-AGL", "designation": "Lettre de garantie", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-ISPS", "designation": "Redevance ISPS", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-ECH", "designation": "Echange Connaissement", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "ADMIN-DOCS", "designation": "Administrative Docs Fees", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
             {"code": "REC-STAM", "designation": "Timbre Fiscal", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
-            {"code": "REC-ECH-COS", "designation": "Echange Connaissement", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
-            {"code": "REC-LET-COS", "designation": "Lettre de garantie", "groupe_taxe": "B", "montant_ttc": 0, "part": "COSCO"},
-            {"code": "REC-ISPS-COS", "designation": "Redevance ISPS", "groupe_taxe": "F", "montant_ttc": 0, "part": "COSCO"},
+            {"code": "COMM", "designation": "Commission", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "COMM-FISC", "designation": "Commission/Timbre Fiscal", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "CGUP", "designation": "Frais Sydonia / GUP", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
+            {"code": "REC-LET", "designation": "Lettre de garantie", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
         ],
         "SURESTARIES_SIMPLE": [
-            {"code": "SUR-DEB", "designation": "Total Débours", "groupe_taxe": "F", "montant_ttc": 0, "part": "AGL"},
+            {"code": "SUR-DEB", "designation": "Total Débours", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
             {"code": "SUR-COM", "designation": "Total Prestations", "groupe_taxe": "B", "montant_ttc": 0, "part": "AGL"},
         ],
         "SURESTARIES_COSCO": [
@@ -1610,7 +1698,7 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             {"code": "REC-REC", "designation": "Rectification de Manifeste", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "CNCB", "designation": "Redevance CNCB", "groupe_taxe": "F", "montant_ttc": 0},
             {"code": "DTMFL", "designation": "Redevance DTMFL", "groupe_taxe": "F", "montant_ttc": 0},
-            {"code": "SUR-DEB", "designation": "Total Débours", "groupe_taxe": "F", "montant_ttc": 0},
+            {"code": "SUR-DEB", "designation": "Total Débours", "groupe_taxe": "B", "montant_ttc": 0},
             {"code": "SUR-COM", "designation": "Total Prestations", "groupe_taxe": "B", "montant_ttc": 0},
         ],
     }

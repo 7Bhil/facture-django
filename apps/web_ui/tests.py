@@ -225,33 +225,35 @@ class FacturesNouvelleTests(TestCase):
         self.assertEqual(s_mt[0]["freq"], 1)
 
     def test_manual_mixed_invoice_recap_excel_fidelity(self) -> None:
-        """Verifie cellule par cellule le Recap Excel genere depuis une saisie manuelle mixte."""
+        """Verifie cellule par cellule le Recap Excel et la scission auto recap1.xlsx (4 factures)."""
         import io
         import openpyxl
 
+        # Entree exacte format recap1.xlsx (Comm/CommTimbre/Sydonia/Surestaries en HT ; Echange/Lettre/Rectif/ISPS en TTC)
         payload = {
             "numero_bl": "COSU6502830980",
             "categorie": "ORDINAIRE",
             "entity": "COSCO",
             "split_cosco": True,
+            "auto_recap1": True,
             "type_facture": "FV",
             "mode_paiement": "ESPECES",
             "client_nom": "DOVI COMPANY",
             "client_adresse": "COTONOU/ BENIN",
             "lignes": [
-                {"code": "REC-ISPS-COS", "designation": "REDEVANCE ISPS", "groupe_taxe": "F", "part": "COSCO", "montant_ttc": 3694},
-                {"code": "REC-ECH-AGL", "designation": "ECHANGE CONNAISSEMENT", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 23954},
-                {"code": "ADMIN-DOCS", "designation": "ADMINISTRATIVE DOCS FEES", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 3593},
-                {"code": "REC-STAM", "designation": "TIMBRE FISCAL", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 3000},
-                {"code": "COMM", "designation": "COMMISSION", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 118},
-                {"code": "COMM-FISC", "designation": "COMMISSION FISCALE", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 305},
-                {"code": "CGUP", "designation": "FRAIS SYDONIA / GUP", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 1015},
-                {"code": "REC-LET-AGL", "designation": "LETTRE DE GARANTIE", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 17965},
-                {"code": "REC-REC", "designation": "RECTIFICATION DE MANIFESTE", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 43117},
-                {"code": "DTMFL", "designation": "REDEVANCE DTMFL", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 19640},
-                {"code": "CNCB", "designation": "REDEVANCE CNCB", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 7856},
-                {"code": "SUR-DEB", "designation": "TOTAL DEBOURS", "groupe_taxe": "F", "part": "AGL", "montant_ttc": 577000},
-                {"code": "SUR-COM", "designation": "TOTAL PRESTATIONS", "groupe_taxe": "B", "part": "AGL", "montant_ttc": 25965},
+                {"code": "REC-ISPS", "designation": "Redevance ISPS", "groupe_taxe": "F", "montant_ttc": 3694},
+                {"code": "REC-ECH", "designation": "Echange Connaissement", "groupe_taxe": "B", "montant_ttc": 23954},
+                {"code": "ADMIN-DOCS", "designation": "Administrative Docs Fees", "groupe_taxe": "B", "montant_ttc": 3593},
+                {"code": "REC-STAM", "designation": "Timbre Fiscal", "groupe_taxe": "F", "montant_ttc": 3000},
+                {"code": "COMM", "designation": "Commission", "groupe_taxe": "B", "montant_ttc": 118},
+                {"code": "COMM-FISC", "designation": "Commission/Timbre Fiscal", "groupe_taxe": "B", "montant_ttc": 305},
+                {"code": "CGUP", "designation": "Frais Sydonia / GUP", "groupe_taxe": "B", "montant_ttc": 1015},
+                {"code": "REC-LET", "designation": "Lettre de garantie", "groupe_taxe": "B", "montant_ttc": 17965},
+                {"code": "REC-REC", "designation": "Rectification de Manifeste", "groupe_taxe": "B", "montant_ttc": 43118},
+                {"code": "DTMFL", "designation": "Redevance DTMFL", "groupe_taxe": "F", "montant_ttc": 19640},
+                {"code": "CNCB", "designation": "Redevance CNCB", "groupe_taxe": "F", "montant_ttc": 7856},
+                {"code": "SUR-DEB", "designation": "Total Débours", "groupe_taxe": "B", "montant_ttc": 577000},
+                {"code": "SUR-COM", "designation": "Total Prestations", "groupe_taxe": "B", "montant_ttc": 22004},
             ],
         }
 
@@ -264,11 +266,11 @@ class FacturesNouvelleTests(TestCase):
             "C13": 305,
             "C14": 1015,
             "C25": 17965,
-            "C26": 43117,
+            "C26": 43118,
             "C27": 7856,
             "C28": 19640,
             "N6": 577000,
-            "N20": 22004.24,
+            "N20": 22004,
         }
 
         # 1. Telechargement direct avant enregistrement (?action=recap)
@@ -279,21 +281,55 @@ class FacturesNouvelleTests(TestCase):
         )
         self.assertEqual(r_direct.status_code, 200)
         ws_direct = openpyxl.load_workbook(io.BytesIO(r_direct.content)).active
+        self.assertIsNone(ws_direct["B11"].value)
+        self.assertIsNone(ws_direct["C11"].value)
         for cell, expected in expected_cells.items():
             self.assertAlmostEqual(float(ws_direct[cell].value), expected, places=2, msg=f"Direct {cell}")
 
-        # 2. Enregistrement en base puis telechargement depuis /api/invoices/<id>/recap
+        # 2. Enregistrement en base -> 4 sous-factures exactement scindees selon recap1.xlsx
         r_save = self.http.post(
             "/factures/nouvelle",
             data=json.dumps(payload),
             content_type="application/json",
         )
         self.assertEqual(r_save.status_code, 200)
-        created = r_save.json()["created"]
-        agl_id = next(c["id"] for c in created if c["ref"].endswith("-AGL"))
+        created = {c["ref"]: c for c in r_save.json()["created"]}
+        self.assertEqual(
+            set(created.keys()),
+            {"COSU6502830980-AGL", "COSU6502830980-COSCO", "COSU6502830980-SUR-AGL", "COSU6502830980-SUR-COSCO"},
+        )
+        # Verification exacte des totaux recap1.xlsx :
+        # AGL Ord = G6(17470) + G7(3000) + G8(8983) + G9(21559) + G10(7856) + G11(19640) = 78508
+        # COSCO Ord = G19(13773) + G20(1694) + G21(8982) + G22(21559) = 46008
+        # SUR-AGL = round(22004 * 1.18) = 25965 ; SUR-COSCO = round(577000 * 1.18) = 680860
+        self.assertEqual(created["COSU6502830980-AGL"]["ttc"], 78508)
+        self.assertEqual(created["COSU6502830980-COSCO"]["ttc"], 46008)
+        self.assertEqual(created["COSU6502830980-SUR-AGL"]["ttc"], 25965)
+        self.assertEqual(created["COSU6502830980-SUR-COSCO"]["ttc"], 680860)
 
+        # 3. Telechargement depuis /api/invoices/<id>/recap (payload_recap persiste)
+        agl_id = created["COSU6502830980-AGL"]["id"]
         r_saved = self.http.get(f"/api/invoices/{agl_id}/recap")
         self.assertEqual(r_saved.status_code, 200)
         ws_saved = openpyxl.load_workbook(io.BytesIO(r_saved.content)).active
         for cell, expected in expected_cells.items():
             self.assertAlmostEqual(float(ws_saved[cell].value), expected, places=2, msg=f"Saved {cell}")
+
+    def test_web_ui_security_and_normalisees_search(self) -> None:
+        """Verifie la recherche /factures/normalisees?q=, blocage Open Redirect et RBAC audit."""
+        # 1. Recherche normalisees sans crash FieldError
+        r_norm = self.http.get("/factures/normalisees?q=MECEF-TEST")
+        self.assertEqual(r_norm.status_code, 200)
+
+        # 2. Audit complet interdit au simple FACTURIER
+        r_audit = self.http.get("/historiques/requetes-mecef")
+        self.assertEqual(r_audit.status_code, 302)
+
+        # 3. Open Redirect bloque sur /login
+        anon = HttpClient()
+        r_login = anon.post(
+            "/login?next=https://evil.example/phish",
+            {"email": "test.facturier@agl.bj", "password": "Password123!"},
+        )
+        self.assertEqual(r_login.status_code, 302)
+        self.assertFalse(r_login["Location"].startswith("https://evil.example"))

@@ -5,10 +5,10 @@
     </div>
     <div class="inline-flex items-center space-x-1">
         {% if page_obj.has_previous %}
-        <a href="?page=1{% if search_query %}&q={{ search_query }}{% endif %}{% if current_tab %}&tab={{ current_tab }}{% endif %}" class="px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition" title="Première page">
+        <a href="?page=1{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if current_tab %}&tab={{ current_tab|urlencode }}{% endif %}" class="px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition" title="Première page">
             &laquo;
         </a>
-        <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if current_tab %}&tab={{ current_tab }}{% endif %}" class="px-3 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition">
+        <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if current_tab %}&tab={{ current_tab|urlencode }}{% endif %}" class="px-3 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition">
             Précédent
         </a>
         {% else %}
@@ -21,10 +21,10 @@
         </span>
 
         {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query }}{% endif %}{% if current_tab %}&tab={{ current_tab }}{% endif %}" class="px-3 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition">
+        <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if current_tab %}&tab={{ current_tab|urlencode }}{% endif %}" class="px-3 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition">
             Suivant
         </a>
-        <a href="?page={{ paginator.num_pages }}{% if search_query %}&q={{ search_query }}{% endif %}{% if current_tab %}&tab={{ current_tab }}{% endif %}" class="px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition" title="Dernière page">
+        <a href="?page={{ paginator.num_pages }}{% if search_query %}&q={{ search_query|urlencode }}{% endif %}{% if current_tab %}&tab={{ current_tab|urlencode }}{% endif %}" class="px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-100 text-slate-700 font-medium transition" title="Dernière page">
             &raquo;
         </a>
         {% else %}

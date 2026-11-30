@@ -1,6 +1,7 @@
 """Endpoints REST pour le parsing Excel ALIS et l'export RECAP."""
 from __future__ import annotations
 
+import logging
 import os
 import re
 from urllib.parse import quote
@@ -12,7 +13,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.excel_parser.parser import parse_alis_excel_buffers
+from apps.excel_parser.recap1_engine import round_std
 from apps.excel_parser.recap_generator import generate_recap_excel_buffer
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_EXCEL_EXT = {".xlsx", ".xls"}
 MAX_FILES = 20
@@ -36,15 +40,15 @@ def _create_separate_surestaries_drafts(
     if not bl_number:
         return
 
-    s_total1 = int(round(surestaries.get("sTotal1") or 0))
-    s_total2 = int(round(surestaries.get("sTotal2") or 0))
+    s_total1 = round_std(surestaries.get("sTotal1") or 0)
+    s_total2 = round_std(surestaries.get("sTotal2") or 0)
     num_fac = surestaries.get("numFac") or ""
     suf = f" / {num_fac}" if num_fac else ""
 
     drafts_to_create = []
     if inv_data.get("isCosco"):
         if s_total2 > 0:
-            ht = int(round(s_total2 / 1.18))
+            ht = round_std(s_total2 / 1.18)
             drafts_to_create.append((
                 f"{bl_number}-SUR-AGL",
                 "AGL",
@@ -63,7 +67,7 @@ def _create_separate_surestaries_drafts(
                 }],
             ))
         if s_total1 > 0:
-            ht = int(round(s_total1 / 1.18))
+            ht = round_std(s_total1 / 1.18)
             drafts_to_create.append((
                 f"{bl_number}-SUR-COSCO",
                 "COSCO",
@@ -106,7 +110,7 @@ def _create_separate_surestaries_drafts(
         if items:
             taxable = sum(it["line_total_ttc"] for it in items if it["tax_group"] == "B")
             debours = sum(it["line_total_ttc"] for it in items if it["tax_group"] != "B")
-            ht = int(round(taxable / 1.18)) if taxable > 0 else 0
+            ht = round_std(taxable / 1.18) if taxable > 0 else 0
             tva = taxable - ht
             drafts_to_create.append((
                 f"{bl_number}-SUR",
@@ -118,14 +122,17 @@ def _create_separate_surestaries_drafts(
                 items,
             ))
 
+    inv_type = inv_data.get("invoiceType") or "FV"
+    orig_ref = (inv_data.get("originalMecefRef") or "").strip() or None
     for sub_ref, sub_entity, sub_ht, sub_tva, sub_debours, sub_ttc, sub_items in drafts_to_create:
         if sub_ttc <= 0:
             continue
-        if not Facture.objects.filter(reference_dossier=sub_ref, entity=sub_entity).exists():
+        if not Facture.objects.filter(reference_dossier=sub_ref, entity=sub_entity, type_facture=inv_type).exists():
             fac_sur = Facture.objects.create(
                 reference_dossier=sub_ref,
                 entity=sub_entity,
-                type_facture=inv_data.get("invoiceType") or "FV",
+                type_facture=inv_type,
+                code_mecef_origine=orig_ref,
                 statut=Facture.STATUT_BROUILLON,
                 client_nom=inv_data.get("clientName") or "CLIENT MARITIME",
                 client_ifu=inv_data.get("clientIfu"),
@@ -238,15 +245,22 @@ def parse_alis_view(request: Request) -> Response:
                                 inv_data["factureCosco"].get("items", []),
                             ),
                         ]
+                        inv_type = inv_data.get("invoiceType") or "FV"
+                        orig_ref = (inv_data.get("originalMecefRef") or "").strip() or None
                         for sub_ref, sub_entity, sub_ht, sub_tva, sub_debours, sub_ttc, sub_items in sub_invoices:
                             if not sub_ref or sub_ttc <= 0:
                                 continue
-                            existing_sub = Facture.objects.filter(reference_dossier=sub_ref, entity=sub_entity).first()
+                            existing_sub = Facture.objects.filter(
+                                reference_dossier=sub_ref,
+                                entity=sub_entity,
+                                type_facture=inv_type,
+                            ).first()
                             if not existing_sub:
                                 fac_sub = Facture.objects.create(
                                     reference_dossier=sub_ref,
                                     entity=sub_entity,
-                                    type_facture=inv_data.get("invoiceType") or "FV",
+                                    type_facture=inv_type,
+                                    code_mecef_origine=orig_ref,
                                     statut=Facture.STATUT_BROUILLON,
                                     client_nom=inv_data.get("clientName") or "CLIENT MARITIME",
                                     client_ifu=inv_data.get("clientIfu"),
@@ -281,13 +295,20 @@ def parse_alis_view(request: Request) -> Response:
                     ref = inv_data.get("dossierRef") or inv_data.get("blNumber")
                     if not ref:
                         continue
-                    # Si la facture n'est pas déjà normalisée, persister en BROUILLON
-                    existing = Facture.objects.filter(reference_dossier=ref).first()
+                    ent = inv_data.get("entity") or "AGL"
+                    inv_type = inv_data.get("invoiceType") or "FV"
+                    orig_ref = (inv_data.get("originalMecefRef") or "").strip() or None
+                    existing = Facture.objects.filter(
+                        reference_dossier=ref,
+                        entity=ent,
+                        type_facture=inv_type,
+                    ).first()
                     if not existing:
                         facture = Facture.objects.create(
                             reference_dossier=ref,
-                            entity=inv_data.get("entity") or "AGL",
-                            type_facture=inv_data.get("invoiceType") or "FV",
+                            entity=ent,
+                            type_facture=inv_type,
+                            code_mecef_origine=orig_ref,
                             statut=Facture.STATUT_BROUILLON,
                             client_nom=inv_data.get("clientName") or "CLIENT MARITIME",
                             client_ifu=inv_data.get("clientIfu"),
@@ -296,9 +317,9 @@ def parse_alis_view(request: Request) -> Response:
                             numero_voyage=inv_data.get("voyage"),
                             numero_bl=inv_data.get("blNumber"),
                             date_arrivee=inv_data.get("invoiceDate"),
-                            montant_ht=inv_data.get("totalTaxable", 0),
+                            montant_ht=inv_data.get("totalHt", 0),
                             montant_debours=inv_data.get("totalDebours", 0),
-                            montant_tva=int(round(inv_data.get("totalTaxable", 0) * 0.18)),
+                            montant_tva=inv_data.get("totalTva", 0),
                             montant_ttc=inv_data.get("totalTtc", 0),
                             fichier_source=file_names[:255],
                             payload_recap=inv_data.get("recap"),
@@ -317,7 +338,7 @@ def parse_alis_view(request: Request) -> Response:
                             )
                     _create_separate_surestaries_drafts(inv_data, file_names, user, Facture, LigneFacture)
         except Exception:
-            pass
+            logger.exception("Erreur lors de la persistance des brouillons ALIS en base")
 
         # Enregistrement dans l'historique des imports d'audit (Section 2.2.3)
         try:
@@ -349,19 +370,28 @@ def recap_download_view(request: Request) -> HttpResponse:
     """Genere et telecharge le classeur Excel RECAP prerempli (supporte JSON complet ou MultiPart)."""
     try:
         invoice = request.data
-        if not isinstance(invoice, dict) or not invoice.get("recap"):
-            # Si des fichiers bruts ont été envoyés en multipart (FormData)
+        has_data = isinstance(invoice, dict) and bool(invoice.get("recap") or invoice.get("items"))
+        if not has_data:
             files = []
             for field_name in request.FILES:
                 files.extend(request.FILES.getlist(field_name))
+            if len(files) > MAX_FILES:
+                return Response({"success": False, "message": f"Trop de fichiers (max {MAX_FILES})."}, status=400)
             if files:
-                buffers = [f.read() for f in files]
+                buffers = []
+                for f in files:
+                    ext = os.path.splitext(f.name or "")[1].lower()
+                    if ext not in ALLOWED_EXCEL_EXT:
+                        return Response({"success": False, "message": f"Extension non autorisee : {ext}"}, status=400)
+                    if f.size and f.size > MAX_FILE_SIZE:
+                        return Response({"success": False, "message": "Fichier trop volumineux (max 30 Mo)."}, status=400)
+                    buffers.append(f.read())
                 parsed = parse_alis_excel_buffers(buffers)
                 invoices = parsed.get("invoices") or parsed.get("dossiers") or []
                 if invoices:
                     invoice = invoices[0]
 
-        if not isinstance(invoice, dict) or not invoice.get("recap"):
+        if not isinstance(invoice, dict) or (not invoice.get("recap") and not invoice.get("items")):
             return Response({"success": False, "message": "Donnees de facture ou recap manquantes."}, status=400)
 
         xlsx_bytes = generate_recap_excel_buffer(invoice)
@@ -376,5 +406,6 @@ def recap_download_view(request: Request) -> HttpResponse:
         )
         resp["Content-Disposition"] = f'attachment; filename="{encoded}"; filename*=UTF-8\'\'{encoded}'
         return resp
-    except Exception as exc:
-        return Response({"success": False, "message": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Erreur generation RECAP Excel")
+        return Response({"success": False, "message": "Erreur interne lors de la generation du classeur RECAP."}, status=500)

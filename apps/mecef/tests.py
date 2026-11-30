@@ -295,3 +295,53 @@ class ServerSecurityAndMecefTests(TestCase):
         self.assertEqual(anon.get("/api/emcf-status/AGL").status_code, 403)
         self.assertEqual(anon.post("/api/normalize", {}, format="json").status_code, 403)
         self.assertEqual(anon.post("/api/excel/parse-batch", {}).status_code, 403)
+
+    def test_rbac_pending_cancel_and_strict_entity_and_operator_spoofing(self) -> None:
+        """Verifie RBAC admin sur emcf-pending/status, rejet FAKE_COSCO et anti-spoofing operator."""
+        # 1. resolve_entity rejette les sous-chaines forgees
+        self.assertIsNone(resolve_entity("FAKE_COSCO_123"))
+
+        # 2. Un FACTURIER ne peut ni voir emcf-status ni annuler des requetes pending
+        self.assertEqual(self.client.get("/api/emcf-status/AGL").status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                "/api/emcf-pending/AGL/cancel",
+                {"uids": ["UID-1"]},
+                format="json",
+                HTTP_X_UNLOCK_CODE="secret-test-9999",
+            ).status_code,
+            403,
+        )
+
+        # 3. Un ADMIN peut annuler pending sans FieldError
+        User = get_user_model()
+        admin_user = User.objects.create_user(
+            email="admin_mecef@agl.bj",
+            password="AdminPassword123!",
+            role="ADMIN",
+        )
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin_user)
+        with patch("apps.mecef.client.dgi_cancel_pending", return_value=True):
+            r_adm = admin_client.post(
+                "/api/emcf-pending/AGL/cancel",
+                {"uids": ["UID-PENDING-TEST"]},
+                format="json",
+                HTTP_X_UNLOCK_CODE="secret-test-9999",
+            )
+            self.assertEqual(r_adm.status_code, 200)
+            self.assertEqual(r_adm.json()["cancelledCount"], 1)
+
+        # 4. Anti-spoofing operator : operator envoye par le client est ecrase par l'utilisateur connecte
+        payload = {
+            "entity": "AGL",
+            "dossier_ref": "DOS-ANTISPOOF-01",
+            "client": {"name": "CLIENT TEST"},
+            "operator": {"id": "HACK", "name": "FAKE ADMIN"},
+            "items": [{"code": "SRV", "name": "Prestation", "tax_group": "B", "unit_price_ttc": 11800, "quantity": 1}],
+        }
+        with patch("apps.mecef.client.dgi_request", side_effect=self._mock_dgi_request):
+            res = self.client.post("/api/normalize", payload, format="json", HTTP_X_UNLOCK_CODE="secret-test-9999")
+            self.assertEqual(res.status_code, 200)
+            post_call = next(c for c in self.dgi_calls if c["path"] == "/api/invoice")
+            self.assertEqual(post_call["body"]["operator"]["name"], "test_mecef_api@agl.bj")

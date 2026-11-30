@@ -268,6 +268,15 @@
                 a.addEventListener('touchstart', () => prefetchLink(a.getAttribute('href')), { passive: true });
             });
 
+            window.escapeHtml = function(str) {
+                return String(str ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            };
+
             // Initialisation universelle des barres de recherche (Instantanée + Bouton Effacer)
             const searchInputs = document.querySelectorAll('input[type="text"][id^="search"], input[type="text"][id^="filter"]');
             searchInputs.forEach(input => {

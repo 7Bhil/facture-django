@@ -76,13 +76,14 @@ def get_entity_config(entity: str | None) -> EntityConfig:
     default_dev_token, default_dev_nim, default_dev_ifu = _default_dev_creds()
     db_agl_token, db_agl_ifu, db_cosco_token, db_cosco_ifu = _get_db_prefs()
 
-    if norm == "COSCO" or "COSCO" in norm or norm == "COS":
+    if norm in ("COSCO", "COS", "COSCO SHIPPING", "COSCO SHIPPING LINES"):
         cosco_dev_token = os.environ.get("COSCO_DEV_TOKEN") or ""
+        has_cosco_token = bool(db_cosco_token or cosco_dev_token)
         token_env = (os.environ.get("COSCO_PROD_TOKEN") or "") if prod else (cosco_dev_token or default_dev_token)
         ifu_env = (
             (os.environ.get("COSCO_PROD_IFU") or "3202417552675")
             if prod
-            else ((os.environ.get("COSCO_DEV_IFU") or "3202417552675") if cosco_dev_token else default_dev_ifu)
+            else ((os.environ.get("COSCO_DEV_IFU") or "3202417552675") if has_cosco_token else default_dev_ifu)
         )
         return EntityConfig(
             entity="COSCO",
@@ -90,19 +91,19 @@ def get_entity_config(entity: str | None) -> EntityConfig:
             company_name="AFRICA GLOBAL LOGISTICS BENIN POUR LE COMPTE DE COSCO SHIPPING LINES",
             is_prod=prod,
             base_url=base_url,
-            ifu=(db_cosco_ifu if prod else (cosco_dev_token and db_cosco_ifu or default_dev_ifu)) or ifu_env,
+            ifu=(db_cosco_ifu if (prod or has_cosco_token) else default_dev_ifu) or ifu_env,
             nim=(
                 (os.environ.get("COSCO_PROD_NIM") or "")
                 if prod
-                else ((os.environ.get("COSCO_DEV_NIM") or "EM01547234") if cosco_dev_token else default_dev_nim)
+                else ((os.environ.get("COSCO_DEV_NIM") or "EM01547234") if has_cosco_token else default_dev_nim)
             ),
-            token=db_cosco_token or token_env,
+            token=(token_env if (prod and os.environ.get("COSCO_PROD_TOKEN")) else (db_cosco_token or token_env)),
             rccm="RCCM RB/COT/07 B 2141",
             address="01 BP 433 COTONOU, ZONE PORTUAIRE BOULEVARD DE FRANCE QUARTIER ZONGO EHUZU Cotonou",
             contact="57003048 / aglbenin.cosco@aglgroup.com",
         )
 
-    if norm == "OOCL" or "OOCL" in norm or "ORIENT OVERSEAS" in norm:
+    if norm in ("OOCL", "ORIENT OVERSEAS", "ORIENT OVERSEAS CONTAINER LINE"):
         return EntityConfig(
             entity="OOCL",
             armateur_code="OOCL",
@@ -117,7 +118,7 @@ def get_entity_config(entity: str | None) -> EntityConfig:
             contact="aglbenin.oocl@aglgroup.com",
         )
 
-    if norm == "GSL" or "GSL" in norm or "GOLD STAR" in norm:
+    if norm in ("GSL", "GOLD STAR", "GOLD STAR LINE"):
         return EntityConfig(
             entity="GSL",
             armateur_code="GSL",
@@ -132,7 +133,7 @@ def get_entity_config(entity: str | None) -> EntityConfig:
             contact="aglbenin.gsl@aglgroup.com",
         )
 
-    if norm == "MUO" or "MUO" in norm or "UNITED OPERATOR" in norm:
+    if norm in ("MUO", "UNITED OPERATOR", "MARITIME UNITED OPERATOR"):
         return EntityConfig(
             entity="MUO",
             armateur_code="MUO",

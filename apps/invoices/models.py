@@ -228,6 +228,37 @@ class Facture(models.Model):
         norm = getattr(self, "normalisation", None)
         from apps.core.entities import get_entity_config, resolve_entity
         cfg = get_entity_config(resolve_entity(self.entity)) if resolve_entity(self.entity) else None
+
+        # Extraire les compteurs fiscaux DGI exacts (et fallback propre depuis les colonnes Facture)
+        pd = (norm.payload_demande if norm and isinstance(norm.payload_demande, dict) else {}) or {}
+        req_payload = pd.get("request") if isinstance(pd.get("request"), dict) else {}
+        hab = int(pd.get("hab") if pd.get("hab") is not None else self.montant_ht)
+        vab = int(pd.get("vab") if pd.get("vab") is not None else self.montant_tva)
+        tab = int(pd.get("tab") if pd.get("tab") is not None else (hab + vab))
+        taa = int(pd.get("taa") or 0)
+        tac = int(pd.get("tac") or 0)
+        tad = int(pd.get("tad") or 0)
+        had = int(pd.get("had") or 0)
+        vad = int(pd.get("vad") or 0)
+        tae = int(pd.get("tae") or 0)
+        taf = int(pd.get("taf") if pd.get("taf") is not None else max(0, self.montant_debours - taa - tac - tae))
+        aib_amt = int(pd.get("aib") if pd.get("aib") is not None else self.montant_aib)
+        ts_amt = int(pd.get("ts") or 0)
+
+        # Fallback si facture en brouillon (pas de payload DGI) contenant des lignes Groupe A
+        if not pd and include_items:
+            lignes_list = list(self.lignes.all())
+            sum_a = sum(int(ln.total_ligne_ttc or 0) for ln in lignes_list if ln.groupe_taxe == "A")
+            sum_f = sum(int(ln.total_ligne_ttc or 0) for ln in lignes_list if ln.groupe_taxe == "F")
+            if sum_a:
+                taa = sum_a
+                taf = sum_f
+
+        operator_info = req_payload.get("operator") if isinstance(req_payload.get("operator"), dict) else None
+        if not operator_info and self.cree_par_id:
+            op_name = self.cree_par.get_full_name() or self.cree_par.email
+            operator_info = {"id": f"OP-{self.cree_par_id:02d}", "name": op_name}
+
         data = {
             "id": self.id,
             "entity": self.entity,
@@ -250,15 +281,30 @@ class Facture(models.Model):
             "arrival_date": self.date_arrivee,
             "bl_number": self.numero_bl,
             "numero_bl": self.numero_bl,
+            "payment_type": self.mode_paiement or "ESPECES",
+            "mode_paiement": self.mode_paiement or "ESPECES",
+            "taux_aib": self.taux_aib,
+            "aib_type": self.aib_type,
+            "operator": operator_info,
             "emitter_ifu": cfg.ifu if cfg else "0202430066359",
             "emitter_address": cfg.address if cfg else "Zone Portuaire Cotonou",
             "emitter_contact": cfg.contact if cfg else "+229 21 00 00 00",
             "montant_ht": self.montant_ht,
-            "hab": self.montant_ht,
+            "hab": hab,
             "montant_tva": self.montant_tva,
-            "vab": self.montant_tva,
+            "vab": vab,
+            "tab": tab,
+            "taa": taa,
+            "tac": tac,
+            "tad": tad,
+            "had": had,
+            "vad": vad,
+            "tae": tae,
             "montant_debours": self.montant_debours,
-            "taf": self.montant_debours,
+            "taf": taf,
+            "montant_aib": aib_amt,
+            "aib": aib_amt,
+            "ts": ts_amt,
             "montant_ttc": self.montant_ttc,
             "total_ttc": self.montant_ttc,
             "created_at": self.created_at.isoformat() if self.created_at else None,

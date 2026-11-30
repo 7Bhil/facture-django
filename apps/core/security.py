@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import ipaddress
 import os
 from datetime import timedelta
 from functools import wraps
 from typing import Any, Callable
 
+from django.conf import settings
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
@@ -21,18 +23,22 @@ WINDOW_MINUTES = 15
 DEV_DEFAULT_UNLOCK_CODE = "0000"
 
 
+def _is_effective_prod() -> bool:
+    return bool(getattr(settings, "IS_PROD", False) or is_prod_env())
+
+
 def get_unlock_code() -> str:
     """Lit dynamiquement le code secret serveur (sans jamais l'exposer au client)."""
     env_code = (os.environ.get("DGI_UNLOCK_CODE") or "").strip()
     if env_code:
         return env_code
-    return "" if is_prod_env() else DEV_DEFAULT_UNLOCK_CODE
+    return "" if _is_effective_prod() else DEV_DEFAULT_UNLOCK_CODE
 
 
 def is_db_reset_allowed() -> bool:
     """Autorise la remise a zero DB uniquement hors prod ou si explicitement active."""
     raw = os.environ.get("ALLOW_DB_RESET")
-    if is_prod_env():
+    if _is_effective_prod():
         return str(raw or "").lower() == "true"
     return str(raw if raw is not None else "true").lower() == "true"
 
@@ -45,10 +51,19 @@ def safe_equal(a: str, b: str) -> bool:
 
 
 def _extract_client_ip(request: Request | Any) -> str:
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded:
-        return str(forwarded).split(",")[0].strip() or "unknown"
-    return str(request.META.get("REMOTE_ADDR") or "unknown")
+    """Extrait l'IP cliente de facon fiable (ignore X-Forwarded-For non approuve, valide le format IP)."""
+    trust_proxy = os.environ.get("TRUST_X_FORWARDED_FOR", "false").lower() == "true"
+    candidate = ""
+    if trust_proxy:
+        forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
+        if forwarded:
+            candidate = str(forwarded).split(",")[0].strip()
+    if not candidate:
+        candidate = str(request.META.get("REMOTE_ADDR") or "").strip()
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return "127.0.0.1"
 
 
 def reset_unlock_failures() -> None:
@@ -78,7 +93,7 @@ def require_unlock(view_func: Callable[..., Any]) -> Callable[..., Any]:
 
         with transaction.atomic():
             attempt = UnlockAttempt.objects.select_for_update().filter(ip_address=ip).first()
-            if attempt and (now - attempt.first_attempt_at) > window:
+            if attempt and attempt.first_attempt_at and (now - attempt.first_attempt_at) > window:
                 attempt.delete()
                 attempt = None
 

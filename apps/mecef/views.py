@@ -1,10 +1,13 @@
 """Endpoints REST pour le statut e-MCF, l'annulation pending, /normalize et /cancel-by-avoir."""
 from __future__ import annotations
 
+import logging
+
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.core.models import AuditLog
 from apps.core.security import require_unlock
 from apps.invoices.models import Facture
 from apps.mecef import client as dgi_client
@@ -15,10 +18,17 @@ from apps.mecef.normalizer import (
     resolve_config_or_error,
 )
 
+logger = logging.getLogger(__name__)
+
 
 @api_view(["GET"])
 def emcf_status_view(request: Request, entity: str) -> Response:
-    """Retourne l'etat en temps reel de la passerelle DGI e-MECeF pour une entite."""
+    """Retourne l'etat en temps reel de la passerelle DGI e-MECeF pour une entite (Admin)."""
+    if not (request.user and request.user.is_authenticated and getattr(request.user, "is_admin_role", False)):
+        return Response(
+            {"success": False, "message": "Consultation du statut passerelle reservee aux administrateurs."},
+            status=403,
+        )
     try:
         cfg, err = resolve_config_or_error(entity)
         if err is not None or cfg is None:
@@ -54,14 +64,20 @@ def emcf_status_view(request: Request, entity: str) -> Response:
                 "pendingRequestsList": pending_data.get("pendingRequestsList", []),
             }
         )
-    except Exception as exc:
-        return Response({"success": False, "message": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Erreur emcf_status_view")
+        return Response({"success": False, "message": "Erreur interne lors de la verification e-MECeF."}, status=500)
 
 
 @api_view(["POST"])
 @require_unlock
 def emcf_pending_cancel_view(request: Request, entity: str) -> Response:
-    """Annule une liste d'UIDs restes en suspens cote DGI."""
+    """Annule une liste d'UIDs restes en suspens cote DGI (Admin)."""
+    if not (request.user and request.user.is_authenticated and getattr(request.user, "is_admin_role", False)):
+        return Response(
+            {"success": False, "message": "Annulation des requetes pending reservee aux administrateurs."},
+            status=403,
+        )
     try:
         cfg, err = resolve_config_or_error(entity)
         if err is not None or cfg is None:
@@ -86,8 +102,21 @@ def emcf_pending_cancel_view(request: Request, entity: str) -> Response:
         for uid in uids:
             if dgi_client.dgi_cancel_pending(cfg, uid):
                 cancelled.append(uid)
-                Facture.objects.filter(dgi_uid=uid, status="EN_ATTENTE").delete()
+                Facture.objects.filter(
+                    normalisation__dgi_uid=uid,
+                    statut=Facture.STATUT_EN_ATTENTE,
+                ).update(statut=Facture.STATUT_REJETE, motif_rejet="Requete pending annulee par administrateur.")
 
+        AuditLog.objects.create(
+            utilisateur=request.user,
+            action="DGI_PENDING_CANCEL",
+            ip_address=request.META.get("REMOTE_ADDR"),
+            dossier_ref=cfg.entity,
+            statut_http=200,
+            message=f"{len(cancelled)} requete(s) pending annulee(s) cote DGI ({cfg.entity}).",
+            payload_envoye={"uids": uids},
+            reponse_recue={"cancelled": cancelled},
+        )
         return Response(
             {
                 "success": True,
@@ -95,8 +124,9 @@ def emcf_pending_cancel_view(request: Request, entity: str) -> Response:
                 "cancelled": cancelled,
             }
         )
-    except Exception as exc:
-        return Response({"success": False, "message": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Erreur emcf_pending_cancel_view")
+        return Response({"success": False, "message": "Erreur interne lors de l'annulation des requetes pending."}, status=500)
 
 
 @api_view(["POST"])
@@ -105,17 +135,20 @@ def normalize_invoice_view(request: Request) -> Response:
     """Endpoint POST /api/normalize."""
     try:
         payload = dict(request.data) if isinstance(request.data, dict) else {}
-        # Traçabilité Section 2.6.2 : Identifier l'opérateur connecté
-        if request.user and request.user.is_authenticated:
-            user_fullname = request.user.get_full_name() or request.user.email
-            payload.setdefault(
-                "operator",
-                {"id": f"OP-{request.user.id:02d}", "name": user_fullname},
-            )
-        status_code, body = perform_normalization(payload)
+        # Anti-spoofing operateur : toujours forcer l'identite de l'utilisateur authentifie
+        user = request.user if (request.user and request.user.is_authenticated) else None
+        if user:
+            user_fullname = user.get_full_name() or user.email
+            payload["operator"] = {"id": f"OP-{user.id:02d}", "name": user_fullname}
+        status_code, body = perform_normalization(
+            payload,
+            user=user,
+            ip_address=request.META.get("REMOTE_ADDR"),
+        )
         return Response(body, status=status_code)
-    except Exception as exc:
-        return Response({"success": False, "message": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Erreur normalize_invoice_view")
+        return Response({"success": False, "message": "Erreur interne lors de la normalisation DGI."}, status=500)
 
 
 @api_view(["POST"])
@@ -131,7 +164,13 @@ def cancel_by_avoir_view(request: Request) -> Response:
         if invoice_id <= 0 or isinstance(raw_id, bool):
             return Response({"success": False, "message": "Identifiant de facture invalide."}, status=400)
 
-        status_code, body = cancel_invoice_by_avoir(invoice_id)
+        user = request.user if (request.user and request.user.is_authenticated) else None
+        status_code, body = cancel_invoice_by_avoir(
+            invoice_id,
+            user=user,
+            ip_address=request.META.get("REMOTE_ADDR"),
+        )
         return Response(body, status=status_code)
-    except Exception as exc:
-        return Response({"success": False, "message": str(exc)}, status=500)
+    except Exception:
+        logger.exception("Erreur cancel_by_avoir_view")
+        return Response({"success": False, "message": "Erreur interne lors de l'emission de l'avoir."}, status=500)

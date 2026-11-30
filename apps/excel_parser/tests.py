@@ -181,17 +181,40 @@ class ExcelTaxRulesTests(TestCase):
         self.assertEqual(ws["C9"].value, 3000)
         self.assertEqual(ws["C25"].value, 17965)
 
-        # 2. Vérification du style de la ligne 11 (TVA / Prestation)
-        b10 = ws["B10"]
-        b11 = ws["B11"]
-        c11 = ws["C11"]
+        # 2. Conformite stricte avec recap1.xlsx : AUCUNE ligne B11/C11 sur Repartition Cosco
+        self.assertIsNone(ws["B11"].value)
+        self.assertIsNone(ws["C11"].value)
 
-        # Doit être en gras noir
-        self.assertTrue(b11.font.bold, "B11 (TVA / Prestation) doit être en gras")
-        self.assertTrue(c11.font.bold, "C11 doit être en gras")
+    def test_recap1_gsl_no_double_tva_and_no_cosco_sur_duplicate(self) -> None:
+        """Verifie que GSL ecrit C7/C8 en HT (0 double TVA) et que COSCO surestaries-seules ne duplique pas."""
+        import io
+        import openpyxl
+        from apps.excel_parser.recap_generator import generate_recap_excel_buffer
 
-        # Doit avoir le même remplissage (fill) que la ligne Total B10
-        self.assertEqual(b11.fill.fill_type, b10.fill.fill_type)
-        if b10.fill.start_color:
-            self.assertEqual(b11.fill.start_color.theme, b10.fill.start_color.theme)
+        parsed = parse_alis_excel_buffers([self.file_chara.read_bytes()])
+        invoices = parsed["invoices"]
+
+        # 1. Verifier un dossier GSL (non-COSCO) : C7 et C8 doivent etre en HT (< TTC)
+        gsl_inv = next(
+            (i for i in invoices if not i.get("isCosco") and (i.get("recap", {}).get("tableau1", {}).get("echangeConnaissement") or 0) > 0),
+            None,
+        )
+        self.assertIsNotNone(gsl_inv)
+        assert gsl_inv is not None
+        t1 = gsl_inv["recap"]["tableau1"]
+        buf = generate_recap_excel_buffer(gsl_inv)
+        ws = openpyxl.load_workbook(io.BytesIO(buf), data_only=False).active
+        self.assertEqual(ws.title, "GSL - MUO - MOLCC - Tramp")
+        self.assertAlmostEqual(float(ws["C7"].value), float(t1["echangeConnaissementHt"]), places=2)
+        if t1.get("adminDocsFeeHt"):
+            self.assertAlmostEqual(float(ws["C8"].value), float(t1["adminDocsFeeHt"]), places=2)
+
+        # 2. Verifier que tout dossier COSCO surestaries-seules porte includeSurestaries=True (pas de doublon DB)
+        for inv in invoices:
+            if inv.get("isCosco"):
+                recap = inv.get("recap") or {}
+                sur = recap.get("surestaries") or {}
+                t1_c = recap.get("tableau1") or {}
+                if (t1_c.get("totalGauche") or 0) == 0 and (sur.get("montantFactureDroite") or 0) > 0:
+                    self.assertTrue(recap.get("includeSurestaries"), f"Doublon surestaries sur {inv.get('blNumber')}")
 

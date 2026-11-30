@@ -147,7 +147,10 @@ def _draw_grid_row(
 def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     """Genere un PDF A4 certifie conforme au modele officiel DGI / SFE en ligne (Facture.pdf)."""
     qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=1, box_size=4)
-    qr.add_data(invoice.get("qr_code") or "MECEF")
+    qr_data = str(invoice.get("qr_code") or "").strip()
+    if not qr_data:
+        raise ValueError("QR Code DGI manquant : impossible de generer un PDF certifie.")
+    qr.add_data(qr_data)
     qr.make(fit=True)
     qr_img = qr.make_image(fill_color="black", back_color="white")
     qr_buf = io.BytesIO()
@@ -168,16 +171,24 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     y = 48.0
 
     code_mecef = str(invoice.get("code_mecef") or "")
-    inv_type = str(invoice.get("invoice_type") or "FV")
+    inv_type = str(invoice.get("invoice_type") or "FV").upper()
     type_label = INVOICE_TYPE_LABELS.get(inv_type, "FACTURE DE VENTE")
     counters = str(invoice.get("counters") or "1/1")
     counter_num = counters.split("/")[0]
-    nim = str(invoice.get("nim") or "TS01020135")
-    invoice_num = f"{nim}-{counter_num}"
+    ent_cfg = get_entity_config(invoice.get("entity"))
+    nim = str(invoice.get("nim") or ent_cfg.nim or "").strip()
+    invoice_num = f"{nim}-{counter_num}" if nim else counter_num
     date_time = str(invoice.get("date_time") or "")
     date_only = date_time.split(" ")[0] if date_time else ""
 
-    ent_cfg = get_entity_config(invoice.get("entity"))
+    raw_op = invoice.get("operator")
+    if isinstance(raw_op, dict) and raw_op.get("name"):
+        seller_label = str(raw_op["name"]).strip()
+    elif isinstance(raw_op, str) and raw_op.strip():
+        seller_label = raw_op.strip()
+    else:
+        seller_label = f"SFE en ligne ({ent_cfg.entity})"
+
     is_armateur = ent_cfg.entity in ("COSCO", "OOCL", "GSL", "MUO")
     company_title = ent_cfg.company_name
     default_ifu = ent_cfg.ifu
@@ -209,7 +220,7 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     c.setFont("Helvetica", 11.0)
     c.drawRightString(right_edge - 14, y_pt(y + 29), f"Facture # {invoice_num}")
     c.drawRightString(right_edge - 14, y_pt(y + 45), f"Date: {date_only}")
-    c.drawRightString(right_edge - 14, y_pt(y + 61), "Vendeur: SFE en ligne")
+    c.drawRightString(right_edge - 14, y_pt(y + 61), f"Vendeur: {seller_label[:28]}")
 
     orig_code = invoice.get("original_mecef_code")
     if inv_type in ("FA", "EA") and orig_code:
@@ -269,7 +280,7 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
 
     c.setFillColor(colors.HexColor("#111111"))
     c.setFont("Helvetica", 8.0)
-    c.drawString(start_x + 84, y_pt(vmcf_y), nim or ent_cfg.nim or "TS01020135")
+    c.drawString(start_x + 84, y_pt(vmcf_y), nim or "-")
 
     # Bloc CLIENT a droite
     right_box_x = start_x + box_w + 22.0
@@ -342,24 +353,36 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     ]
 
     hdr_h = 17.0
-    _draw_grid_row(c, col_x, page_w, y_pt(y + hdr_h), hdr_h, fill_color=header_fill, stroke_color=colors.HexColor("#444444"), line_width=0.7)
-    c.setFillColor(colors.HexColor("#111111"))
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawCentredString(col_x[0] + col_w[0] / 2.0, y_pt(y + 12), "#")
-    c.drawString(col_x[1] + 8, y_pt(y + 12), "Nom")
-    c.drawString(col_x[2] + 8, y_pt(y + 12), "Prix unitaire")
-    c.drawString(col_x[3] + 8, y_pt(y + 12), "Quantité")
-    c.drawString(col_x[4] + 8, y_pt(y + 12), "Montant T.T.C.")
-    y += hdr_h
+    def draw_items_header(cur_y: float) -> float:
+        _draw_grid_row(c, col_x, page_w, y_pt(cur_y + hdr_h), hdr_h, fill_color=header_fill, stroke_color=colors.HexColor("#444444"), line_width=0.7)
+        c.setFillColor(colors.HexColor("#111111"))
+        c.setFont("Helvetica-Bold", 8.5)
+        c.drawCentredString(col_x[0] + col_w[0] / 2.0, y_pt(cur_y + 12), "#")
+        c.drawString(col_x[1] + 8, y_pt(cur_y + 12), "Nom")
+        c.drawString(col_x[2] + 8, y_pt(cur_y + 12), "Prix unitaire")
+        c.drawString(col_x[3] + 8, y_pt(cur_y + 12), "Quantité")
+        c.drawString(col_x[4] + 8, y_pt(cur_y + 12), "Montant T.T.C.")
+        return cur_y + hdr_h
+
+    def ensure_space(needed_h: float, repeat_items_header: bool = False) -> None:
+        nonlocal y
+        if y + needed_h > height - 48.0:
+            c.showPage()
+            y = 48.0
+            if repeat_items_header:
+                y = draw_items_header(y)
+
+    y = draw_items_header(y)
 
     items = invoice.get("items") or []
     for idx, it in enumerate(items):
         row_h = 16.0
+        ensure_space(row_h, repeat_items_header=True)
         _draw_grid_row(c, col_x, page_w, y_pt(y + row_h), row_h, fill_color=None, stroke_color=colors.HexColor("#777777"), line_width=0.5)
         c.setFillColor(colors.HexColor("#111111"))
         c.setFont("Helvetica", 8.0)
         c.drawRightString(col_x[0] + col_w[0] - 4, y_pt(y + 11), str(idx + 1))
-        c.drawString(col_x[1] + 8, y_pt(y + 11), str(it.get("name") or "")[:38])
+        c.drawString(col_x[1] + 8, y_pt(y + 11), str(it.get("name") or "")[:44])
         c.drawRightString(col_x[2] + col_w[2] - 8, y_pt(y + 11), _fmt(it.get("unit_price_ttc")))
         c.drawRightString(col_x[3] + col_w[3] - 8, y_pt(y + 11), str(it.get("quantity", 1)))
         c.drawRightString(
@@ -370,10 +393,42 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
         y += row_h
 
     # --- VENTILATION DES IMPOTS + TOTAL A DROITE ---
+    tax_rows: list[tuple[str, str, str, str]] = []
+    taa_v = invoice.get("taa") or 0
+    tab_v = invoice.get("tab") if invoice.get("tab") is not None else ((invoice.get("hab") or 0) + (invoice.get("vab") or 0))
+    tac_v = invoice.get("tac") or 0
+    tad_v = invoice.get("tad") or 0
+    tae_v = invoice.get("tae") or 0
+    taf_v = invoice.get("taf") or 0
+    aib_v = invoice.get("aib") or invoice.get("montant_aib") or 0
+    ts_v = invoice.get("ts") or 0
+
+    if taa_v != 0:
+        tax_rows.append(("A - EXONERE (0%)", _fmt(taa_v), _fmt(taa_v), "0"))
+    if tab_v != 0:
+        tax_rows.append(("B - TAXABLE (18%)", _fmt(tab_v), _fmt(invoice.get("hab")), _fmt(invoice.get("vab"))))
+    if tac_v != 0:
+        tax_rows.append(("C - EXPORT (0%)", _fmt(tac_v), _fmt(tac_v), "0"))
+    if tad_v != 0:
+        tax_rows.append(("D - EXCEPTION (18%)", _fmt(tad_v), _fmt(invoice.get("had")), _fmt(invoice.get("vad"))))
+    if tae_v != 0:
+        tax_rows.append(("E - TPS (0%)", _fmt(tae_v), _fmt(tae_v), "0"))
+    if taf_v != 0:
+        tax_rows.append(("F - RESERVE", _fmt(taf_v), "-", "-"))
+    if ts_v != 0:
+        tax_rows.append(("TAXE SPECIFIQUE", _fmt(ts_v), "-", _fmt(ts_v)))
+    if aib_v != 0:
+        taux_aib = invoice.get("taux_aib") or (1 if invoice.get("aib_type") == "A" else 5)
+        tax_rows.append((f"AIB ({taux_aib}%)", _fmt(aib_v), "-", _fmt(aib_v)))
+
+    # Verifier qu'il reste assez d'espace pour ventilation + paiements + lettres + bloc securite QR
+    footer_needed = 18 + 16 + 16 + (len(tax_rows) * 16) + 18 + 16 + 32 + 32 + 32 + 16 + 92 + 45
+    ensure_space(footer_needed, repeat_items_header=False)
+
     y += 18.0
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x + 12, y_pt(y + 8), "---VENTILATION DES IMPÔTS ---")
+    c.drawString(start_x + 12, y_pt(y + 8), "--- VENTILATION DES IMPÔTS ---")
 
     # Bloc Total a droite (encadre par 2 traits noirs horizontaux)
     total_x_left = right_edge - 112.0
@@ -404,20 +459,6 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     c.drawString(tax_x[3] + 6, y_pt(y + 11), "Impôt")
     y += 16.0
 
-    tax_rows: list[tuple[str, str, str, str]] = []
-    if (invoice.get("taa") or 0) > 0:
-        tax_rows.append(("A - EXONERE (0%)", _fmt(invoice["taa"]), _fmt(invoice["taa"]), "0"))
-    if (invoice.get("tab") or 0) > 0:
-        tax_rows.append(("B - TAXABLE ( 18)%", _fmt(invoice["tab"]), _fmt(invoice.get("hab")), _fmt(invoice.get("vab"))))
-    if (invoice.get("tac") or 0) > 0:
-        tax_rows.append(("C - EXPORT (0%)", _fmt(invoice["tac"]), _fmt(invoice["tac"]), "0"))
-    if (invoice.get("tad") or 0) > 0:
-        tax_rows.append(("D - EXCEPTION (18%)", _fmt(invoice["tad"]), _fmt(invoice.get("had")), _fmt(invoice.get("vad"))))
-    if (invoice.get("tae") or 0) > 0:
-        tax_rows.append(("E - TPS (0%)", _fmt(invoice["tae"]), _fmt(invoice["tae"]), "0"))
-    if (invoice.get("taf") or 0) > 0:
-        tax_rows.append(("F - RESERVE", _fmt(invoice["taf"]), "-", "-"))
-
     c.setFont("Helvetica", 8.0)
     for tr in tax_rows:
         _draw_grid_row(c, tax_x, tax_table_w, y_pt(y + 16), 16.0, fill_color=None, stroke_color=colors.HexColor("#777777"), line_width=0.5)
@@ -447,16 +488,19 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     _draw_grid_row(c, pay_x, page_w, y_pt(y + 16), 16.0, fill_color=None, stroke_color=colors.HexColor("#777777"), line_width=0.5)
     c.setFillColor(colors.HexColor("#111111"))
     c.setFont("Helvetica", 8.0)
-    c.drawString(pay_x[0] + 8, y_pt(y + 11), str(invoice.get("payment_type") or "ESPECES"))
+    c.drawString(pay_x[0] + 8, y_pt(y + 11), str(invoice.get("payment_type") or invoice.get("mode_paiement") or "ESPECES"))
     c.drawRightString(right_edge - 8, y_pt(y + 11), _fmt(invoice.get("total_ttc")))
     y += 32.0
 
     # --- MONTANT EN LETTRES ---
-    words_amount = _number_to_french_words(invoice.get("total_ttc"))
+    total_val = int(round(float(invoice.get("total_ttc") or 0)))
+    words_amount = _number_to_french_words(abs(total_val))
+    doc_kind = "facture d'avoir" if inv_type in ("FA", "EA") else "facture"
+    sign_prefix = "moins " if total_val < 0 else ""
     c.setFillColor(colors.HexColor("#111111"))
     _draw_wrapped_text(
         c,
-        f"Arrêté la présente facture à la somme de {words_amount} francs CFA TTC",
+        f"Arrêté la présente {doc_kind} à la somme de {sign_prefix}{words_amount} francs CFA TTC",
         start_x,
         y_pt(y),
         page_w,
@@ -469,7 +513,7 @@ def generate_invoice_pdf_buffer(invoice: dict[str, Any]) -> bytes:
     # --- ELEMENTS DE SECURITE DE LA FACTURE NORMALISEE ---
     c.setFillColor(colors.HexColor("#444444"))
     c.setFont("Helvetica-Oblique", 8.0)
-    c.drawString(start_x + 12, y_pt(y + 8), "--- ELÉMENTS DE SÉCURITÉ DE LA FACTURE NORMALISÉE ---")
+    c.drawString(start_x + 12, y_pt(y + 8), "--- ÉLÉMENTS DE SÉCURITÉ DE LA FACTURE NORMALISÉE ---")
     y += 16.0
 
     sec_box_h = 92.0

@@ -94,25 +94,25 @@
         <div class="grid grid-cols-1 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-100">
             <div class="p-5 space-y-1">
                 <span class="text-xs font-semibold text-slate-500 block">Prestations AGL (HT)</span>
-                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_ht }} F</span>
+                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_ht|intcomma }} F</span>
                 <span class="text-[11px] text-slate-400 font-mono block">Taxable à 18% (Groupe B)</span>
             </div>
 
             <div class="p-5 space-y-1">
                 <span class="text-xs font-semibold text-slate-500 block">TVA Collectée (18%)</span>
-                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_tva }} F</span>
+                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_tva|intcomma }} F</span>
                 <span class="text-[11px] text-slate-400 font-mono block">Régime Général DGI</span>
             </div>
 
             <div class="p-5 space-y-1">
                 <span class="text-xs font-semibold text-slate-500 block">Débours Maritimes</span>
-                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_debours }} F</span>
+                <span class="text-xl font-bold font-mono text-slate-900 block">{{ total_debours|intcomma }} F</span>
                 <span class="text-[11px] text-slate-400 font-mono block">Pass-Through à 0% (Groupe A/F)</span>
             </div>
 
             <div class="p-5 space-y-1 bg-slate-50/60">
                 <span class="text-xs font-semibold text-slate-700 block">Total Facturé (TTC)</span>
-                <span class="text-2xl font-black font-mono text-slate-900 block">{{ total_ttc }} F</span>
+                <span class="text-2xl font-black font-mono text-slate-900 block">{{ total_ttc|intcomma }} F</span>
                 <span class="text-[11px] text-emerald-700 font-semibold block">Volume certifié e-MECeF</span>
             </div>
         </div>

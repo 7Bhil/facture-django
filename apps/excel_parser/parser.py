@@ -204,7 +204,7 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                     av_fac == "A"
                     or num_fac.startswith("AI")
                     or num_fac.startswith("AX")
-                    or (bool(annul) and annul != "None")
+                    or num_fac.startswith("AF")
                 )
 
                 group_key = f"BL_{bl_clean}" if (bl_clean and not is_avoir) else f"FAC_{num_fac}"
@@ -337,8 +337,8 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 fac_surestaries.append(f_num)
 
         for l in grp["rawLines"]:
-            upper_lib = l["libelle"].upper()
-            is_tva_line = upper_lib.startswith("TVA/")
+            upper_lib = l["libelle"].upper().strip()
+            is_tva_line = upper_lib.startswith("TVA/") or upper_lib.startswith("TVA ") or upper_lib == "TVA"
             op = l["op"]
             num_fac_line = l["numFac"]
             mtt = l["mttExact"]
@@ -469,13 +469,14 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
         num_fac_echange = ", ".join(_ordered_unique(fac_echange))
         num_fac_lettre = ", ".join(_ordered_unique(fac_lettre))
         num_fac_rectif = ", ".join(_ordered_unique(fac_rectif))
-        num_fac_redevance_manif = ", ".join(_ordered_unique(fac_redevance_manif))
-        num_fac_trafic = ", ".join(_ordered_unique(fac_cncb + fac_dtmfl))
+        num_fac_redevance_manif = ", ".join(_ordered_unique(fac_redevance_manif + fac_cncb))
+        num_fac_trafic = ", ".join(_ordered_unique(fac_dtmfl))
         num_fac_caution = ", ".join(_ordered_unique(fac_caution))
         num_fac_surestaries = ", ".join(_ordered_unique(fac_surestaries))
 
         echange_bl_divers_amount = max(0, r_montant_facture_echange - r_isps - r_timbre)
-        trafic_maritime_amount = r_cncb + r_dtmfl
+        redevance_armatoriale_amount = r_redevance_manifeste + r_cncb
+        trafic_maritime_amount = r_dtmfl
 
         detail_ifu_rows = [
             {
@@ -528,7 +529,7 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                 "code": "REC-ARM",
                 "label": "Redevance armatorial",
                 "numFac": num_fac_redevance_manif,
-                "amount": r_redevance_manifeste,
+                "amount": redevance_armatoriale_amount,
                 "type": "Débours",
                 "includeNumFacInLabel": False,
             },
@@ -558,7 +559,7 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
             "tvaPrestation": round(cision_surestaries_tva * 100) / 100,
             "sTotal2": s_total2,
             "montantFactureDroite": montant_facture_droite,
-            "typeSurestaries": "Débours",
+            "typeSurestaries": "TTC" if surestaries_tva_debours > 0 else "Débours",
         }
 
         include_surestaries_default = (r_total_centre == 0) and (montant_facture_droite > 0)
@@ -790,10 +791,12 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
             "ispsLocalHt": round_std(isps_local_ht),
             "ispsLocalTva": round_std(isps_local_tva),
             "echangeConnaissement": tab1_echange,
+            "echangeConnaissementHt": round(echange_connaissement, 2),
             "adminDocsFee": tab1_admin_docs,
+            "adminDocsFeeHt": round(admin_docs_fee, 2),
             "timbreFiscal": tab1_timbre,
             "total1": tab1_total1,
-            "tvaPrestation1": 0,
+            "tvaPrestation1": round(echange_tva + admin_docs_tva, 2),
             "commission": r_comm,
             "commissionTimbre": r_comm_timbre,
             "fraisSydonia": r_sydonia,
@@ -911,7 +914,7 @@ def parse_alis_excel_buffers(buffers: list[bytes]) -> dict[str, Any]:
                         "totalCentre": cosco_split["totalAgl"] + cosco_split["totalCosco"],
                         "coscoSplit": cosco_split,
                         "surestaries": surestaries_obj,
-                        "includeSurestaries": False,
+                        "includeSurestaries": include_surestaries_default,
                         "coscoReverser": cosco_reverser,
                     },
                     "factureAgl": invoice_agl,

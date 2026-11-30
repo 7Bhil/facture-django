@@ -548,7 +548,7 @@
                     <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    <span class="font-semibold text-slate-800">${file.name}</span>
+                    <span class="font-semibold text-slate-800">${window.escapeHtml(file.name)}</span>
                     <span class="text-slate-400 font-mono">(${(file.size / 1024).toFixed(1)} Ko)</span>
                 </div>
                 <button type="button" onclick="removeFile(${index})" class="text-rose-500 hover:text-rose-700 font-semibold p-1">
@@ -722,27 +722,30 @@
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50/80 transition';
                 
-                // Formater la liste des factures ALIS
+                // Formater la liste des factures ALIS (échappé)
+                const esc = window.escapeHtml;
                 const alisList = inv.alisInvoicesDetails || (inv.alisInvoices || []).map(num => ({ numFac: num, ttc: 0 }));
-                const alisBadges = alisList.map(f => `<span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-mono text-[10px] text-slate-700">${f.numFac}</span>`).join(' ');
+                const alisBadges = alisList.map(f => `<span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-mono text-[10px] text-slate-700">${esc(f.numFac)}</span>`).join(' ');
 
                 // Extraction des montants fiables
-                const totalB = inv.totalTaxable !== undefined ? inv.totalTaxable : (inv.montant_ht || 0);
+                const totalB = inv.totalHt !== undefined ? inv.totalHt : (inv.montant_ht || 0);
                 const totalDeb = inv.totalDebours !== undefined ? inv.totalDebours : (inv.montant_debours || 0);
                 const totalTtc = inv.totalTtc !== undefined ? inv.totalTtc : (inv.montant_ttc || 0);
+                const safeBlAttr = esc(String(inv.blNumber || inv.numFac || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+                const safeEntAttr = esc(String(inv.entity || 'AGL').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
 
                 tr.innerHTML = `
                     <td class="px-3.5 py-2.5 text-center text-slate-400 font-mono">${startIdx + idx + 1}</td>
                     <td class="px-3.5 py-2.5">
-                        <div class="font-mono font-bold text-slate-900">${inv.blNumber || inv.numFac || '-'}</div>
-                        <div class="text-[10px] text-slate-400">${inv.vesselName || '-'} ${inv.voyage ? `(${inv.voyage})` : ''}</div>
+                        <div class="font-mono font-bold text-slate-900">${esc(inv.blNumber || inv.numFac || '-')}</div>
+                        <div class="text-[10px] text-slate-400">${esc(inv.vesselName || '-')} ${inv.voyage ? `(${esc(inv.voyage)})` : ''}</div>
                     </td>
                     <td class="px-3.5 py-2.5">
                         <div class="flex flex-wrap gap-1 max-w-[170px]">${alisBadges || '-'}</div>
                     </td>
                     <td class="px-3.5 py-2.5">
                         <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${inv.isCosco ? 'bg-slate-100 text-slate-800' : 'bg-slate-50 text-slate-600 border border-slate-200'}">
-                            ${inv.lineName || (inv.isCosco ? 'COSCO' : 'AUTRE')}
+                            ${esc(inv.lineName || (inv.isCosco ? 'COSCO' : 'AUTRE'))}
                         </span>
                         ${inv.isCosco && inv.factureCosco ? `
                             <div class="text-[10px] text-slate-400 mt-0.5">
@@ -751,8 +754,8 @@
                         ` : ''}
                     </td>
                     <td class="px-3.5 py-2.5 max-w-[180px] truncate">
-                        <div class="font-medium text-slate-800 truncate" title="${inv.clientName || ''}">${inv.clientName || '-'}</div>
-                        <div class="text-[10px] text-slate-400 truncate">${inv.clientAddress || ''}</div>
+                        <div class="font-medium text-slate-800 truncate" title="${esc(inv.clientName || '')}">${esc(inv.clientName || '-')}</div>
+                        <div class="text-[10px] text-slate-400 truncate">${esc(inv.clientAddress || '')}</div>
                     </td>
                     <td class="px-3.5 py-2.5 text-right font-mono font-medium text-slate-900">${formatCFA(totalB)}</td>
                     <td class="px-3.5 py-2.5 text-right font-mono text-slate-500">${formatCFA(totalDeb)}</td>
@@ -765,14 +768,14 @@
                             Excel
                         </button>
                         ${inv.isCosco && inv.factureCosco ? `
-                            <button type="button" onclick="openUnlockModal('AGL', '${inv.blNumber}', 'AGL')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
+                            <button type="button" onclick="openUnlockModal('AGL', '${safeBlAttr}', 'AGL')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
                                 Norm. AGL
                             </button>
-                            <button type="button" onclick="openUnlockModal('COSCO', '${inv.blNumber}', 'COSCO')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
+                            <button type="button" onclick="openUnlockModal('COSCO', '${safeBlAttr}', 'COSCO')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
                                 Norm. COSCO
                             </button>
                         ` : `
-                            <button type="button" onclick="openUnlockModal('${inv.entity || 'AGL'}', '${inv.blNumber || inv.numFac}')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
+                            <button type="button" onclick="openUnlockModal('${safeEntAttr}', '${safeBlAttr}')" class="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded text-xs font-semibold transition">
                                 Normaliser
                             </button>
                         `}
@@ -838,8 +841,8 @@
         items.forEach(it => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td class="px-3.5 py-2 font-medium text-slate-800">${it.name || it.designation}</td>
-                <td class="px-3.5 py-2 text-center font-mono font-semibold ${it.tax_group === 'B' ? 'text-slate-900' : 'text-slate-500'}">${it.tax_group || 'B'}</td>
+                <td class="px-3.5 py-2 font-medium text-slate-800">${window.escapeHtml(it.name || it.designation)}</td>
+                <td class="px-3.5 py-2 text-center font-mono font-semibold ${it.tax_group === 'B' ? 'text-slate-900' : 'text-slate-500'}">${window.escapeHtml(it.tax_group || 'B')}</td>
                 <td class="px-3.5 py-2 text-right font-mono font-semibold">${formatCFA(it.line_total_ttc || it.total_ligne_ttc || 0)}</td>
             `;
             tbody.appendChild(tr);
@@ -946,9 +949,11 @@
                 bl_number: target.blNumber,
                 voyage: target.voyage || '',
                 invoice_type: target.invoiceType || 'FV',
-                client_name: target.clientName,
-                client_ifu: target.clientIfu,
-                client_address: target.clientAddress,
+                client: {
+                    name: target.clientName || '',
+                    ifu: target.clientIfu || '',
+                    address: target.clientAddress || '',
+                },
                 vessel_name: target.vesselName,
                 arrival_date: target.invoiceDate,
                 payment_type: target.paymentType || 'ESPECES',
@@ -1019,9 +1024,19 @@
 
     function openSingleDeleteModal(fileId, fileName) {
         const container = document.getElementById('deleteModalHiddenInputs');
-        container.innerHTML = `<input type="hidden" name="file_id" value="${fileId}">`;
-        document.getElementById('deleteModalTargetDescription').innerHTML =
-            `Vous êtes sur le point de supprimer le document <strong class="text-slate-900 font-mono">${fileName}</strong>.`;
+        container.innerHTML = '';
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'file_id';
+        hidden.value = String(fileId);
+        container.appendChild(hidden);
+        const desc = document.getElementById('deleteModalTargetDescription');
+        desc.textContent = 'Vous êtes sur le point de supprimer le document ';
+        const strong = document.createElement('strong');
+        strong.className = 'text-slate-900 font-mono';
+        strong.textContent = fileName;
+        desc.appendChild(strong);
+        desc.appendChild(document.createTextNode('.'));
         document.getElementById('deleteFilesModal').classList.remove('hidden');
     }
 

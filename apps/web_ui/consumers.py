@@ -121,8 +121,11 @@ class DashboardStatsConsumer(AsyncWebsocketConsumer):
         dossiers_clos_total = dossiers_simples_clos + dossiers_cosco_clos
         total_dossiers_operationnels = dossiers_clos_total + dossiers_attente_total
 
-        # Montants financiers
-        agg_norm = Facture.objects.filter(statut=Facture.STATUT_NORMALISE).aggregate(
+        # Montants financiers (factures de vente normalisees uniquement, hors avoirs FA/EA)
+        agg_norm = Facture.objects.filter(
+            statut=Facture.STATUT_NORMALISE,
+            type_facture__in=[Facture.TYPE_FV, Facture.TYPE_EV],
+        ).aggregate(
             total_ht=Sum("montant_ht"),
             total_tva=Sum("montant_tva"),
             total_debours=Sum("montant_debours"),

@@ -108,9 +108,68 @@ class InvoicesAppTests(TestCase):
         self.assertEqual(len(detail_data["data"]["items"]), 1)
 
     def test_pdf_service_generation(self):
-        """Verifie la generation d'un document PDF A4 sans erreur ReportLab."""
-        pdf_bytes = generate_invoice_pdf_buffer(self.facture.to_dict(include_items=True))
+        """Verifie la generation d'un document PDF A4 avec ventilation Groupe B et pagination."""
+        inv_dict = self.facture.to_dict(include_items=True)
+        # Verifier que tab est present dans to_dict() pour la ventilation B (18%)
+        self.assertEqual(inv_dict["tab"], 118000)
+        self.assertEqual(inv_dict["hab"], 100000)
+        self.assertEqual(inv_dict["vab"], 18000)
+        pdf_bytes = generate_invoice_pdf_buffer(inv_dict)
         self.assertIsInstance(pdf_bytes, bytes)
         self.assertGreater(len(pdf_bytes), 1000)
-        # Signature binaire d'un fichier PDF valide
         self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+
+        # Test multi-pages (>15 articles) sans erreur ReportLab
+        inv_many = dict(inv_dict)
+        inv_many["items"] = [dict(inv_dict["items"][0], line_number=i + 1) for i in range(20)]
+        pdf_many = generate_invoice_pdf_buffer(inv_many)
+        self.assertTrue(pdf_many.startswith(b"%PDF-"))
+
+    def test_api_filters_rbac_and_immutability(self):
+        """Verifie absence de FieldError, blocage PATCH sur NORMALISE, RBAC clear-all et rejet PDF PENDING."""
+        # 1. Filtres list_invoices et clients_lookup (anciens HTTP 500 FieldError)
+        r_list = self.client.get("/api/invoices?type=FV&search=DOS-2026")
+        self.assertEqual(r_list.status_code, 200)
+        self.assertEqual(len(r_list.json()["invoices"]), 1)
+
+        r_cli = self.client.get("/api/clients/lookup?q=MARITIME")
+        self.assertEqual(r_cli.status_code, 200)
+        self.assertEqual(len(r_cli.json()["clients"]), 1)
+
+        # 2. Interdiction de modifier une facture deja NORMALISE via PATCH
+        r_patch = self.client.patch(
+            f"/api/invoices/{self.facture.id}",
+            {"client_nom": "FRAUDE SARL"},
+            format="json",
+        )
+        self.assertEqual(r_patch.status_code, 409)
+
+        # 3. Interdiction pour un FACTURIER de purger la BDD via clear-all
+        r_clear = self.client.post(
+            "/api/invoices/clear-all",
+            {},
+            format="json",
+            HTTP_X_UNLOCK_CODE="TestPassword123!",
+        )
+        self.assertEqual(r_clear.status_code, 403)
+
+        # 4. Interdiction de generer un PDF certifie pour une facture REJETE avec PENDING-UID
+        f_rej = Facture.objects.create(
+            entity="AGL",
+            reference_dossier="DOS-REJET-001",
+            type_facture="FV",
+            statut=Facture.STATUT_REJETE,
+            client_nom="CLIENT REJET",
+            montant_ttc=10000,
+        )
+        NormalisationFiscale.objects.create(
+            facture=f_rej,
+            dgi_uid="UID-REJ",
+            nim="",
+            code_mecef="PENDING-UID-REJ",
+            counters="",
+            date_time="",
+            qr_code="",
+        )
+        r_pdf_rej = self.client.get(f"/api/invoices/{f_rej.id}/pdf")
+        self.assertEqual(r_pdf_rej.status_code, 409)

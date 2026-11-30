@@ -326,6 +326,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ batch_dossiers|json_script:"batch-dossiers-data" }}
 <script>
     const BATCH_STORAGE_KEY = 'agl_batch_transmission_state_v2';
     const CONCURRENCY_WORKERS = 6; // 5 à 6 workers simultanés pour haute cadence
@@ -334,23 +335,8 @@
     let batchIsPaused = false;
     let batchShouldStop = false;
 
-    // File ordonnée des dossiers (du haut vers le bas de la liste opérationnelle)
-    const allDossiers = [
-        {% for d in batch_dossiers %}
-        {
-            dossier_id: {{ d.dossier_id }},
-            ref: "{{ d.ref }}",
-            bl: "{{ d.bl|default:'' }}",
-            is_cosco: {{ d.is_cosco|yesno:"true,false" }},
-            is_anomaly: {{ d.is_anomaly|yesno:"true,false" }},
-            invoices: [
-                {% for inv in d.invoices %}
-                { id: {{ inv.id }}, entity: "{{ inv.entity }}", ref: "{{ inv.ref }}", part: "{{ inv.part }}" },
-                {% endfor %}
-            ]
-        },
-        {% endfor %}
-    ];
+    // File ordonnée des dossiers (inclut is_demurrage, échappé via json_script)
+    const allDossiers = JSON.parse(document.getElementById('batch-dossiers-data')?.textContent || '[]');
 
     function getCookie(name) {
         let cookieValue = null;
@@ -632,7 +618,7 @@
 
                 const tbody = document.getElementById('pvItemsTbody');
                 tbody.innerHTML = '';
-                let tab = 0, hab = 0, vab = 0, taf = 0, sumTtc = 0;
+                let tab = 0, hab = 0, vab = 0, taa = 0, taf = 0, sumTtc = 0;
 
                 (inv.items || []).forEach((it, idx) => {
                     const tg = (it.groupe_taxe || it.tax_group || 'B').toUpperCase();
@@ -641,10 +627,9 @@
                     const lineTtc = Number(it.total_ligne_ttc || it.line_total_ttc || (unitTtc * qty));
                     sumTtc += lineTtc;
                     if (tg === 'B') {
-                        const ht = Math.round(lineTtc / 1.18);
                         tab += lineTtc;
-                        hab += ht;
-                        vab += (lineTtc - ht);
+                    } else if (tg === 'A') {
+                        taa += lineTtc;
                     } else if (tg === 'F') {
                         taf += lineTtc;
                     }
@@ -652,19 +637,29 @@
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
                         <td class="border border-[#555555] px-2 py-1 text-right">${idx + 1}</td>
-                        <td class="border border-[#555555] px-2 py-1">${it.designation || it.name || 'Prestation'}</td>
+                        <td class="border border-[#555555] px-2 py-1">${window.escapeHtml(it.designation || it.name || 'Prestation')}</td>
                         <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(unitTtc)}</td>
                         <td class="border border-[#555555] px-2 py-1 text-right">${qty}</td>
-                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(lineTtc)} [${tg}]</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(lineTtc)} [${window.escapeHtml(tg)}]</td>
                     `;
                     tbody.appendChild(tr);
                 });
+                hab = tab > 0 ? Math.round(tab / 1.18) : 0;
+                vab = tab - hab;
 
                 const taxTbody = document.getElementById('pvTaxTbody');
                 taxTbody.innerHTML = '';
+                if (taa > 0) {
+                    taxTbody.innerHTML += `<tr>
+                        <td class="border border-[#555555] px-2 py-1">A - EXONERE (0%)</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(taa)}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(taa)}</td>
+                        <td class="border border-[#555555] px-2 py-1 text-right font-mono">0</td>
+                    </tr>`;
+                }
                 if (tab > 0) {
                     taxTbody.innerHTML += `<tr>
-                        <td class="border border-[#555555] px-2 py-1">B - TAXABLE ( 18)%</td>
+                        <td class="border border-[#555555] px-2 py-1">B - TAXABLE (18%)</td>
                         <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(tab)}</td>
                         <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(hab)}</td>
                         <td class="border border-[#555555] px-2 py-1 text-right font-mono">${fmtDot(vab)}</td>
@@ -756,12 +751,8 @@
         } catch (e) {}
     }
 
-    // Détection au chargement de la page (après F5 ou Ctrl+Maj+R)
+    // Détection au chargement de la page (sans re-requêter ni écraser ?page=N)
     window.addEventListener('DOMContentLoaded', () => {
-        // Conserver l'onglet serveur actuel issu de l'URL (?tab=...)
-        const urlParams = new URLSearchParams(window.location.search);
-        const serverTab = urlParams.get('tab') || '{{ current_tab|default:"regular" }}';
-        switchFilterTab(serverTab);
         const saved = loadSavedBatchState();
         if (saved && saved.remaining && saved.remaining.length > 0) {
             const banner = document.getElementById('resumeBatchBanner');
@@ -770,6 +761,24 @@
             banner.classList.remove('hidden');
         }
     });
+
+    window.setBatchPaused = function(paused) {
+        batchIsPaused = Boolean(paused);
+        const btn = document.getElementById('pauseBtnLabel');
+        const dot = document.getElementById('batchStatusDot');
+        const icon = document.getElementById('pauseIcon');
+        if (batchIsPaused) {
+            btn.textContent = 'Reprendre le lot';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+            document.getElementById('batchProgressLabel').textContent = 'Transmission en pause';
+        } else {
+            btn.textContent = 'Mettre en pause';
+            dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse';
+            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+            document.getElementById('batchProgressLabel').textContent = 'Transmission du lot en cours...';
+        }
+    };
 
     window.cancelSavedBatch = function() {
         clearBatchState();
@@ -789,21 +798,7 @@
     };
 
     window.togglePauseBatch = function() {
-        batchIsPaused = !batchIsPaused;
-        const btn = document.getElementById('pauseBtnLabel');
-        const dot = document.getElementById('batchStatusDot');
-        const icon = document.getElementById('pauseIcon');
-        if (batchIsPaused) {
-            btn.textContent = 'Reprendre le lot';
-            dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
-            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
-            document.getElementById('batchProgressLabel').textContent = 'Transmission en pause';
-        } else {
-            btn.textContent = 'Mettre en pause';
-            dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-500 animate-pulse';
-            icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>';
-            document.getElementById('batchProgressLabel').textContent = 'Transmission du lot en cours...';
-        }
+        setBatchPaused(!batchIsPaused);
     };
 
     window.stopBatchEarly = function() {
@@ -1057,15 +1052,13 @@
                         } else {
                             if (res.status === 401 || res.status === 403) {
                                 alert("Jeton DGI invalide ou expiré (" + (inv.entity || 'AGL') + "). Suspension du lot.");
-                                batchIsPaused = true;
-                                togglePauseBatch();
-                                return false;
+                                setBatchPaused(true);
+                                return 'PAUSED';
                             } else if (res.status === 429 || res.status >= 500) {
                                 detailsText.textContent = `Pause automatique temporaire (DGI busy ${res.status})...`;
                                 await new Promise(r => setTimeout(r, 2000));
-                                batchIsPaused = true;
-                                togglePauseBatch();
-                                return false;
+                                setBatchPaused(true);
+                                return 'PAUSED';
                             } else {
                                 dossierSuccess = false;
                                 errorItems.push({ ref: inv.ref, msg: data.message || 'Rejet métier DGI' });
@@ -1077,16 +1070,15 @@
                         }
                     } catch (netErr) {
                         detailsText.textContent = "Erreur réseau : " + netErr.message;
-                        batchIsPaused = true;
-                        togglePauseBatch();
-                        return false;
+                        setBatchPaused(true);
+                        return 'PAUSED';
                     }
 
                     // Espacement doux anti-DDoS DGI
                     await new Promise(r => setTimeout(r, 120));
                 }
 
-                return dossierSuccess;
+                return dossierSuccess ? 'OK' : 'ERR';
             }
 
             // Exécuteur de worker autonome consommant la file partagée
@@ -1103,8 +1095,12 @@
 
                     updateBatchUI(dossier.ref);
 
-                    await processOneDossier(dossier);
-                    completedCount++;
+                    const outcome = await processOneDossier(dossier);
+                    if (outcome === 'PAUSED') {
+                        queue.unshift(dossier);
+                    } else {
+                        completedCount++;
+                    }
 
                     updateBatchUI(dossier.ref);
 

@@ -100,7 +100,7 @@
                                 <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                 <span>Corriger</span>
                             </button>
-                            <button type="button" onclick="openRetryUnlockModal('{{ f.entity }}', '{{ f.reference_dossier }}', {{ f.id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Réessayer la normalisation">
+                            <button type="button" onclick="openRetryUnlockModal('{{ f.entity|escapejs }}', '{{ f.reference_dossier|escapejs }}', {{ f.id }})" class="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Réessayer la normalisation">
                                 <svg class="w-3.5 h-3.5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                 <span>Réessayer</span>
                             </button>
@@ -291,10 +291,11 @@
                     row.setAttribute('data-bl', document.getElementById('editNumeroBl').value);
                     const clientCell = row.querySelector('td:nth-child(3)');
                     if (clientCell) {
-                        const ifuVal = document.getElementById('editClientIfu').value;
+                        const safeNom = window.escapeHtml(document.getElementById('editClientNom').value);
+                        const safeIfu = window.escapeHtml(document.getElementById('editClientIfu').value);
                         clientCell.innerHTML = `
-                            <span class="font-medium text-slate-800 block truncate">${document.getElementById('editClientNom').value}</span>
-                            ${ifuVal ? `<span class="inline-flex items-center gap-1 font-mono text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200 mt-0.5">IFU: ${ifuVal}</span>` : '<span class="text-[10px] text-amber-700 italic block mt-0.5">IFU non renseigné</span>'}
+                            <span class="font-medium text-slate-800 block truncate">${safeNom}</span>
+                            ${safeIfu ? `<span class="inline-flex items-center gap-1 font-mono text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded border border-slate-200 mt-0.5">IFU: ${safeIfu}</span>` : '<span class="text-[10px] text-amber-700 italic block mt-0.5">IFU non renseigné</span>'}
                         `;
                     }
                 }
