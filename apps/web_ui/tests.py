@@ -257,8 +257,8 @@ class FacturesNouvelleTests(TestCase):
 
         expected_cells = {
             "C6": 3694,
-            "C7": 20300,
-            "C8": 3044.92,
+            "C7": 23954,
+            "C8": 3593,
             "C9": 3000,
             "C12": 118,
             "C13": 305,

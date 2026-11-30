@@ -132,13 +132,19 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
             else:
                 ech_val += amt
 
-        echange_ht = round(ech_val / 1.18, 2) if ech_val > 0 else 0.0
-        admin_ht = round(admin_val / 1.18, 2) if admin_val > 0 else 0.0
+        if is_cosco:
+            # Onglet Repartition Cosco : C7 et C8 sont en TTC (C19 = C10 + C15 + C16, G6/G19 divisent C7+C8 par 2)
+            echange_val = ech_val
+            admin_out = admin_val
+        else:
+            # Onglet GSL/Autres : C7 et C8 sont en HT (C11 = (C7+C8)*18% et C19 = C10 + C11 + C16 + C17)
+            echange_val = round(ech_val / 1.18, 2) if ech_val > 0 else 0.0
+            admin_out = round(admin_val / 1.18, 2) if admin_val > 0 else 0.0
 
         t1 = {
             "redevanceIsps": isps_val,
-            "echangeConnaissement": echange_ht,
-            "adminDocsFee": admin_ht,
+            "echangeConnaissement": echange_val,
+            "adminDocsFee": admin_out,
             "timbreFiscal": timbre_val,
             "lettreGarantie": lettre_val,
             "rectifManifeste": rectif_val,
