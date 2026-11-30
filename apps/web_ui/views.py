@@ -1343,12 +1343,18 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             "totalTva": ttc_b - ht_sum,
             "totalDebours": deb_sum,
             "totalTtc": ttc_b + deb_sum,
+            "items": [
+                {
+                    "code": str(l.get("code") or "").strip(),
+                    "designation": str(l.get("designation") or "").strip(),
+                    "groupe_taxe": str(l.get("groupe_taxe") or "B").strip(),
+                    "total_ligne_ttc": float(l.get("montant_ttc") or 0),
+                }
+                for l in lignes
+            ],
             "recap": {
                 "tableau1": {},
-                "surestaries": {
-                    "surestariesArmateur": deb_sum if str(body.get("categorie") or "").upper() == "SURESTARIES" else 0,
-                    "cisionHt": ht_sum if str(body.get("categorie") or "").upper() == "SURESTARIES" else 0,
-                },
+                "surestaries": {},
             },
         }
         buf = generate_recap_excel_buffer(recap_invoice)

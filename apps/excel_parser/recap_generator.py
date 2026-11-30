@@ -21,31 +21,54 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
     surestaries = recap.get("surestaries") or {}
 
     # Si recap est vide mais qu'on a un bl_number / reference_dossier, chercher dans la base Facture
+    items = list(invoice.get("items") or [])
     if not t1:
         try:
             from apps.invoices.models import Facture
-            raw_ref = str(invoice.get("dossier_ref") or invoice.get("reference_dossier") or invoice.get("bl_number") or "").strip()
-            clean_bl = raw_ref.replace("-AGL", "").replace("-COSCO", "")
-            db_f = (
-                Facture.objects.filter(payload_recap__isnull=False, numero_bl=clean_bl).first()
-                or Facture.objects.filter(payload_recap__isnull=False, reference_dossier__startswith=clean_bl).first()
-            )
-            if db_f and db_f.payload_recap:
-                recap = db_f.payload_recap
-                t1 = recap.get("tableau1") or {}
-                cosco_split = recap.get("coscoSplit") or {}
-                surestaries = recap.get("surestaries") or {}
+            raw_ref = str(invoice.get("dossier_ref") or invoice.get("reference_dossier") or invoice.get("bl_number") or invoice.get("blNumber") or "").strip()
+            clean_bl = raw_ref
+            for suffix in ("-SUR-AGL", "-SUR-COSCO", "-SUR", "-AGL", "-COSCO"):
+                if clean_bl.upper().endswith(suffix):
+                    clean_bl = clean_bl[: -len(suffix)]
+                    break
+            if clean_bl:
+                db_f = (
+                    Facture.objects.filter(payload_recap__isnull=False, numero_bl=clean_bl).first()
+                    or Facture.objects.filter(payload_recap__isnull=False, reference_dossier__startswith=clean_bl).first()
+                )
+                if db_f and db_f.payload_recap:
+                    recap = db_f.payload_recap
+                    t1 = recap.get("tableau1") or {}
+                    cosco_split = recap.get("coscoSplit") or {}
+                    surestaries = recap.get("surestaries") or {}
+                elif not items or invoice.get("id"):
+                    # Regrouper toutes les sous-factures du meme BL (AGL, COSCO, SUR-AGL, SUR-COSCO)
+                    siblings = list(
+                        Facture.objects.filter(numero_bl=clean_bl).prefetch_related("lignes")
+                    ) or list(
+                        Facture.objects.filter(reference_dossier__startswith=clean_bl).prefetch_related("lignes")
+                    )
+                    if siblings:
+                        items = [
+                            {
+                                "code": ln.code,
+                                "designation": ln.designation,
+                                "groupe_taxe": ln.groupe_taxe,
+                                "total_ligne_ttc": ln.total_ligne_ttc,
+                            }
+                            for sib in siblings
+                            for ln in sib.lignes.all()
+                        ]
         except Exception:
             pass
 
     # Identification de l'armateur COSCO
     raw_entity = str(invoice.get("entity") or invoice.get("lineName") or "").upper()
-    raw_ref = str(invoice.get("dossier_ref") or invoice.get("reference_dossier") or invoice.get("bl_number") or "").upper()
+    raw_ref = str(invoice.get("dossier_ref") or invoice.get("reference_dossier") or invoice.get("bl_number") or invoice.get("blNumber") or "").upper()
     is_cosco = bool(cosco_split.get("isCosco") or invoice.get("isCosco") or "COSCO" in raw_entity or raw_ref.startswith("COSU") or "COSCO" in raw_ref)
 
-    # Si t1 est vide (par exemple téléchargement direct depuis une facture persistée en base),
-    # reconstituer automatiquement les rubriques de Table 1 à partir des lignes de la facture :
-    items = invoice.get("items") or []
+    # Si t1 est vide (facture manuelle ou telechargement depuis la base),
+    # reconstituer exactement les rubriques de Table 1 et Surestaries a partir des lignes :
     if not t1 and items:
         ech_val = 0.0
         isps_val = 0.0
@@ -55,24 +78,42 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
         admin_val = 0.0
         sydonia_val = 0.0
         comm_val = 0.0
+        comm_fisc_val = 0.0
+        cncb_val = 0.0
+        dtmfl_val = 0.0
+        sur_deb_val = 0.0
+        sur_prest_ht = 0.0
 
         for it in items:
-            code = str(it.get("code") or "").upper()
-            name = str(it.get("name") or it.get("designation") or "").upper()
-            amt = float(it.get("line_total_ttc") or it.get("total_ligne_ttc") or it.get("unit_price_ttc") or 0)
+            code = str(it.get("code") or "").upper().strip()
+            name = str(it.get("name") or it.get("designation") or "").upper().strip()
+            grp = str(it.get("groupe_taxe") or it.get("tax_group") or "B").upper().strip()
+            amt = float(it.get("line_total_ttc") or it.get("total_ligne_ttc") or it.get("montant_ttc") or it.get("unit_price_ttc") or 0)
+            if amt <= 0:
+                continue
 
-            if "ISPS" in code or "ISPS" in name:
+            if code.startswith("SUR-DEB") or "TOTAL DEBOURS" in name or ("SURESTARIE" in name and grp != "B"):
+                sur_deb_val += amt
+            elif code.startswith("SUR-COM") or "TOTAL PRESTATIONS" in name or "COMMISSION SUR SURESTARIE" in name:
+                sur_prest_ht += round(amt / 1.18, 2) if grp == "B" else amt
+            elif "ISPS" in code or "ISPS" in name:
                 isps_val += amt
             elif "STAM" in code or "TIMBRE" in name:
                 timbre_val += amt
+            elif "CNCB" in code or "CNCB" in name:
+                cncb_val += amt
+            elif "DTMFL" in code or "DTMFL" in name:
+                dtmfl_val += amt
             elif "LET" in code or "GARANTIE" in name:
                 lettre_val += amt
-            elif "RECTIF" in code or "RECTIF" in name:
+            elif "REC-REC" in code or "RECTIF" in code or "RECTIF" in name:
                 rectif_val += amt
             elif "ADMIN" in code or "ADMINISTRATIVE" in name:
                 admin_val += amt
-            elif "SYDONIA" in code or "GUP" in name:
+            elif "CGUP" in code or "SYDONIA" in code or "SYDONIA" in name or "GUP" in name:
                 sydonia_val += amt
+            elif "COMM-FISC" in code or "COMTF" in code or "COMMISSION FISCALE" in name or "COMMISSION TIMBRE" in name:
+                comm_fisc_val += amt
             elif "COMM" in code or "COMMISSION" in name:
                 comm_val += amt
             elif "ECH" in code or "ECHANGE" in name or "ÉCHANGE" in name:
@@ -80,22 +121,8 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
             else:
                 ech_val += amt
 
-        # Pour l'échange connaissement : si adminDocs et Sydonia ne sont pas ventilés,
-        # déduire les forfaits standards pour faire fonctionner les formules exactes du modèle
-        if ech_val > 0:
-            if admin_val == 0:
-                admin_val = 6090.0 if ech_val >= 46690 else 3045.0
-            if sydonia_val == 0:
-                sydonia_val = 1015.0
-            if comm_val == 0:
-                comm_val = 541.0
-            echange_base = max(0.0, ech_val - admin_val - sydonia_val - comm_val)
-            # Rétablir le montant HT avant TVA (18%) pour les formules C7 & C8
-            echange_ht = round(echange_base / 1.18, 2)
-            admin_ht = round(admin_val / 1.18, 2)
-        else:
-            echange_ht = 0.0
-            admin_ht = admin_val
+        echange_ht = round(ech_val / 1.18, 2) if ech_val > 0 else 0.0
+        admin_ht = round(admin_val / 1.18, 2) if admin_val > 0 else 0.0
 
         t1 = {
             "redevanceIsps": isps_val,
@@ -104,10 +131,17 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
             "timbreFiscal": timbre_val,
             "lettreGarantie": lettre_val,
             "rectifManifeste": rectif_val,
+            "redevanceCncb": cncb_val,
+            "redevanceDtmfl": dtmfl_val,
             "fraisSydonia": sydonia_val,
-            "commission": 236.0 if comm_val else 0.0,
-            "commissionTimbre": 305.0 if comm_val else 0.0,
+            "commission": comm_val,
+            "commissionTimbre": comm_fisc_val,
         }
+        if sur_deb_val > 0 or sur_prest_ht > 0:
+            surestaries = {
+                "surestariesArmateur": sur_deb_val,
+                "cisionHt": sur_prest_ht,
+            }
 
     wb = openpyxl.load_workbook(tpl)
     target_sheet_name = "Répartition Cosco" if is_cosco else "GSL - MUO - MOLCC - Tramp"
