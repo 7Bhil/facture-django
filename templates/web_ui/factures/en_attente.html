@@ -1348,7 +1348,11 @@
                 return;
             }
             closeEditDraftModal();
-            window.location.reload();
+            if (typeof window.fetchPendingTable === 'function') {
+                await window.fetchPendingTable(1);
+            } else {
+                window.location.reload();
+            }
         } catch (err) {
             errBox.textContent = 'Erreur reseau : ' + err.message;
             errBox.classList.remove('hidden');
