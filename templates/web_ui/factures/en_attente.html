@@ -103,7 +103,7 @@
                 <a href="?tab=demurrage" onclick="return switchFilterTab('demurrage')" id="tabDemurrageBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center space-x-2 {% if current_tab == 'demurrage' %}bg-indigo-700 text-white shadow-xs{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-200/60{% endif %}">
                     <span class="flex items-center space-x-1">
                         <svg class="w-3.5 h-3.5 {% if current_tab == 'demurrage' %}text-white{% else %}text-indigo-500{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span>Surestaries (Demurrage)</span>
+                        <span>Surestaries</span>
                     </span>
                     <span class="{% if current_tab == 'demurrage' %}bg-indigo-900 text-white{% else %}bg-indigo-100 text-indigo-900 border border-indigo-200{% endif %} px-2 py-0.5 rounded-full text-[10px] font-mono font-bold" id="badgeCountDemurrage">{{ count_surestaries }}</span>
                 </a>
@@ -705,7 +705,7 @@
             return;
         }
         isBatchMode = true;
-        const labelLot = currentTab === 'regular' ? 'Lot maritime avec BL' : (currentTab === 'demurrage' ? 'Lot surestaries (demurrage)' : (currentTab === 'anomaly' ? 'Lot anomalies sans BL' : 'Lot complet'));
+        const labelLot = currentTab === 'regular' ? 'Lot maritime avec BL' : (currentTab === 'demurrage' ? 'Lot surestaries' : (currentTab === 'anomaly' ? 'Lot anomalies sans BL' : 'Lot complet'));
         document.getElementById('attenteDossierRef').textContent = `${labelLot} (${queueForModal.length} dossiers - 6 workers)`;
         document.getElementById('attenteCodeInput').value = '';
         document.getElementById('attenteErrorMsg').classList.add('hidden');
