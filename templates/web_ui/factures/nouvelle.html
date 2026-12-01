@@ -847,6 +847,20 @@
         const partSelect = tr.querySelector('.ln-part');
         const ttcInput = tr.querySelector('.ln-ttc');
 
+        // Navigation rapide : un seul appui sur Tab passe directement au champ montant suivant (Shift+Tab au precedent)
+        ttcInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                const allAmountInputs = Array.from(document.querySelectorAll('#linesTableBody .ln-ttc'));
+                const idx = allAmountInputs.indexOf(ttcInput);
+                const nextIdx = e.shiftKey ? idx - 1 : idx + 1;
+                if (nextIdx >= 0 && nextIdx < allAmountInputs.length) {
+                    e.preventDefault();
+                    allAmountInputs[nextIdx].focus();
+                    allAmountInputs[nextIdx].select();
+                }
+            }
+        });
+
         const onLineSuggestionSelect = (item) => {
             if (item.code) codeInput.value = item.code;
             if (item.designation) desigInput.value = item.designation;

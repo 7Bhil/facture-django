@@ -1047,11 +1047,28 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
     from django.http import JsonResponse
     from apps.invoices.models import LigneFacture
 
+    ALIS_TOP_AMOUNTS_BY_CODE: dict[str, list[tuple[int, int]]] = {
+        "REC-ISPS": [(3550, 907), (6750, 400), (1775, 178), (7100, 126), (10650, 29), (14200, 15), (17750, 12), (5325, 5), (6400, 5), (9600, 5), (28400, 4), (32000, 3)],
+        "REC-ECH": [(20300, 991), (40600, 648), (10150, 179), (81200, 104), (60938, 78), (48956, 50), (153110, 48), (122390, 46), (60900, 38), (61195, 36), (244781, 34), (15254, 134)],
+        "ADMIN-DOCS": [(3046, 908), (6090, 520), (1523, 179), (6092, 124), (12180, 88), (3045, 66), (9138, 29), (24360, 18), (18270, 18), (12184, 15), (15230, 12), (9135, 8)],
+        "REC-STAM": [(3000, 521)],
+        "COMM": [(236, 1423), (118, 321), (473, 219), (709, 51), (945, 34), (354, 25), (1181, 22), (591, 14), (2363, 8), (1772, 7), (1418, 7), (827, 6)],
+        "COMM-FISC": [(305, 2816)],
+        "CGUP": [(1015, 2274)],
+        "REC-LET": [(17966, 1300), (15225, 1220), (7613, 999)],
+        "REC-REC": [(43118, 350), (36540, 284), (18270, 183)],
+        "SUR-COM": [(3780, 42), (2835, 18), (5040, 17), (1260, 12), (1890, 12), (4725, 12), (6300, 11), (2520, 11), (1748, 8), (1800, 7), (5985, 7), (12285, 7)],
+        "SUR-AGL": [(3780, 42), (2835, 18), (5040, 17), (1260, 12), (1890, 12), (4725, 12), (6300, 11), (2520, 11), (1748, 8), (1800, 7), (5985, 7), (12285, 7)],
+    }
+
     def get_top_amounts_by_code() -> dict[str, list[dict[str, int]]]:
-        cache_key = "web_ui:top_amounts_by_code:v1"
+        cache_key = "web_ui:top_amounts_by_code:v2"
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
+        merged: dict[str, dict[int, int]] = {}
+        for code_k, pairs in ALIS_TOP_AMOUNTS_BY_CODE.items():
+            merged[code_k] = {mnt: freq for mnt, freq in pairs}
         rows = (
             LigneFacture.objects.exclude(code__isnull=True)
             .exclude(code="")
@@ -1060,14 +1077,17 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             .annotate(freq=Count("id"))
             .order_by("code", "-freq", "-total_ligne_ttc")
         )
-        mapping: dict[str, list[dict[str, int]]] = {}
         for r in rows:
             c_up = (r["code"] or "").strip().upper()
             if not c_up:
                 continue
-            bucket = mapping.setdefault(c_up, [])
-            if len(bucket) < 5:
-                bucket.append({"montant": int(r["total_ligne_ttc"]), "freq": int(r["freq"])})
+            bucket = merged.setdefault(c_up, {})
+            mnt = int(r["total_ligne_ttc"])
+            bucket[mnt] = bucket.get(mnt, 0) + int(r["freq"])
+        mapping: dict[str, list[dict[str, int]]] = {}
+        for c_up, mnt_map in merged.items():
+            ordered = sorted(mnt_map.items(), key=lambda kv: (-kv[1], -kv[0]))[:15]
+            mapping[c_up] = [{"montant": m, "freq": f} for m, f in ordered]
         cache.set(cache_key, mapping, 600)
         return mapping
 
@@ -1329,13 +1349,14 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             if code_f:
                 cached_list = get_top_amounts_by_code().get(code_f.upper())
                 if cached_list:
-                    filtered = (
-                        [item for item in cached_list if q_digits in str(item["montant"])]
-                        if q_digits
-                        else cached_list
-                    )
+                    if q_digits:
+                        starts = [item for item in cached_list if str(item["montant"]).startswith(q_digits)]
+                        contains = [item for item in cached_list if q_digits in str(item["montant"]) and not str(item["montant"]).startswith(q_digits)]
+                        filtered = starts + contains
+                    else:
+                        filtered = cached_list
                     if filtered or not q_digits:
-                        return JsonResponse({"suggestions": filtered[:5]})
+                        return JsonResponse({"suggestions": filtered[:8]})
             m_qs = LigneFacture.objects.filter(total_ligne_ttc__gt=0)
             if code_f and desig_f:
                 m_qs = m_qs.filter(Q(code__iexact=code_f) | Q(designation__iexact=desig_f))
