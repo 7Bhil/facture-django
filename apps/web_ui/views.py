@@ -117,7 +117,7 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
         | Q(reference_dossier__in=paired_agl_refs)
     )
 
-    base_qs = Facture.objects.filter(q_simples | q_cosco).order_by("-updated_at")
+    base_qs = Facture.objects.filter(q_simples | q_cosco).order_by("-created_at", "-id")
 
     # Définition de la condition d'anomalie au niveau base de données
     q_anomaly = (
