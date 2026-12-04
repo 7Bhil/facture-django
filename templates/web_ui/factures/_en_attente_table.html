@@ -98,8 +98,9 @@
                                     <span>COSCO PDF</span>
                                 </a>
                             {% else %}
-                                <button type="button" onclick="openAttenteUnlockModal('COSCO', '{{ f.sub_cosco.reference_dossier|escapejs }}', {{ f.sub_cosco.id }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-900 hover:bg-sky-800 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Transmettre la part COSCO (Armateur + ISPS)">
-                                    <span>Norm. COSCO</span>
+                                <button type="button" onclick="copyForSfe({{ f.sub_cosco.id }}, this)" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold transition shadow-2xs" title="Copier la part COSCO pour e-SFE (Alt+Shift+S)">
+                                    <svg class="w-3.5 h-3.5 text-sky-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                    <span>Copier e-SFE</span>
                                 </button>
                             {% endif %}
                         {% else %}
@@ -108,6 +109,12 @@
                                 <span>Transmettre</span>
                             </button>
                         {% endif %}
+
+                        <!-- Bouton Récap Excel directement visible -->
+                        <a href="/api/invoices/{{ f.id }}/recap" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold transition shadow-2xs" title="Télécharger le Récap Excel">
+                            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <span>Récap</span>
+                        </a>
 
                         <!-- Menu d'actions secondaires compact -->
                         <div class="relative inline-block text-left">
@@ -135,6 +142,10 @@
                                     <button type="button" onclick="closeAllRowActionMenus(); openEditDraftModal({{ f.sub_cosco.id }}, {{ f.sub_agl.id }})" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-amber-800 hover:bg-amber-50 font-semibold">
                                         <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                         <span>Modifier COSCO</span>
+                                    </button>
+                                    <button type="button" onclick="closeAllRowActionMenus(); openAttenteUnlockModal('COSCO', '{{ f.sub_cosco.reference_dossier|escapejs }}', {{ f.sub_cosco.id }})" class="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-sky-900 hover:bg-sky-50 font-semibold">
+                                        <svg class="w-3.5 h-3.5 text-sky-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                                        <span>Norm. COSCO (DGI)</span>
                                     </button>
                                     {% endif %}
                                     <div class="my-1 border-t border-slate-100"></div>
