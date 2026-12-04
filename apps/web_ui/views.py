@@ -87,7 +87,7 @@ def factures_import_view(request: HttpRequest) -> HttpResponse:
 @login_required
 def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Liste des factures en attente de certification (Section 2.8.1)."""
-    current_tab = request.GET.get("tab", "regular").strip().lower()
+    current_tab = request.GET.get("tab", "all").strip().lower()
     search_q = request.GET.get("q", "").strip()
 
     # Identification exacte des dossiers COSCO (ordinaire vs surestaries) dont la part -COSCO est en attente
@@ -148,11 +148,11 @@ def factures_en_attente_view(request: HttpRequest) -> HttpResponse:
         filtered_qs = base_qs.filter(q_anomaly)
     elif current_tab == "demurrage":
         filtered_qs = base_qs.filter(id__in=demurrage_ids_clean).exclude(q_anomaly)
-    elif current_tab == "all":
-        filtered_qs = base_qs
-    else:
-        current_tab = "regular"
+    elif current_tab == "regular":
         filtered_qs = base_qs.exclude(q_anomaly).exclude(id__in=demurrage_ids_clean)
+    else:
+        current_tab = "all"
+        filtered_qs = base_qs
 
     # Filtrage par recherche textuelle (Réf, BL, Client, Entité)
     if search_q:
