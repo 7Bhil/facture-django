@@ -1,10 +1,9 @@
 // ==UserScript==
 // @name         AGL Facturation — Remplissage auto e-SFE (Alt+R)
 // @namespace    https://aglgroup.com/facturation
-// @version      1.2.0
-// @description  Remplit automatiquement le formulaire e-SFE (sygmef.impots.bj) depuis une facture copiée dans django_facture via Alt+R. Compatible Brave, Chrome, Edge et Firefox.
-// @match        https://sygmef.impots.bj/*
-// @match        https://developper.impots.bj/*
+// @version      1.3.0
+// @description  Remplit automatiquement le formulaire e-SFE (sygmef.impots.bj) depuis une facture copiée dans django_facture via Alt+R ou bouton flottant. Compatible Brave, Chrome, Edge et Firefox.
+// @match        *://*.impots.bj/*
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
@@ -67,13 +66,14 @@
                 return;
             }
 
+            const ng = window.angular || (typeof unsafeWindow !== 'undefined' && unsafeWindow.angular);
             const el = document.querySelector('[ng-controller="SimulatorController"]');
-            if (!el || !window.angular) {
+            if (!el || !ng) {
                 showToast("Ouvrez l'écran d'édition de facture e-SFE avant d'appuyer sur Alt+R.", true);
                 return;
             }
 
-            const scope = window.angular.element(el).scope();
+            const scope = ng.element(el).scope();
             if (!scope.selectedInvoiceType) {
                 scope.newInvoice(data.type || 'FV');
             }
@@ -113,8 +113,40 @@
         }
     }
 
-    document.addEventListener('keydown', (e) => {
-        if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyR' || e.key.toLowerCase() === 'r')) {
+    function mountFloatingButton() {
+        if (document.getElementById('agl-esfe-fab')) return;
+        const btn = document.createElement('button');
+        btn.id = 'agl-esfe-fab';
+        btn.type = 'button';
+        btn.textContent = '⚡ Remplir e-SFE (Alt+R)';
+        Object.assign(btn.style, {
+            position: 'fixed',
+            bottom: '16px',
+            right: '16px',
+            zIndex: '999998',
+            padding: '10px 14px',
+            borderRadius: '10px',
+            border: 'none',
+            cursor: 'pointer',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            fontSize: '12px',
+            fontWeight: '700',
+            color: '#ffffff',
+            backgroundColor: '#0284c7',
+            boxShadow: '0 6px 18px rgba(2, 132, 199, 0.35)',
+        });
+        btn.addEventListener('click', fillEsfeFromClipboard);
+        document.body.appendChild(btn);
+    }
+
+    if (document.body) {
+        mountFloatingButton();
+    } else {
+        window.addEventListener('DOMContentLoaded', mountFloatingButton);
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyR' || (e.key && e.key.toLowerCase() === 'r'))) {
             e.preventDefault();
             e.stopPropagation();
             fillEsfeFromClipboard();
