@@ -1037,6 +1037,28 @@ def factures_supprimer_fichier_view(request: HttpRequest) -> HttpResponse:
     return redirect("web_ui:factures_import")
 
 
+_PREDICTIONS_HISTORY_CACHE: dict[str, Any] | None = None
+
+
+def _load_predictions_history() -> dict[str, Any]:
+    """Charge une seule fois la base de connaissances historique (JSON léger) pour des prédictions pointues."""
+    global _PREDICTIONS_HISTORY_CACHE
+    if _PREDICTIONS_HISTORY_CACHE is not None:
+        return _PREDICTIONS_HISTORY_CACHE
+    import json
+    from pathlib import Path
+
+    data_path = Path(__file__).resolve().parent / "data" / "predictions_historique.json"
+    if data_path.exists():
+        try:
+            _PREDICTIONS_HISTORY_CACHE = json.loads(data_path.read_text(encoding="utf-8"))
+            return _PREDICTIONS_HISTORY_CACHE
+        except Exception:
+            pass
+    _PREDICTIONS_HISTORY_CACHE = {}
+    return _PREDICTIONS_HISTORY_CACHE
+
+
 @login_required
 def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
     """FACTURES > Saisie manuelle d'une facture (Ordinaire ou Surestaries, COSCO ou Non-COSCO)."""
@@ -1046,6 +1068,8 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
     from django.db import IntegrityError, transaction
     from django.http import JsonResponse
     from apps.invoices.models import LigneFacture
+
+    hist = _load_predictions_history()
 
     ALIS_TOP_AMOUNTS_BY_CODE: dict[str, list[tuple[int, int]]] = {
         "REC-ISPS": [(3550, 907), (6750, 400), (1775, 178), (7100, 126), (10650, 29), (14200, 15), (17750, 12), (5325, 5), (6400, 5), (9600, 5), (28400, 4), (32000, 3)],
@@ -1062,13 +1086,58 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
     }
 
     def get_top_amounts_by_code() -> dict[str, list[dict[str, int]]]:
-        cache_key = "web_ui:top_amounts_by_code:v2"
+        cache_key = "web_ui:top_amounts_by_code:v4"
         cached = cache.get(cache_key)
         if cached is not None:
             return cached
-        merged: dict[str, dict[int, int]] = {}
-        for code_k, pairs in ALIS_TOP_AMOUNTS_BY_CODE.items():
-            merged[code_k] = {mnt: freq for mnt, freq in pairs}
+        db_by_code: dict[str, dict[int, int]] = {}
+
+        # 1. Montants réellement saisis (cellules jaunes) dans Facture.payload_recap (dédupliqués par BL)
+        recap_field_to_code = {
+            "redevanceIsps": "REC-ISPS",
+            "echangeConnaissement": "REC-ECH",
+            "adminDocsFee": "ADMIN-DOCS",
+            "timbreFiscal": "REC-STAM",
+            "commission": "COMM",
+            "commissionTimbre": "COMM-FISC",
+            "fraisSydonia": "CGUP",
+            "lettreGarantie": "REC-LET",
+            "rectifManifeste": "REC-REC",
+            "redevanceCncb": "CNCB",
+            "redevanceDtmfl": "DTMFL",
+        }
+        seen_bl_recap: set[str] = set()
+        for f_bl, p_recap in Facture.objects.exclude(payload_recap__isnull=True).values_list("numero_bl", "payload_recap"):
+            if not isinstance(p_recap, dict):
+                continue
+            bl_key = (f_bl or "").strip().upper()
+            if bl_key and bl_key in seen_bl_recap:
+                continue
+            if bl_key:
+                seen_bl_recap.add(bl_key)
+            t1 = p_recap.get("tableau1") or {}
+            for field_name, code_k in recap_field_to_code.items():
+                val = t1.get(field_name)
+                if val and float(val) > 0:
+                    mnt = int(round(float(val)))
+                    bucket = db_by_code.setdefault(code_k, {})
+                    bucket[mnt] = bucket.get(mnt, 0) + 1
+            sur = p_recap.get("surestaries") or {}
+            deb_lines = sur.get("deboursLines") or ([sur.get("surestariesArmateur")] if sur.get("surestariesArmateur") else [])
+            for val in deb_lines:
+                if val and float(val) > 0:
+                    mnt = int(round(float(val)))
+                    bucket = db_by_code.setdefault("SUR-DEB", {})
+                    bucket[mnt] = bucket.get(mnt, 0) + 1
+            prest_lines = sur.get("prestationsLines") or ([sur.get("cisionHt")] if sur.get("cisionHt") else [])
+            for val in prest_lines:
+                if val and float(val) > 0:
+                    mnt = int(round(float(val)))
+                    for sur_code in ("SUR-COM", "SUR-AGL"):
+                        bucket = db_by_code.setdefault(sur_code, {})
+                        bucket[mnt] = bucket.get(mnt, 0) + 1
+
+        # 2. Compléter avec les lignes directes de LigneFacture (codes non couverts par payload_recap)
         rows = (
             LigneFacture.objects.exclude(code__isnull=True)
             .exclude(code="")
@@ -1081,13 +1150,30 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
             c_up = (r["code"] or "").strip().upper()
             if not c_up:
                 continue
-            bucket = merged.setdefault(c_up, {})
+            bucket = db_by_code.setdefault(c_up, {})
             mnt = int(r["total_ligne_ttc"])
             bucket[mnt] = bucket.get(mnt, 0) + int(r["freq"])
+
+        fallback_by_code: dict[str, dict[int, int]] = {}
+        for code_k, pairs in ALIS_TOP_AMOUNTS_BY_CODE.items():
+            fallback_by_code[code_k] = {mnt: freq for mnt, freq in pairs}
+        for code_k, pairs in (hist.get("amounts_by_code") or {}).items():
+            bucket = fallback_by_code.setdefault(code_k.upper(), {})
+            for mnt, freq in pairs:
+                bucket[int(mnt)] = bucket.get(int(mnt), 0) + int(freq)
+
+        all_codes = set(db_by_code.keys()) | set(fallback_by_code.keys())
         mapping: dict[str, list[dict[str, int]]] = {}
-        for c_up, mnt_map in merged.items():
-            ordered = sorted(mnt_map.items(), key=lambda kv: (-kv[1], -kv[0]))[:15]
-            mapping[c_up] = [{"montant": m, "freq": f} for m, f in ordered]
+        for c_up in all_codes:
+            db_map = db_by_code.get(c_up, {})
+            fb_map = fallback_by_code.get(c_up, {})
+            db_ordered = sorted(db_map.items(), key=lambda kv: (-kv[1], -kv[0]))
+            fb_ordered = sorted(
+                ((m, f) for m, f in fb_map.items() if m not in db_map),
+                key=lambda kv: (-kv[1], -kv[0]),
+            )
+            combined = db_ordered + fb_ordered
+            mapping[c_up] = [{"montant": m, "freq": f} for m, f in combined[:30]]
         cache.set(cache_key, mapping, 600)
         return mapping
 
@@ -1104,6 +1190,9 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 "nom_navire": existing.nom_navire or "",
                 "numero_voyage": existing.numero_voyage or "",
             })
+        hist_bl = (hist.get("bl_index") or {}).get(lookup_bl)
+        if hist_bl:
+            return JsonResponse({"found": True, **hist_bl})
         return JsonResponse({"found": False})
 
     # Autocomplétion AJAX légère depuis PostgreSQL (client, ifu, ville, navire, voyage)
@@ -1115,6 +1204,7 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
 
         if suggest == "client":
             seen: dict[str, dict[str, str]] = {}
+            q_up = q.upper()
             client_qs = Client.objects.exclude(nom="").order_by("-updated_at")
             fac_qs = Facture.objects.exclude(client_nom="").order_by("-updated_at")
             if q:
@@ -1130,30 +1220,44 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                         "ifu": (c["ifu"] or "").strip(),
                         "adresse": (c["adresse"] or "").strip().upper(),
                     }
-                if len(seen) >= limit:
-                    break
-            if len(seen) < limit:
-                for f in fac_qs.values("client_nom", "client_ifu", "client_adresse")[: limit * 4]:
-                    nom = (f["client_nom"] or "").strip().upper()
-                    if not nom:
-                        continue
-                    if nom not in seen:
-                        seen[nom] = {
-                            "nom": nom,
-                            "ifu": (f["client_ifu"] or "").strip(),
-                            "adresse": (f["client_adresse"] or "").strip().upper(),
-                        }
-                    else:
-                        if not seen[nom]["ifu"] and f["client_ifu"]:
-                            seen[nom]["ifu"] = f["client_ifu"].strip()
-                        if not seen[nom]["adresse"] and f["client_adresse"]:
-                            seen[nom]["adresse"] = f["client_adresse"].strip().upper()
-                    if len(seen) >= limit:
-                        break
-            return JsonResponse({"suggestions": list(seen.values())[:limit]})
+            for f in fac_qs.values("client_nom", "client_ifu", "client_adresse")[: limit * 4]:
+                nom = (f["client_nom"] or "").strip().upper()
+                if not nom:
+                    continue
+                if nom not in seen:
+                    seen[nom] = {
+                        "nom": nom,
+                        "ifu": (f["client_ifu"] or "").strip(),
+                        "adresse": (f["client_adresse"] or "").strip().upper(),
+                    }
+                else:
+                    if not seen[nom]["ifu"] and f["client_ifu"]:
+                        seen[nom]["ifu"] = f["client_ifu"].strip()
+                    if not seen[nom]["adresse"] and f["client_adresse"]:
+                        seen[nom]["adresse"] = f["client_adresse"].strip().upper()
+            for hc in hist.get("clients") or []:
+                nom = (hc.get("nom") or "").strip().upper()
+                if not nom or (q_up and q_up not in nom):
+                    continue
+                if nom not in seen:
+                    seen[nom] = {
+                        "nom": nom,
+                        "ifu": (hc.get("ifu") or "").strip(),
+                        "adresse": (hc.get("adresse") or "").strip().upper(),
+                    }
+                else:
+                    if not seen[nom]["ifu"] and hc.get("ifu"):
+                        seen[nom]["ifu"] = str(hc["ifu"]).strip()
+                    if not seen[nom]["adresse"] and hc.get("adresse"):
+                        seen[nom]["adresse"] = str(hc["adresse"]).strip().upper()
+            items = list(seen.values())
+            if q_up:
+                items.sort(key=lambda x: (0 if x["nom"].startswith(q_up) else 1, x["nom"]))
+            return JsonResponse({"suggestions": items[:limit]})
 
         if suggest == "ifu":
             seen_ifu: dict[str, dict[str, str]] = {}
+            q_up = q.upper()
             client_qs = Client.objects.exclude(ifu__isnull=True).exclude(ifu="").order_by("-updated_at")
             fac_qs = Facture.objects.exclude(client_ifu__isnull=True).exclude(client_ifu="").order_by("-updated_at")
             if q:
@@ -1169,22 +1273,30 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                         "nom": (c["nom"] or "").strip().upper(),
                         "adresse": (c["adresse"] or "").strip().upper(),
                     }
-                if len(seen_ifu) >= limit:
-                    break
-            if len(seen_ifu) < limit:
-                for f in fac_qs.values("client_ifu", "client_nom", "client_adresse")[: limit * 4]:
-                    ifu = (f["client_ifu"] or "").strip()
-                    if not ifu:
-                        continue
-                    if ifu not in seen_ifu:
-                        seen_ifu[ifu] = {
-                            "ifu": ifu,
-                            "nom": (f["client_nom"] or "").strip().upper(),
-                            "adresse": (f["client_adresse"] or "").strip().upper(),
-                        }
-                    if len(seen_ifu) >= limit:
-                        break
-            return JsonResponse({"suggestions": list(seen_ifu.values())[:limit]})
+            for f in fac_qs.values("client_ifu", "client_nom", "client_adresse")[: limit * 4]:
+                ifu = (f["client_ifu"] or "").strip()
+                if not ifu:
+                    continue
+                if ifu not in seen_ifu:
+                    seen_ifu[ifu] = {
+                        "ifu": ifu,
+                        "nom": (f["client_nom"] or "").strip().upper(),
+                        "adresse": (f["client_adresse"] or "").strip().upper(),
+                    }
+            for hc in hist.get("clients") or []:
+                ifu = (hc.get("ifu") or "").strip()
+                if not ifu or (q_up and q_up not in ifu.upper()):
+                    continue
+                if ifu not in seen_ifu:
+                    seen_ifu[ifu] = {
+                        "ifu": ifu,
+                        "nom": (hc.get("nom") or "").strip().upper(),
+                        "adresse": (hc.get("adresse") or "").strip().upper(),
+                    }
+            items_ifu = list(seen_ifu.values())
+            if q_up:
+                items_ifu.sort(key=lambda x: (0 if x["ifu"].upper().startswith(q_up) else 1, x["ifu"]))
+            return JsonResponse({"suggestions": items_ifu[:limit]})
 
         if suggest == "ville":
             standard_villes = [
@@ -1210,26 +1322,26 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 if val and val not in seen_v:
                     seen_v.add(val)
                     results.append(val)
-                    if len(results) >= limit:
-                        break
-            if len(results) < limit:
-                for v in client_qs.order_by("-updated_at").values_list("adresse", flat=True)[: limit * 3]:
-                    val = (v or "").strip().upper()
-                    if val and val not in seen_v:
-                        seen_v.add(val)
-                        results.append(val)
-                        if len(results) >= limit:
-                            break
-            if len(results) < limit:
-                for v in standard_villes:
-                    if (not q_upper or q_upper in v) and v not in seen_v:
-                        seen_v.add(v)
-                        results.append(v)
-                        if len(results) >= limit:
-                            break
+            for v in client_qs.order_by("-updated_at").values_list("adresse", flat=True)[: limit * 3]:
+                val = (v or "").strip().upper()
+                if val and val not in seen_v:
+                    seen_v.add(val)
+                    results.append(val)
+            for hv, _cnt in hist.get("villes") or []:
+                val = (hv or "").strip().upper()
+                if val and (not q_upper or q_upper in val) and val not in seen_v:
+                    seen_v.add(val)
+                    results.append(val)
+            for v in standard_villes:
+                if (not q_upper or q_upper in v) and v not in seen_v:
+                    seen_v.add(v)
+                    results.append(v)
+            if q_upper:
+                results.sort(key=lambda x: (0 if x.startswith(q_upper) else 1))
             return JsonResponse({"suggestions": results[:limit]})
 
         if suggest == "navire":
+            q_up = q.upper()
             fac_qs = Facture.objects.exclude(nom_navire__isnull=True).exclude(nom_navire="")
             if q:
                 fac_qs = fac_qs.filter(nom_navire__icontains=q)
@@ -1240,11 +1352,18 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 if val and val not in seen_n:
                     seen_n.add(val)
                     results.append(val)
-                    if len(results) >= limit:
-                        break
+            for hn, _cnt in hist.get("navires") or []:
+                val = (hn or "").strip().upper()
+                if val and (not q_up or q_up in val) and val not in seen_n:
+                    seen_n.add(val)
+                    results.append(val)
+            if q_up:
+                results.sort(key=lambda x: (0 if x.startswith(q_up) else 1))
             return JsonResponse({"suggestions": results[:limit]})
 
         if suggest == "voyage":
+            q_up = q.upper()
+            nav_up = navire_filter.upper()
             results = []
             seen_voy: set[str] = set()
             base_qs = Facture.objects.exclude(numero_voyage__isnull=True).exclude(numero_voyage="")
@@ -1260,16 +1379,23 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                     if val and val not in seen_voy:
                         seen_voy.add(val)
                         results.append(val)
-                        if len(results) >= limit:
-                            break
-            if len(results) < limit:
-                for voy in base_qs.order_by("-updated_at").values_list("numero_voyage", flat=True)[: limit * 4]:
-                    val = (voy or "").strip().upper()
-                    if val and val not in seen_voy:
+                for hv, _cnt in (hist.get("voyages_by_navire") or {}).get(nav_up, []):
+                    val = (hv or "").strip().upper()
+                    if val and (not q_up or q_up in val) and val not in seen_voy:
                         seen_voy.add(val)
                         results.append(val)
-                        if len(results) >= limit:
-                            break
+            for voy in base_qs.order_by("-updated_at").values_list("numero_voyage", flat=True)[: limit * 4]:
+                val = (voy or "").strip().upper()
+                if val and val not in seen_voy:
+                    seen_voy.add(val)
+                    results.append(val)
+            for hv, _cnt in hist.get("voyages") or []:
+                val = (hv or "").strip().upper()
+                if val and (not q_up or q_up in val) and val not in seen_voy:
+                    seen_voy.add(val)
+                    results.append(val)
+            if q_up:
+                results.sort(key=lambda x: (0 if x.startswith(q_up) else 1))
             return JsonResponse({"suggestions": results[:limit]})
 
         if suggest == "ligne":
@@ -1331,6 +1457,23 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                     break
 
             q_up = q.upper()
+            if len(seen_ln) < limit:
+                for item in hist.get("lignes_top") or []:
+                    c_v = (item.get("code") or "").upper()
+                    d_v = (item.get("designation") or "").upper()
+                    if q_up and q_up not in c_v and q_up not in d_v:
+                        continue
+                    key = (c_v, d_v)
+                    if key not in seen_ln:
+                        seen_ln[key] = {
+                            "code": c_v,
+                            "designation": d_v,
+                            "groupe_taxe": item.get("groupe_taxe", "B"),
+                            "part": item.get("part", "AGL"),
+                            "montant_default": int(item.get("montant_default", 0)),
+                        }
+                        if len(seen_ln) >= limit:
+                            break
             if len(seen_ln) < limit:
                 for item in catalogue_std:
                     if q_up and q_up not in item["code"] and q_up not in item["designation"]:
@@ -1750,6 +1893,7 @@ def factures_nouvelle_view(request: HttpRequest) -> HttpResponse:
                 status=409,
             )
 
+        cache.delete("web_ui:top_amounts_by_code:v4")
         return JsonResponse({"success": True, "created": created_items})
 
     clients_recents = list(Client.objects.order_by("-updated_at").values("nom", "ifu", "adresse", "contact")[:50])

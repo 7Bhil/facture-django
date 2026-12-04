@@ -130,6 +130,8 @@ def compute_recap1_from_manual_lines(
     c28_dtmfl = 0.0
     n6_sur_deb_ht = 0.0
     n20_sur_prest_ht = 0.0
+    sur_deb_lines_ht: list[float] = []
+    sur_prest_lines_ht: list[float] = []
     autre_deb = 0.0
 
     # Detection si les lignes sont deja pre-scindees (ex. vieux preset ORDINAIRE_COSCO)
@@ -175,9 +177,13 @@ def compute_recap1_from_manual_lines(
         elif cat == "DTMFL":
             c28_dtmfl += raw_amt
         elif cat == "SUR_DEB":
-            n6_sur_deb_ht += round(raw_amt / 1.18, 2) if (mode == "TTC" and grp == "B") else raw_amt
+            val_ht = round(raw_amt / 1.18, 2) if (mode == "TTC" and grp == "B") else raw_amt
+            n6_sur_deb_ht += val_ht
+            sur_deb_lines_ht.append(round(val_ht, 2))
         elif cat == "SUR_PREST":
-            n20_sur_prest_ht += round(raw_amt / 1.18, 2) if (mode == "TTC" and grp == "B") else raw_amt
+            val_ht = round(raw_amt / 1.18, 2) if (mode == "TTC" and grp == "B") else raw_amt
+            n20_sur_prest_ht += val_ht
+            sur_prest_lines_ht.append(round(val_ht, 2))
         else:
             autre_deb += raw_amt
 
@@ -475,9 +481,11 @@ def compute_recap1_from_manual_lines(
     if n6_sur_deb_ht > 0 or n20_sur_prest_ht > 0:
         surestaries = {
             "surestariesArmateur": round(n6_sur_deb_ht, 2),
+            "deboursLines": sur_deb_lines_ht,
             "tvaDebours": n14_tva_deb,
             "sTotal1": n15_stotal1,
             "cisionHt": round(n20_sur_prest_ht, 2),
+            "prestationsLines": sur_prest_lines_ht,
             "tvaPrestation": n28_tva_prest,
             "cisionSurSurestaries": n29_stotal2,
             "montantFactureDroite": n15_stotal1 + n29_stotal2,

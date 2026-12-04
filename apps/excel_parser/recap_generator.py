@@ -268,25 +268,45 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
         set_num("C28", t1.get("redevanceDtmfl"))
 
         if has_sur:
-            ht_debours = surestaries.get("surestariesArmateur")
-            set_num("N6", ht_debours)
-            for row_idx in range(7, 13):
-                sheet[f"N{row_idx}"] = None
-
-            if surestaries.get("cisionHt") is not None:
-                ht_prest = surestaries.get("cisionHt")
+            debours_lines = [v for v in (surestaries.get("deboursLines") or []) if v]
+            if debours_lines:
+                if len(debours_lines) > 7:
+                    debours_lines = debours_lines[:6] + [round(sum(debours_lines[6:]), 2)]
+                for idx, row_idx in enumerate(range(6, 13)):
+                    if idx < len(debours_lines):
+                        set_num(f"N{row_idx}", debours_lines[idx])
+                    else:
+                        sheet[f"N{row_idx}"] = None
             else:
-                base_prest = surestaries.get("cisionSurSurestaries")
-                tva_p = surestaries.get("tvaPrestation", 0)
-                ht_prest = (
-                    (base_prest - tva_p)
-                    if (tva_p and tva_p > 0 and base_prest and base_prest > tva_p)
-                    else base_prest
-                )
+                ht_debours = surestaries.get("surestariesArmateur")
+                set_num("N6", ht_debours)
+                for row_idx in range(7, 13):
+                    sheet[f"N{row_idx}"] = None
 
-            set_num("N20", ht_prest)
-            for row_idx in range(21, 27):
-                sheet[f"N{row_idx}"] = None
+            prest_lines = [v for v in (surestaries.get("prestationsLines") or []) if v]
+            if prest_lines:
+                if len(prest_lines) > 7:
+                    prest_lines = prest_lines[:6] + [round(sum(prest_lines[6:]), 2)]
+                for idx, row_idx in enumerate(range(20, 27)):
+                    if idx < len(prest_lines):
+                        set_num(f"N{row_idx}", prest_lines[idx])
+                    else:
+                        sheet[f"N{row_idx}"] = None
+            else:
+                if surestaries.get("cisionHt") is not None:
+                    ht_prest = surestaries.get("cisionHt")
+                else:
+                    base_prest = surestaries.get("cisionSurSurestaries")
+                    tva_p = surestaries.get("tvaPrestation", 0)
+                    ht_prest = (
+                        (base_prest - tva_p)
+                        if (tva_p and tva_p > 0 and base_prest and base_prest > tva_p)
+                        else base_prest
+                    )
+
+                set_num("N20", ht_prest)
+                for row_idx in range(21, 27):
+                    sheet[f"N{row_idx}"] = None
         else:
             for row_idx in [6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24, 25, 26]:
                 sheet[f"N{row_idx}"] = None
@@ -334,25 +354,45 @@ def generate_recap_excel_buffer(invoice: dict[str, Any], template_path: str | No
         sheet["H33"] = "=H14"
 
         if has_sur:
-            ht_debours = surestaries.get("surestariesArmateur")
-            set_num("O6", ht_debours)
-            for row_idx in range(7, 13):
-                sheet[f"O{row_idx}"] = None
-
-            if surestaries.get("cisionHt") is not None:
-                ht_prest = surestaries.get("cisionHt")
+            debours_lines = [v for v in (surestaries.get("deboursLines") or []) if v]
+            if debours_lines:
+                if len(debours_lines) > 7:
+                    debours_lines = debours_lines[:6] + [round(sum(debours_lines[6:]), 2)]
+                for idx, row_idx in enumerate(range(6, 13)):
+                    if idx < len(debours_lines):
+                        set_num(f"O{row_idx}", debours_lines[idx])
+                    else:
+                        sheet[f"O{row_idx}"] = None
             else:
-                base_prest = surestaries.get("cisionSurSurestaries")
-                tva_p = surestaries.get("tvaPrestation", 0)
-                ht_prest = (
-                    (base_prest - tva_p)
-                    if (tva_p and tva_p > 0 and base_prest and base_prest > tva_p)
-                    else base_prest
-                )
+                ht_debours = surestaries.get("surestariesArmateur")
+                set_num("O6", ht_debours)
+                for row_idx in range(7, 13):
+                    sheet[f"O{row_idx}"] = None
 
-            set_num("O20", ht_prest)
-            for row_idx in range(21, 27):
-                sheet[f"O{row_idx}"] = None
+            prest_lines = [v for v in (surestaries.get("prestationsLines") or []) if v]
+            if prest_lines:
+                if len(prest_lines) > 7:
+                    prest_lines = prest_lines[:6] + [round(sum(prest_lines[6:]), 2)]
+                for idx, row_idx in enumerate(range(20, 27)):
+                    if idx < len(prest_lines):
+                        set_num(f"O{row_idx}", prest_lines[idx])
+                    else:
+                        sheet[f"O{row_idx}"] = None
+            else:
+                if surestaries.get("cisionHt") is not None:
+                    ht_prest = surestaries.get("cisionHt")
+                else:
+                    base_prest = surestaries.get("cisionSurSurestaries")
+                    tva_p = surestaries.get("tvaPrestation", 0)
+                    ht_prest = (
+                        (base_prest - tva_p)
+                        if (tva_p and tva_p > 0 and base_prest and base_prest > tva_p)
+                        else base_prest
+                    )
+
+                set_num("O20", ht_prest)
+                for row_idx in range(21, 27):
+                    sheet[f"O{row_idx}"] = None
         else:
             for row_idx in [6, 7, 8, 9, 10, 11, 12, 20, 21, 22, 23, 24, 25, 26]:
                 sheet[f"O{row_idx}"] = None
