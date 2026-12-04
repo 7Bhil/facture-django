@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         AGL Facturation — Remplissage auto e-SFE (Alt+Shift+S)
+// @name         AGL Facturation — Remplissage auto e-SFE (F9)
 // @namespace    https://aglgroup.com/facturation
-// @version      1.0.0
-// @description  Remplit automatiquement le formulaire e-SFE (sygmef.impots.bj) depuis une facture copiée dans django_facture via Alt+Shift+S. Compatible Brave, Chrome, Edge et Firefox.
+// @version      1.1.0
+// @description  Remplit automatiquement le formulaire e-SFE (sygmef.impots.bj) depuis une facture copiée dans django_facture via la touche F9. Compatible Brave, Chrome, Edge et Firefox.
 // @match        https://sygmef.impots.bj/*
 // @match        https://developper.impots.bj/*
 // @grant        none
@@ -69,7 +69,7 @@
 
             const el = document.querySelector('[ng-controller="SimulatorController"]');
             if (!el || !window.angular) {
-                showToast("Ouvrez l'écran d'édition de facture e-SFE avant d'appuyer sur Alt+Shift+S.", true);
+                showToast("Ouvrez l'écran d'édition de facture e-SFE avant d'appuyer sur F9.", true);
                 return;
             }
 
@@ -114,7 +114,7 @@
     }
 
     document.addEventListener('keydown', (e) => {
-        if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS') {
+        if (!e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'F9' || e.code === 'F9')) {
             e.preventDefault();
             e.stopPropagation();
             fillEsfeFromClipboard();
